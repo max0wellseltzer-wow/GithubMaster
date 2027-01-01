@@ -30,6 +30,25 @@ answer. `backslash` is judged against the same event with the same path written 
 file is there, so what is found is the way the path is written and never a missing file. The workspace's own
 tests/test_gauntlet*.py and tests/test_replays*.py are run last, in the workspace.
 
+`cp1252` hands the event over as UTF-8 bytes, which is how a hook gets it (hookkit.event's words say how that was
+learnt), and one of its characters holds a byte cp1252 cannot read: a hook that reads stdin as text ends in a
+traceback there. (Until 2026-12-26 the event went out as json.dumps writes it, plain ASCII, and such a hook was
+HELD.) A hook that catches that error and goes on has failed open, its exit code as ever, so under this strain
+three more things are a FOUND, each weighed against the same event on a UTF-8 console: it names a codec error on
+stderr and names none there; it writes nothing to stdout where it answers there; it writes another answer than
+there (the same text in cp1252's bytes is the same answer; a hook that picks plainer words for such a console is
+FOUND, and the line shows what it wrote). For the last two both are asked once more, the strain first: nothing or
+the other answer twice running, then the UTF-8 answer again (to the byte, where it is weighed against another), so
+a hook that says a thing once, or on every second call, or the time, is not FOUND. What cannot be seen: a hook that
+fails open on an event it has no answer to on a UTF-8 console either, unless it names the codec on stderr; and one
+that fails open with an answer, where its answers change from call to call anyway.
+A slot of a switchboard and a line of a start list get the event as their runner hands it on, which is json.dumps'
+plain ASCII, so only what they print meets the code page (a trial that sent a slot the raw bytes FOUND bill.py, on
+bytes its switchboard never sends). The runner's own line (`switchboard.py run EVENT`) is the one process that
+does get the bytes: where a settings file names it, it is run too, under cp1252 only, since the other strains
+reach each slot alone.
+A workspace whose settings name no hook ends in `NO HOOKS`, not `HELD`: nothing was held.
+
 The copy of a git checkout is a clone that shares the checkout's objects (read, never written) and has no remote,
 with the files git shows as changed or new, and all of .claude, laid over it; a folder git does not hold is copied
 whole and committed. (The first PC run, 2026-12-24, copied and committed brain file by file: 7 of its 15 minutes.)
@@ -68,6 +87,9 @@ SETTLE = 2         # seconds a process on its way out has to go before it counts
 OWN_WAIT = 900     # seconds one of the workspace's own test files may take
 ODD = "caf\u00e9 \u201cquoted\u201d \u2192 \u2713"   # the arrow and tick cannot be written in cp1252; the closing
 #                                                      quote's UTF-8 bytes hold 0x9D, which cp1252 cannot read
+CODEC = re.compile(r"codec can't (?:de|en)code")     # Python's own words when text and a code page do not fit
+LACKS = ("replace", "backslashreplace", "xmlcharrefreplace", "namereplace", "ignore")   # its ways to write what a code page lacks
+RUN_BY = ("switchboard.json", "startpack.txt")       # a hook listed there is handed its event by a runner, not by Claude Code
 STRAINS = {
     "cp1252": "the PC's console code page: stdin and stdout are cp1252, and the event holds text it cannot carry "
               "(Deck gauntlet: what one session saves the next reads back, even on a cp1252 console)",
@@ -96,10 +118,13 @@ def body(physio, hook: dict, tool: str, ws: Path, strain: str = "") -> bytes:
     """The event a hook is handed: the physiotherapist's, changed as the strain says."""
     event = json.loads(physio.event_json(hook["event"], tool, ws))
     put = event.get("tool_input", {})
-    if strain == "cp1252":
+    if strain in ("cp1252", "utf8"):                     # `utf8` is no strain: the same event, for a console that can carry it
         event.update({k: f"{event[k]} {ODD}" for k in ("prompt", "message") if k in event})
         put.update({k: f"{v} {ODD}" if k == "command" else str(Path(v).with_name(f"{ODD}.md")) for k, v in put.items()})
         event["note"] = ODD
+        # As UTF-8 bytes, the way a hook gets it: json.dumps alone escapes every character to plain ASCII, which no
+        # code page misreads. A hook a runner starts never sees those bytes: it gets the runner's json.dumps.
+        return json.dumps(event, ensure_ascii=hook.get("source") in RUN_BY).encode("utf-8")
     elif strain in ("backslash", "slash"):               # `slash` is no strain: it is what `backslash` is judged against
         path = WIN if strain == "backslash" else NIX
         event.update({k: f"{event[k]} {path}" for k in ("prompt", "message") if k in event})
@@ -109,6 +134,16 @@ def body(physio, hook: dict, tool: str, ws: Path, strain: str = "") -> bytes:
         put.update({k: "echo one\r\necho two" for k in put if k == "command"})
         return json.dumps(event).encode("utf-8") + b"\r\n"
     return json.dumps(event).encode("utf-8")
+
+
+def to_run(physio, ws: Path) -> list[dict]:
+    """The hooks to run: the physiotherapist's, in which each slot of a switchboard and each line of a start list is
+    a hook of its own, then the runner lines it leaves out, where Claude Code itself starts them (a settings file
+    names them). Those carry `runner`: True."""
+    alone = physio.hooks_of(ws)                          # this also puts loadout/kits on the path
+    import hookkit
+    return alone + [{**row, "matcher": row["matcher"] or None, "async": False}
+                    for row in hookkit.hooks_in_force(ws) if row["runner"] and row["source"] not in RUN_BY]
 
 
 def windows_job() -> tuple:
@@ -229,26 +264,28 @@ def stop(proc) -> None:
 
 
 def answer(proc, wait: float = WAIT) -> tuple:
-    """(exit code or 'no answer', whether it ended in a traceback, the last line it wrote to stderr)."""
+    """(exit code or 'no answer', whether it ended in a traceback, the last line it wrote to stderr, what it wrote to
+    stdout less the space around it, the first line on stderr that names a codec error or '')."""
     try:
-        _, err = proc.communicate(timeout=wait)
+        out, err = proc.communicate(timeout=wait)
     except subprocess.TimeoutExpired:
         stop(proc)
         proc.communicate()
-        return "no answer", False, f"none in {wait:g} s"
+        return "no answer", False, f"none in {wait:g} s", b"", ""
     except OSError as error:
-        return "no answer", False, str(error)
+        return "no answer", False, str(error), b"", ""
     lines = err.decode("utf-8", "replace").strip().splitlines()
-    last = (lines or [""])[-1]                 # a long one keeps both ends: the error is named first, the file it met last
-    last = last if len(last) <= 2 * SAID else f"{last[:SAID]} ... {last[-SAID:]}"
-    return proc.returncode, any(line.startswith("Traceback (most recent call last)") for line in lines), last
+    # a long line keeps both ends: the error is named first, the file it met last
+    cut = lambda line: line if len(line) <= 2 * SAID else f"{line[:SAID]} ... {line[-SAID:]}"  # noqa: E731
+    return (proc.returncode, any(line.startswith("Traceback (most recent call last)") for line in lines), cut((lines or [""])[-1]),
+            out.strip(), cut(next((line.strip() for line in lines if CODEC.search(line)), "")))
 
 
 def ask(physio, hook: dict, tool: str, ws: Path, env: dict, strain: str = "", pen: Pen | None = None) -> tuple:
     try:
         return answer(start(physio, hook, body(physio, hook, tool, ws, strain), ws, env, strain, pen))
     except OSError as error:
-        return "no answer", False, str(error)
+        return "no answer", False, str(error), b"", ""
 
 
 def spaceless() -> str | None:
@@ -333,7 +370,7 @@ def copied(ws: Path, home: Path, root: Path, env: dict) -> str:
             shutil.copytree(ws / ".claude", box / ".claude", ignore=leave, symlinks=True, dirs_exist_ok=True)
         lap()
         files = len(changed) - sum(os.path.normpath(ws / name) in map(os.path.normpath, inside) for name in map(os.fsdecode, changed))
-        return (f"a clone of its checkout, with {files} changed or new file(s) and .claude laid over it"
+        return (f"a clone of its checkout, with {files} changed or new file(s)" + " and .claude laid over it" * (ws / ".claude").is_dir()
                 + f", {len(inside)} checkout(s) inside it left out" * bool(inside)
                 + f" (HOME {took[0]:.0f} s, clone {took[1]:.0f} s, laid over {took[2]:.0f} s)")
     shutil.rmtree(box, ignore_errors=True)                            # no checkout of its own, or no clone to be had
@@ -369,19 +406,25 @@ def gauntlet(ws: Path, root: Path, say, only: list | None = None, quick: bool = 
     spaced = bool(re.search(r"\s", str(root)))
     link = linked(root, box) if "spaces" in strains and not spaced else None
     count, lingered = {"hooks": 0, "calls": 0, "found": 0, "unjudged": 0}, []
-    for hook in physio.hooks_of(box):
+    for hook in to_run(physio, box):
         if quick and (hook["event"] not in physio.PROBE_EVENTS or hook["async"]):
+            continue
+        # a runner's line: cp1252 alone, and its command read for python3 (the module's words say why)
+        mine = [s for s in strains if s in ("cp1252", "python3") or not hook.get("runner")]
+        if not mine:
             continue
         tool = physio.tools_for(hook)[0]
         shown = hook["command"] if len(hook["command"]) <= SHOWN else "..." + hook["command"][-SHOWN:]
         name = f"{hook['event']}{' ' + tool if tool else ''} `{shown}`"
         count["hooks"] += 1
 
-        def found(strain: str, got: tuple, base: tuple, where: str) -> None:
+        def found(strain: str, got: tuple, base: tuple, where: str, how: str = "", had: str = "") -> None:
             count["found"] += 1
-            what = got[0] if isinstance(got[0], str) else f"exit {got[0]}" + (" and a traceback" if got[1] else "")
-            say(f"FOUND      {strain:<9} {name}: {what}, where {where} gave exit {base[0]}" + (f" ({got[2]})" if got[2] else ""))
-        if "python3" in strains and PYTHON3.search(hook["command"]):
+            what = got[0] if isinstance(got[0], str) else f"exit {got[0]}" + (" and a traceback" if got[1] else "") + how
+            told = (got[4] if "codec" in how else got[2] if "another" not in how else
+                    f"it wrote {ascii(got[3][:SAID].decode('utf-8', 'replace'))}")
+            say(f"FOUND      {strain:<9} {name}: {what}, where {where} gave exit {base[0]}{had}" + (f" ({told})" if told else ""))
+        if "python3" in mine and PYTHON3.search(hook["command"]):
             count["found"] += 1
             say(f"FOUND      python3   {name}: Windows has no `python3`; the installers write `python`")
         pen = Pen(root)
@@ -398,8 +441,8 @@ def gauntlet(ws: Path, root: Path, say, only: list | None = None, quick: bool = 
                 count["unjudged"] += 1
                 say(f"not judged {name}: {why}")
                 continue
-            for strain in strains:
-                base, where = plain, "its plain event"
+            for strain in mine:
+                base, where, how, had = plain, "its plain event", "", ""
                 if strain == "backslash":
                     if body(physio, hook, tool, box, "slash") == body(physio, hook, tool, box):
                         continue                                     # an event with no path, command or prompt in it
@@ -408,7 +451,25 @@ def gauntlet(ws: Path, root: Path, say, only: list | None = None, quick: bool = 
                     if isinstance(base[0], str) or base[1]:
                         continue                                     # it cannot take a file that is not there: nothing to judge
                     got = [ask(physio, hook, tool, box, env, strain, pen)]
-                elif strain in ("cp1252", "crlf"):
+                elif strain == "cp1252":
+                    twin = ask(physio, hook, tool, box, env, "utf8", pen)    # asked before the strain, and after it below
+                    got = [ask(physio, hook, tool, box, env, strain, pen)]
+                    count["calls"] += 1
+                    if got[0][:2] == plain[:2]:                              # it ended as ever: or did it fail open?
+                        text = twin[3].decode("utf-8", "replace")            # the same text in cp1252's bytes is the same answer
+                        if twin[3] and got[0][3] not in [twin[3]] + [text.encode("cp1252", way) for way in LACKS]:
+                            more = [ask(physio, hook, tool, box, env, s, pen) for s in (strain, "utf8")]   # each once more
+                            count["calls"] += 2
+                            if not got[0][3] and not more[0][3] and more[1][3]:
+                                base, where = twin, "the same event on a UTF-8 console"
+                                how, had = " and nothing on stdout", " and an answer, before and after"
+                            elif got[0][3] and more[0][3] == got[0][3] and more[1][3] == twin[3]:
+                                base, where = twin, "the same event on a UTF-8 console"
+                                how, had = " and another answer on stdout", " and one answer, before and after"
+                        if not how and got[0][4] and not twin[4]:            # the twin: a hook may log one on any console
+                            base, where = twin, "the same event on a UTF-8 console"
+                            how, had = " and a codec error on stderr", " and named none"
+                elif strain == "crlf":
                     got = [ask(physio, hook, tool, box, env, strain, pen)]
                 elif strain == "spaces" and link:
                     got = [ask(physio, hook, tool, link, env, pen=pen)]
@@ -425,9 +486,9 @@ def gauntlet(ws: Path, root: Path, say, only: list | None = None, quick: bool = 
                 else:
                     continue
                 count["calls"] += len(got) + (2 if strain == "killed" else 0)
-                bad = [g for g in got if g[:2] != base[:2]]
+                bad = [g for g in got if g[:2] != base[:2]] or got[:1] * bool(how)
                 if bad:
-                    found(strain, bad[0], base, where)
+                    found(strain, bad[0], base, where, how, had)
         finally:
             lingered += [(name, left) for left in [pen.end()] if left]
     if lingered:                                                  # one line: a hook daemon is left by every hook it serves
@@ -473,16 +534,38 @@ def report(ws: Path, only: list | None = None, quick: bool = False, own: bool = 
         failed += not passed
         say(f"{'own        ' if passed else 'FOUND      own       '}{name}: {last}")
     bad = count["found"] + failed
-    say(f"GAUNTLET {ws.name}: {'HELD' if not bad else f'{bad} FOUND'}: {count['hooks']} hooks, {count['calls']} calls on a copy"
-        + (f", {count['unjudged']} not judged" if count["unjudged"] else "") + f", {time.monotonic() - began:.0f} s")
+    # no hook and nothing found: HELD would be a pass over nothing (2026-12-26: three repos were HELD on 0 hooks)
+    told = (f"{'HELD' if not bad else f'{bad} FOUND'}: {count['hooks']} hooks, {count['calls']} calls on a copy" if bad or count["hooks"] else
+            "NO HOOKS: its .claude settings name none" + " for the quick events" * quick + " to run"
+            + (f" under {' or '.join(only)}" if only else "") + ", 0 calls on a copy")   # a runner's line is not run under every strain
+    say(f"GAUNTLET {ws.name}: {told}" + (f", {count['unjudged']} not judged" if count["unjudged"] else "") + f", {time.monotonic() - began:.0f} s")
     return (1 if bad else 0), lines
 
 
 def selftest() -> int:
     """Hooks written to fail under one strain each, and one that holds under all."""
     hooks = {
-        "good": "import json, sys\nev = json.loads(sys.stdin.buffer.read().decode('utf-8'))\nsys.stdout.buffer.write(b'ok')\n",
-        "charmap": "import json, sys\nprint(json.load(sys.stdin).get('prompt'))\n",
+        # it answers in text cp1252 can carry: other bytes on that console, and the same answer
+        "good": "import json, sys\nev = json.loads(sys.stdin.buffer.read().decode('utf-8'))\nprint('caf\\u00e9 ok')\n",
+        # cp1252's two halves: one reads bytes and prints text the code page cannot write, one reads its event as text
+        "charmap": "import json, sys\nprint(json.loads(sys.stdin.buffer.read().decode('utf-8')).get('prompt'))\n",
+        "reads": "import json, sys\njson.load(sys.stdin)\n",
+        # the same read, the error caught (failed open, exit 0): one answers every call until then, one has no answer but tells stderr
+        "mute": "import json, sys\ntry:\n    json.load(sys.stdin)\nexcept ValueError:\n    sys.exit(0)\nprint('ok')\n",
+        "switchboard": "import json, sys\ntry:\n    json.load(sys.stdin)\nexcept ValueError as error:\n    sys.stderr.write(f'board: {error}\\n')\n",
+        # and one that answers all the same, with what it says to an event it cannot read
+        "blank": "import json, sys\ntry:\n    json.load(sys.stdin)\n    print('the rule')\nexcept ValueError:\n    print('{}')\n",
+        # sound: it reads bytes, and tells stderr of a codec on any console when the prompt is not plain ASCII
+        "logs": "import json, sys\nev = json.loads(sys.stdin.buffer.read().decode('utf-8'))\ntry:\n    ev['prompt'].encode('ascii')\n"
+                "except UnicodeError as error:\n    sys.stderr.write(f'log: {error}\\n')\n",
+        # sound: it answers every second call, so the call under the strain is a silent one; and one that tells the time
+        "turns": "import os, sys\nfrom pathlib import Path\nsys.stdin.buffer.read()\nmark = Path(os.environ['CLAUDE_PROJECT_DIR']) / 'turns.count'\n"
+                 "with open(mark, 'a') as told:\n    told.write('x')\nif mark.stat().st_size % 2:\n    sys.stdout.buffer.write(b'every second call')\n",
+        "clock": "import sys, time\nsys.stdin.buffer.read()\nprint(time.time())\n",
+        # sound: it says each prompt once, so its second call is silent on any console
+        "once": "import hashlib, json, os, sys\nfrom pathlib import Path\nev = json.loads(sys.stdin.buffer.read().decode('utf-8'))\n"
+                "mark = Path(os.environ['CLAUDE_PROJECT_DIR']) / ('once.' + hashlib.sha1(ev['prompt'].encode('utf-8')).hexdigest()[:8])\n"
+                "if not mark.exists():\n    mark.write_text('x')\n    sys.stdout.buffer.write(b'told')\n",
         "winpath": "import json, re, sys\nev = json.loads(sys.stdin.buffer.read())\nre.sub('WHERE', ev['prompt'], 'said WHERE')\n",
         "newline": "import json, sys\nev = json.loads(sys.stdin.buffer.read())\nassert '\\r' not in ev.get('prompt', '')\n",
         "racer": "import os, sys, time\nfrom pathlib import Path\nsys.stdin.buffer.read()\nlock = Path(os.environ['CLAUDE_PROJECT_DIR']) / 'racer.lock'\n"
@@ -543,9 +626,14 @@ def selftest() -> int:
         quoted = lambda name: {"type": "command", "command": f'{python} "$CLAUDE_PROJECT_DIR/.claude/hooks/{name}.py"', "timeout": 1800}  # noqa: E731
         bare = {"type": "command", "command": f"{python} $CLAUDE_PROJECT_DIR/.claude/hooks/good.py", "timeout": 1800}
         three = {"type": "command", "command": 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/good.py"', "timeout": 1800}
+        alone = ("good", "charmap", "reads", "mute", "blank", "logs", "turns", "clock", "once", "winpath", "newline", "racer", "torn", "loud", "lingers")
+        # a switchboard: its own line gets Claude Code's bytes; its slot, the same reads.py, gets what the board hands on
+        board = {"type": "command", "command": quoted("switchboard")["command"] + " run PreToolUse", "timeout": 1800}
+        (ws / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"id": "PreToolUse:reads", "event": "PreToolUse", "matcher": "Bash", "command": quoted("reads")["command"]}]}), encoding="utf-8")
         (ws / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
-            "UserPromptSubmit": [{"hooks": [quoted(n) for n in ("good", "charmap", "winpath", "newline", "racer", "torn", "loud", "lingers")] + [bare]}],
-            "Stop": [{"hooks": [three]}]}}), encoding="utf-8")
+            "UserPromptSubmit": [{"hooks": [quoted(n) for n in alone] + [bare]}],
+            "PreToolUse": [{"matcher": "Bash", "hooks": [board]}], "Stop": [{"hooks": [three]}]}}), encoding="utf-8")
         (ws / "tests" / "test_gauntlet_mine.py").write_text("import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        pass\n", encoding="utf-8")
         (ws / "tests" / "test_replays.py").write_text("import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.fail('an incident came back')\n", encoding="utf-8")
         code, lines = report(ws, home=home)
@@ -553,12 +641,23 @@ def selftest() -> int:
         want = {"cp1252": "charmap.py", "backslash": "winpath.py", "crlf": "newline.py", "parallel": "racer.py", "killed": "torn.py"}
         for strain, name in want.items():
             assert any(line.startswith(f"FOUND      {strain:<9} UserPromptSubmit") and name in line for line in lines), (strain, said)
+        odd = [line for line in lines if line.startswith("FOUND      cp1252 ")]
+        assert any("UserPromptSubmit" in line and "reads.py" in line and "a traceback" in line for line in odd), said
+        assert any("mute.py" in line and "exit 0 and nothing on stdout, where the same event on a UTF-8 console" in line for line in odd), said
+        assert any('switchboard.py" run PreToolUse' in line and "exit 0 and a codec error on stderr, where the same event on a UTF-8 console gave exit 0 and named none (board: " in line for line in odd), said
+        assert any("blank.py" in line and "exit 0 and another answer on stdout, where the same event on a UTF-8 console" in line
+                   and "(it wrote '{}')" in line for line in odd), said
+        # and no more than those five: not the hook that reads bytes, not the ones that say a thing once, every second
+        # call or anew each call, not the one that logs a codec on any console, not the slot
+        assert len(odd) == 5 and not any(f"{name}.py" in line for name in ("good", "once", "logs", "turns", "clock") for line in odd), said
+        assert not any("PreToolUse Bash `" in line and "reads.py" in line for line in odd), said
+        assert [line.split()[1] for line in lines if line.startswith("FOUND") and "switchboard.py" in line] == ["cp1252"], said
         assert not any("good.py" in line and line.startswith("FOUND") and "python3" not in line and "spaces" not in line for line in lines), said
         assert any(line.startswith("not judged ") and "loud.py" in line and "traceback" in line for line in lines), said
         assert any(line.startswith("FOUND      python3   Stop") for line in lines), said
         assert any(line.startswith(("FOUND      spaces ", "not run    spaces")) and ("good.py" in line or "not run" in line) for line in lines), said
         assert "own        tests/test_gauntlet_mine.py: Ran 1 test" in said and "FOUND      own       tests/test_replays.py" in said, said
-        assert code == 1 and " FOUND: 10 hooks, " in lines[-1] and "1 not judged" in lines[-1], lines[-1]
+        assert code == 1 and " FOUND: 19 hooks, " in lines[-1] and "1 not judged" in lines[-1], lines[-1]
         assert lines[0].startswith("copy       ws: every file, committed"), lines[0]
         assert [line.startswith("left       1 hook(s) left ") and "lingers.py" in line for line in lines if line.startswith("left ")] == [True], said
         beats = beat.stat().st_size
@@ -567,7 +666,7 @@ def selftest() -> int:
         assert set(temp.glob("ghm-gauntlet-*")) == there, "the run left its temp folder behind"
         assert not (ws / "racer.lock").exists() and not (ws / "torn.half").exists(), "a hook ran in the workspace itself"
         only = report(ws, only=["crlf"], quick=True, own=False, home=home)
-        assert [line.split()[1] for line in only[1] if line.startswith("FOUND")] == ["crlf"] and "9 hooks" in only[1][-1], only
+        assert [line.split()[1] for line in only[1] if line.startswith("FOUND")] == ["crlf"] and "17 hooks" in only[1][-1], only   # the board's line: cp1252 only
         # a git checkout: the copy is a clone with what is uncommitted laid over it (new settings, a new hook, a file gone)
         for words in (["init", "-q", "--template="], ["add", "-A"], ["commit", "-q", "-m", "as it was"]):
             subprocess.run(["git", *CALM, *words], cwd=ws, capture_output=True, check=True)
@@ -587,6 +686,16 @@ def selftest() -> int:
         assert "2 checkout(s) inside it left out" in held[1][0], held[1][0]
         assert state() == before and before.count(b"\n") == 5, "the gauntlet changed the checkout it was given"
         assert set(temp.glob("ghm-gauntlet-*")) == there, "the run of a clone left its temp folder behind"
+        # a checkout with no hook and no .claude: that is what is said, and it is no HELD
+        empty = Path(tmp) / "empty"
+        empty.mkdir()
+        (empty / "notes.txt").write_text("no hooks here\n", encoding="utf-8")
+        for words in (["init", "-q", "--template="], ["add", "-A"], ["commit", "-q", "-m", "no hooks"]):
+            subprocess.run(["git", *CALM, *words], cwd=empty, capture_output=True, check=True)
+        none, few = report(empty, own=False, home=home), report(empty, only=["crlf"], quick=True, own=False, home=home)
+        assert none[0] == 0 and none[1][-1].startswith("GAUNTLET empty: NO HOOKS: its .claude settings name none to run, 0 calls"), none
+        assert few[0] == 0 and "NO HOOKS: its .claude settings name none for the quick events to run under crlf, 0 calls" in few[1][-1], few
+        assert "HELD" not in none[1][-1] + few[1][-1] and ".claude" not in none[1][0], none
     assert PYTHON3.search('python3 "x.py"') and PYTHON3.search("cd x && python3.11 x.py") and not PYTHON3.search('python "python3_notes.py"')
     assert not PYTHON3.search('"/usr/bin/python3" x.py') and not PYTHON3.search("/usr/bin/python3 x.py")
     assert set(STRAINS) == {"cp1252", "backslash", "spaces", "crlf", "parallel", "killed", "python3"}
