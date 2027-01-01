@@ -147,7 +147,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/physiotherapistGHM.py` | the clinic: times each hook on a probe event; per-tool-call hooks that are stiff, slow or crash; `--prefix`: start hooks whose bytes change between starts |
 | `loadout/allergistGHM.py` | the clinic: the same tool error recurring across sessions, what it cost, and the kind of fix |
 | `loadout/coronerGHM.py` | the clinic: why the last session here died (cut mid-action, a limit, failing calls, a question left open, edits left uncommitted) |
-| `loadout/somnologistGHM.py` | the clinic: worktrees asleep for days, ghosts, merged or gone branches, leftover copies |
+| `loadout/somnologistGHM.py` | the clinic: worktrees asleep for days, ghosts, merged or gone branches, leftover copies; `--end` (SessionEnd here) quietly removes a session's own finished worktrees |
 | `loadout/audiologistGHM.py` | the clinic: which start and prompt hook messages sessions acted on, and the ones nobody heeds (`--aid`: draft one-line rewrites) |
 | `loadout/gastroenterologistGHM.py` | the clinic: files sessions read and never used again, and the sessions that read most for nothing |
 | `loadout/orthopedistGHM.py` | the clinic: where in the repo sessions waste tokens (trimmed outputs, errors, re-reads, retries), as a heat map |
@@ -190,6 +190,8 @@ A start is the one exception: it has no `install.py`, and is run by its own scri
 Each file's docstring is its documentation; there is no second page per piece.
 Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, written by the bench (`benchGHM.py --map`;
 not committed, so parallel branches never conflict on it).
+GHM modular, the games and the things that are only fun, each a domain of its own: `workshop/maps/domains/`.
+
 What Max asked for, in his exact words, and which piece answers it: `workshop/maps/ASKED.md`. Search it in his words.
 
 | Kind | What it does |
@@ -200,7 +202,7 @@ What Max asked for, in his exact words, and which piece answers it: `workshop/ma
 | `kits/` | adds a tool |
 | `stacks/` | names a list of pieces; `applyGHM.py <repo> <stack>` installs one and records it in the workspace |
 | `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing. `use/` holds the ways of working, `experiments/` the bench arms; the next table says which preset fits which situation |
-| `baton/` | not a kind of piece: the lines and stations `ghm baton` walks. A line is a job in a few lines of text; GHM does and proves its steps, fab0 holds it while it waits for you, a clock or another session (`loadout/batonGHM.py` says why and how) |
+| `baton/` | not a kind of piece: the lines and stations `ghm baton` walks. A line is a job in a few lines of text; GHM does and proves its steps, git (the branch `baton-held`) or fab0 holds it while it waits for you, a clock or another session (`loadout/batonGHM.py` says why and how) |
 | `practices/` | Max's own words on ways of working no hook can enforce |
 | `skills/` | the skill catalogue: `skills/<theme>/<idea>/<idea>.<variant>/SKILL.md`, listed in no session until `skillsGHM.py install <repo> <names>` copies it; `skills/README.md` has the themes |
 | `plugins/` | pieces as a Claude Code plugin: hooks that run in any repo with no install step. `plugins/pluginGHM.py build` writes each plugin from its `pieces.txt`; `export <plugin> <folder>` makes the standalone copy for the public directory |
@@ -239,11 +241,11 @@ lean-max, lever, race, rhythm, s22, soup, syn, t20, t22, t26, x, x22, z), each t
 |---|---|---|
 | one session, one repo, everyday work | `solo-recall` | cheapest whole setup: cards before files, filtered output, capped reads |
 | long, context-heavy work; time cheap, usage not | `lean-long` | solo-recall plus tests cut to their evidence, /clear resumes from a packet |
-| the default 2026-12-10 to 2026-12-12 (since 2026-12-18 it is `bone-layers`), still the conservative pick: `everywhereGHM.py on frugal` | `frugal` | the frugal stack with lean-long's limits (not its git-instructions cut); nothing sends a session back for another reply. A folder on sure-quality is moved to it at its next session start |
+| the default 2026-12-10 to 2026-12-12 (since 2026-12-18 it is `keel`), still the conservative pick: `everywhereGHM.py on frugal` | `frugal` | the frugal stack with lean-long's limits (not its git-instructions cut); nothing sends a session back for another reply. A folder on sure-quality is moved to it at its next session start |
 | everyday work where the checkers are worth their extra replies (the default 2026-11-29 to 2026-12-10) | `sure-quality` | lean-long plus five quality lines (quote or NOT IN CONTEXT, proof words, checkable claims, was/now/because, never-compress list); since 2026-12-05 the conductor's one savings line |
 | long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -52% against bare, -16% against lean-long (wide task, sonnet, 3 runs each, 9/9 right; 2026-11-28) |
-| long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: against lean-long, haiku recall -52% (15 runs each), sonnet edit -56% (4 runs each), medians; 2026-11-28 (run.py go, `workshop/research/2026-11-25_stack-experiments/results.jsonl`; not in usage.txt) |
-| long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: against lean-long, haiku recall -56% (15 runs each; usage.txt's recall-exam rows that day give -20% against lean-long, 25 runs v 15), sonnet edit -62% (4 runs each), medians; 2026-11-28 (run.py go, `workshop/research/2026-11-25_stack-experiments/results.jsonl`; not in usage.txt) |
+| long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: against lean-long, haiku recall -52% (15 runs each), sonnet edit (rent task) -56% (4 runs each), medians; 2026-11-28 (run.py go, `workshop/research/2026-11-25_stack-experiments/results.jsonl`; not in usage.txt) |
+| long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: against lean-long, haiku recall -56% (15 runs each; usage.txt's recall-exam rows that day give -20% against lean-long, 25 runs v 15), sonnet edit (rent task) -62% (4 runs each), medians; 2026-11-28 (run.py go, `workshop/research/2026-11-25_stack-experiments/results.jsonl`; not in usage.txt) |
 | long work using Max's saving languages | `lean-lang` | lean-long plus sutra, longrun, ops-lean, indra as repo skills |
 | long work, trying read and memory savers under test | `lean-deep` | kept only if its arms beat lean-long |
 | a question over a big corpus of notes, no edits | `deep-read` | breadth over cards, depth by a helper |
@@ -253,7 +255,7 @@ lean-max, lever, race, rhythm, s22, soup, syn, t20, t22, t26, x, x22, z), each t
 | the default for some hours on 2026-12-18 | `bone-ledger` | lean-bone plus the ledger start layer only, in `loadout/presets/experiments/layers/`. GHM proof: headroom-exam haiku 6/6 RIGHT at 0.53x bare. Three-session exam paired with bone-layers: same checks (7, 9, 7), 0.76x its cost; see `workshop/research/2026-12-17_start-layers/RESULTS.md` |
 | bred from bone-ledger, not the default (bench 2026-12-19: PROVEN, 6 runs, 0.414x bare, +11.9 RIGHT points against bone-ledger's +28.6) | `forge-max` | bone-ledger plus compact.indra, memory.recipes, stop.decider, packet.handbrief and the meta piece flow.mod; in `loadout/presets/experiments/drafts/` |
 | the default for some hours on 2026-12-18; a repo map and red/green proof on top of the ledger | `bone-layers` | lean-bone plus three start layers (atlas, ledger, proof). Held-out three-session exam (haiku, 3 runs, code-graded): 9/9 every run at 512k tokens a task, bare 9/9 at 1,097k, soup-champion 9/9 at 1,108k, lean-bone 9, 9, 7, x-apex 7, 7, 7. SWE-bench Verified (10 instances, sonnet, 1 run): 3/10 against bare 5/10, inside the pre-registered noise band; GHM bench (`soupGHM.py proven bone-layers`): headroom-exam haiku, 6/6 RIGHT at 0.61x bare; see `workshop/research/2026-12-17_start-layers/RESULTS.md` |
-| the default 2026-12-13 to 2026-12-17 | `soup-champion` | bred by `workshop/bench/soupGHM.py` from the bench rows: deny.base, plugins.lean, effortLevel low, four working lines. headroom-exam, haiku, 3 rounds: 5/6 RIGHT at $0.153 per RIGHT against bare 5/5 at $0.223 |
+| the default 2026-12-13 to 2026-12-17 | `soup-champion` | bred by `workshop/bench/soupGHM.py` from the bench rows: deny.base, plugins.lean, four working lines (effortLevel low until 2026-12-14). headroom-exam, haiku, 3 rounds: 5/6 RIGHT at $0.153 per RIGHT against bare 5/5 at $0.223 |
 | long projects and giant contexts (the default 2026-12-12 only; barely measured) | `spark-long` | frugal's core plus the spark layer and giant-context keepers (compaction near 300k, state packet on /clear); see `loadout/presets/use/spark-long.json`. Bench (`soupGHM.py proven spark-long`): 4 headroom-exam haiku runs on 2026-12-13, 4/4 RIGHT, 0.65x bare's cost a run; soup-champion is 0.47x on the same sheet (7 runs) |
 
 The goal line (more than 50% fewer billed tokens than bare, answers still right, proven 5 v 5) is not met.

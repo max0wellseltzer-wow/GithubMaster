@@ -5,7 +5,8 @@
 
 Code looks in four places for the task's words (3+ letters, common words dropped), and keeps a match only when it
 holds at least half of them:
-  BASE   commits on origin/<base> whose subject holds the words (`git log --grep`, one fetch)
+  BASE   commits on origin/<base> whose subject holds the words (`git log --grep`, one fetch; a fetch that fails
+         is said, `BASE   not refreshed`, and the last line then names what was not read)
   PR     the newest 200 pull requests, any state, whose title holds them (`gh api`; skipped without gh)
   CARD   lines of the session cards (workshop/vaults/sessions/cards/*.md)
   UNDONE lines of workshop/vaults/sessions/UNDONE.md
@@ -79,13 +80,22 @@ def git(repo: Path, *args: str) -> str:
     return done.stdout if done.returncode == 0 else ""
 
 
-def base_hits(repo: Path, want: list[str], base: str, fetch: bool = True) -> list[str]:
+def base_hits(repo: Path, want: list[str], base: str, fetch: bool = True) -> tuple[list[str], bool]:
+    """(the matches, whether origin/<base> is as new as asked). git() answers "" for a failed fetch and for a fetch's
+    normal silence alike, so the fetch keeps its exit code here: after a failed one the search read whatever this
+    checkout last had, and the answer was NEW with the task's commit already on the base (2026-12-26)."""
+    fresh = True
     if fetch:
-        git(repo, "fetch", "-q", "origin", base)
+        try:
+            # origin/<base> is named as the place to write: a clone that follows one branch has none otherwise
+            fresh = subprocess.run(["git", "fetch", "-q", "origin", f"+refs/heads/{base}:refs/remotes/origin/{base}"],
+                                   cwd=repo, capture_output=True, timeout=60).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            fresh = False
     ref = f"origin/{base}" if git(repo, "rev-parse", "--verify", "-q", f"origin/{base}").strip() else base
     greps = [a for w in want for a in ("--grep", w)]
     log = git(repo, "log", ref, "-i", "--format=%h %ad %s", "--date=short", "-n", "400", *greps)
-    return best(log.splitlines(), want)
+    return best(log.splitlines(), want), fresh
 
 
 def slug(repo: Path) -> str:
@@ -148,10 +158,13 @@ def file_hits(repo: Path, files: list[str], base: str) -> list[str]:
                                       *files).splitlines()][:KEEP]
 
 
-def verdict(task: str, found: dict) -> tuple[str, str]:
-    """(word, why). No matches: NEW without a call. No model: UNJUDGED."""
+def verdict(task: str, found: dict, unread: tuple = ()) -> tuple[str, str]:
+    """(word, why). No matches: NEW without a call, naming only the places that were read (`unread`: BASE when the
+    fetch failed, PR when the pull requests were not read). No model: UNJUDGED."""
     if not any(found.values()):
-        return "NEW", "nothing on the base, in PRs, cards or UNDONE.md holds half the task's words"
+        where = ", ".join(["on the base" + " as last fetched" * ("BASE" in unread)] + ["in PRs"] * ("PR" not in unread))
+        skipped = ", ".join(["the base as it is now"] * ("BASE" in unread) + ["PRs"] * ("PR" in unread))
+        return "NEW", f"nothing {where}, cards or UNDONE.md holds half the task's words" + f" (not read: {skipped})" * bool(skipped)
     shown = "\n".join(f"{place} {line}" for place, lines in found.items() for line in lines or [])[:CAP]
     answer = ask(f"TASK: {task}\n\nFOUND:\n{shown}", system=SYSTEM) or ""
     m = re.search(r"\b(DONE|PARTLY|NEW)\b\s*[:\-]?\s*(.*)", answer)
@@ -163,18 +176,22 @@ def verdict(task: str, found: dict) -> tuple[str, str]:
 def preflight(task: str, repo: Path = Path("."), files: list[str] | None = None, base: str = "master",
               prs: bool = True, fetch: bool = True) -> tuple[str, list[str]]:
     want = words(task)
-    found = {"BASE": base_hits(repo, want, base, fetch), "PR": None, "CARD": [], "UNDONE": []}
+    hits, fresh = base_hits(repo, want, base, fetch)
+    found = {"BASE": hits, "PR": None, "CARD": [], "UNDONE": []}
     found["PR"] = pr_hits(repo, want) if prs else None
     found["CARD"], found["UNDONE"] = note_hits(repo, want)
     if files:
         found["FILES"] = file_hits(repo, files, base)
     out = [f"preflight: {len(want)} words: {' '.join(want)}"]
+    if not fresh:
+        out.append(f"  BASE   not refreshed (git fetch failed): origin/{base} is as old as this checkout's last fetch")
     for place, lines in found.items():
         if lines is None:
             out.append(f"  {place:<6} skipped (gh missing or answered nothing)")
         for line in lines or []:
             out.append(f"  {place:<6} {line}")
-    word, why = verdict(task, {k: v for k, v in found.items() if v})
+    unread = ("BASE",) * (not fresh) + ("PR",) * (found["PR"] is None)
+    word, why = verdict(task, {k: v for k, v in found.items() if v}, unread)
     out.append(f"PREFLIGHT {word}: {why}")
     return word, out
 
@@ -210,7 +227,23 @@ def selftest() -> int:
         os.environ["GHM_ASK_STUB"] = "hmm"
         word, _ = preflight("exporter CSV headers", repo, base=branch, prs=False, fetch=False)
         bad += ["an answer with no verdict was not UNJUDGED"] * (word != "UNJUDGED")
+        # a fetch that fails is said, and NEW names only what was read (2026-12-26: NEW "on the base, in PRs" after
+        # a failed fetch and a skipped PR read). This repo has no origin yet, so its fetch fails on every machine.
+        os.environ["GHM_ASK_STUB"] = "should not be asked"
+        word, out = preflight("rewrite the quantum scheduler", repo, base=branch, prs=False)
+        bad += [f"a failed fetch was not said: {out[1:]}"] * (
+            word != "NEW" or not out[1].startswith("  BASE   not refreshed (git fetch failed)")
+            or "on the base as last fetched, cards" not in out[-1] or "(not read: the base as it is now, PRs)" not in out[-1])
+        far = repo / ".git" / "far.git"
+        for args in (["init", "-q", "--bare", str(far)], ["remote", "add", "origin", str(far)],
+                     ["push", "-q", "origin", f"HEAD:refs/heads/{branch}"]):
+            subprocess.run(["git", *args], cwd=repo, env=env, check=True)
+        word, out = preflight("rewrite the quantum scheduler", repo, base=branch, prs=False)
+        bad += [f"after a fetch that worked: {out[1:]}"] * (
+            any("not refreshed" in ln for ln in out) or "on the base, cards" not in out[-1] or "(not read: PRs)" not in out[-1])
         os.environ.pop("GHM_ASK_STUB", None)
+    bad += ["NEW with every place read does not name them all"] * (
+        verdict("x", {})[1] != "nothing on the base, in PRs, cards or UNDONE.md holds half the task's words")
     bad += ["common words were kept"] * (words("Fix the CSV exporter, and add headers") != ["csv", "exporter", "headers"])
     for item in bad:
         print("  - " + item)

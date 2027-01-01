@@ -5,6 +5,54 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-31 (branch claude/project-thread-2asshg): the sister repos' hybrids, used on GithubMaster
+
+Max: "use the hybrid structures that are most useful on and in GHM". Sixteen hybrids of the sister repos (Forge, dechch, Deck, assay, ember,
+brain) were each run against a copy of GithubMaster, and a second reader tried to refute every finding: 69 of 99 stood. The two that showed
+most are built in: cross and liar. No paid run. On Linux, the hooks handed events as JSON; nothing here was run on Windows or macOS.
+
+- `python -B workshop/bench/proteusGHM.py --cross` (9 minutes cold, 20 s from its cache): 1,142 guard cases of Forge and dechch, and the
+  faults the runs found, kept as data in `cross/` and fired at the `safe` stack. Joined with master a3b598c7 (2027-01-01) **218 of 729
+  attack shapes get through and 46 of 413 harmless calls are stopped**; on master d9c12899 (2026-12-26) 412 got through. Each of the 264
+  differences is parked in `cross/settled.txt` with what it waits for. A difference that is not parked exits 1; a parked case that holds
+  now is called MENDED.
+- `python -B loadout/guards/cut/cut.ask/cut_ask.py --selftest`: to judge `git clean -n --no-dry-run -f`, master's hook ran it, deleted the
+  untracked files itself and let the command pass. It asks now and changes nothing. It also asks about `rm -rf .git`, a `find` with
+  `-delete` before its filter, `rm -rf "$(git rev-parse --show-toplevel)"` and `rm -rf {.,x}`, which passed. A `find` piped into `xargs rm`
+  is held to the rules of one that deletes by itself (`find . ! -name keep.txt | xargs rm -rf` passed).
+- Found, and not mended in this round: `git push origin "feat-$(date +%s)"` is refused as a force push (the `+` in `+%s`) and `echo $PWD`
+  as a secret. And the push guard lets a force push through behind a harmless delete on the same line (`git push origin :merged; xargs git
+  push origin feature <<< -f` passes every hook of `safe`), and it judges harmless a delete of two branches that are each other's only
+  holder, of the branch origin/HEAD names, and one behind `cd`, `pushd`, `GIT_DIR=` or `env -C`. guard.forcepush and envdump.refuse are
+  sealed core pieces (`loadout/core.seal`), and a change to one takes the owner's yes. So their mends, and the save ladder's (below), were
+  taken out on 2027-01-01. They are kept as a patch and come back in a pull request of their own, with their seals pending.
+- liar (Forge's stand-ins that fail one call and listen for "all is well"): `ship.py` said "up to date" after a failed fetch and counted
+  a re-run GitHub had refused; `preflight.py` and `already.py` answered NEW and CLEAR after a failed fetch; `pushcheckGHM.py` let a push
+  through when a git call under it failed; `mergeGHM.py` wrote its report where it should refuse. Each says what failed now, with a
+  selftest row; `python -B -m pytest -q workshop/lab/test_lab.py` holds the lab probe that plants such a failure (21 tests).
+- `ghm gauntlet` and `ghm upstream` on the sister repos: on a cp1252 console (Max's PC) the save ladder, the goal line and the rejected
+  list read the event as text and failed on a curly quote or an accented capital, so nothing was told or held; the goal line and the
+  rejected list read the bytes now, each with a selftest row (the save ladder is a core piece: its mend waits with those above).
+  `python -B loadout/upstreamGHM.py --selftest`: it counts how far a copy is behind along master's own line, and rules a copy that no
+  commit holds (brain's hookkit.py was one).
+- `python -B workshop/bench/vaccineGHM.py --selftest`: under a git hook, which lends GIT_DIR, `--unplug` and the scenes committed into the
+  caller's repository; they keep to their own workspace now.
+- Four selftests hold more cases and take longer on purpose (`cut_ask.py`, `pushcheckGHM.py`, `ship.py` and breath.ship's
+  `install.py`; cut.ask's judges 314 calls where master's judges 201, in 1.7 times the seconds). The speed budgets this
+  round set for them went with the speed proof, which Max had deleted on 2026-12-31.
+- The first verify run of this branch named two more faults, and master's a9e80a7d mended both the same day, so the mends made here
+  are dropped for master's: a guard read a 200 KB command up to four times (the strain proof's BREAKS for envdump.refuse), and
+  `moments.base/install.py --selftest` was red in any session whose home folder holds transcripts.
+
+Open: eight spellings still pass every guard on master (`bash -euxo pipefail -c '...'`, `timeout --signal KILL 5 ...`, `env --chdir d
+...`, `sudo --user root ...`, a comment that holds `<<EOF`): 22 cases wait in `cross/settled.txt` for the shared shell reader's fix, which
+is written and held back with its C++ copy for a pull request of its own, as are three mends to the layout guard a last reader showed
+unsafe. Three finished mends wait for the owner's yes because each changes a sealed core piece (envdump.refuse, guard.forcepush,
+breath.ladder): one cross case is parked for them, and the pass behind a delete stays open until then. 98 parked cases wait for a fix
+nobody has opened and 55 for a reading by hand. The cross cases are judged by the hooks' answers and by stand-in programs, never by a live
+session. The round was timed in a cloud session whose git runs through a safety layer (48 ms a call that is no `rev-parse`, 2 ms without
+it): cut.ask's selftest takes 11.3 s there and 3.6 s with plain git.
+
 ## Round 2026-12-31: the bounded agents' first full run, and why its jobs failed
 
 Actions run 52905014510. One page an agent in `workshop/agents/reports/`: what it reached, what it left and why, how the work is had.
@@ -233,7 +281,8 @@ Open:
 ## Round 2026-12-14: start budgets enforced, start text byte-stable, compaction re-injection (plan batch 2, tasks 10-12)
 
 ### Proven (re-run each with the command named)
-- Every preset with a `start_bytes` budget holds it, now counting subagent descriptions too, and runs in verify:
+- (The budgets are no limits since 2027-01-01: Max deleted them. The check still measures and shows growth.)
+  Every preset with a `start_bytes` budget held it, then counting subagent descriptions too, and runs in verify:
   `python -B workshop/bench/benchGHM.py --startgate --budgeted` (12 presets, ~100 s). The first run that counted
   agents found lean-long 2,209 and lean-short 2,210 B against 2,200: the 449 B of the apex-reader/apex-worker
   descriptions had loaded at every start and were never counted. Budgets raised to 2,300 on purpose (the text

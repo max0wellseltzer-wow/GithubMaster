@@ -10,4 +10,4 @@ dest="$HOME/.claude/projects/$slug"
 mkdir -p "$dest"
 cp -R "$src/sessions/." "$dest/"
 find "$dest" -name '*.jsonl.txt' -exec sh -c 'mv "$1" "${1%.txt}"' sh {} \;
-touch -d '2026-12-03 10:00' "$dest/2026-12-03-break.jsonl"
+touch -d '2026-12-03 10:00:00' "$dest/2026-12-03-break.jsonl"

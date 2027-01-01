@@ -51,7 +51,7 @@ def tree(repo: Path, root: Path) -> dict:
     out = {}
     for path in sorted(repo.rglob("*")):
         rel = path.relative_to(repo).as_posix()
-        if path.is_file() and not rel.startswith(".git/") and "__pycache__" not in rel:
+        if path.is_file() and not rel.startswith((".git/", "graphify-out/")) and "__pycache__" not in rel:      # graphify-out: a map drawn in the background, at its own pace
             out[rel] = plain(path.read_bytes().decode("utf-8", "replace"), repo, root)
     return out
 

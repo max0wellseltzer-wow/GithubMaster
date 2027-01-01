@@ -13,6 +13,7 @@ Claude the few lines that fit, at the moment they fit. Code makes the maps again
 | `ASKED.md` | what was asked for, and which pieces answer it | by hand |
 | `DEEPER.md` | the long README sections (doctor, clinic, proof, walls, sessions) | by hand |
 | `pictures/` | GHM drawn by its own tools: `ecg.html` (nurseGHM --chart), `tree-of-life.svg` (lineageGHM svg) | on demand; never tracked |
+| `domains/` | the domains that are not pieces: GHM modular (workstation, game mode, builds), and games and fun things | by hand, one card each |
 | `HOMES.txt` | where each kind of record lives and its name rule; the layout guard and the commit gate hold it | by hand |
 | `../agents/reports/` | what each bounded agent did, one page an agent, with what it left and why; read before starting on the same subject | the agents |
 

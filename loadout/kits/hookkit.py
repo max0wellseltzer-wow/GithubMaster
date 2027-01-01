@@ -148,28 +148,41 @@ ASK_MODEL = os.environ.get("GHM_ASK_MODEL", "haiku")
 
 
 def ask(text: str, system: str = "Answer in as few words as the question allows.", model: str = "",
-        timeout: int = 270, more: tuple = ()) -> str | None:
+        timeout: int = 270, more: tuple = (), safe: tuple = ("--safe-mode",)) -> str | None:
     """One call to the small model with nothing loaded but `system` (the shape rebuild.judge measured: about 2,000
     tokens of fixed cost, 2 s). Run in an empty folder, so no project, CLAUDE.md, settings, MCP or skills come
     along. None if `claude` is missing, the call fails or it times out: a caller treats None as "no judgment" and
-    goes on. GHM_ASK_STUB set: its value is the answer and no call is made (selftests, dry runs). `more`: the
-    caller's own flags, put last (index.count's `--output-format json`, for the usage). Callers: rebuild.judge,
-    index.count, breath.ship, cache.handoff's card.py. Not leanp, flow or recall_probe: theirs are whole sessions."""
+    goes on; ask.why then holds the reason in Claude Code's own words, for one who shows it. GHM_ASK_STUB set: its
+    value is the answer and no call is made (selftests, dry runs). `more`: the caller's own flags, put last (index.count's `--output-format json`, for the usage). Callers: rebuild.judge,
+    index.count, breath.ship, cache.handoff's card.py. Not leanp, flow or recall_probe: theirs are whole sessions.
+    `safe`: without --safe-mode the person's plugins still start in every call (a PC's debug log, 2026-12-31)."""
     if "GHM_ASK_STUB" in os.environ:
         return os.environ["GHM_ASK_STUB"]
-    exe = shutil.which("claude")
+    exe, ask.why = shutil.which("claude"), ""
     if not exe:
+        ask.why = "no `claude` on this computer"
         return None
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
         try:
             done = subprocess.run([exe, "-p", "--model", model or ASK_MODEL, "--system-prompt", system, "--tools", "",
                                    "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "",
-                                   "--no-session-persistence", *more], input=text, cwd=empty, capture_output=True, text=True,
+                                   "--no-session-persistence", *safe, *more], input=text, cwd=empty, capture_output=True, text=True,
                                   encoding="utf-8", errors="replace", timeout=timeout,
                                   env={**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"})   # one call reuses nothing
-        except (OSError, subprocess.TimeoutExpired):
+        except (OSError, subprocess.TimeoutExpired) as err:
+            ask.why = f"no answer in {timeout} s" if isinstance(err, subprocess.TimeoutExpired) else str(err)
             return None
-    return done.stdout.strip() if done.returncode == 0 else None
+    if done.returncode and safe and "unknown option" in done.stderr:      # a Claude Code from before --safe-mode
+        return ask(text, system, model, timeout, more, ())
+    said = "\n".join(line for line in done.stdout.splitlines() if not line.startswith("Warning: this sign-in")).strip()   # no part of the answer
+    if done.returncode:
+        told = re.search(r'"result":\s*("(?:[^"\\]|\\.)*")', said)               # with --output-format json the reason is in it
+        ask.why = " ".join((json.loads(told[1]) if told else said or done.stderr).split())[:300] or f"exit {done.returncode}"
+        return None
+    return said
+
+
+ask.why = ""
 
 
 def root(ev: dict) -> Path:
@@ -2928,6 +2941,32 @@ def scratch() -> Path:
     return _ROOT[0]
 
 
+def compiled_selftest() -> list:
+    """An installed copy is compiled once, hidden from git, and never run in place of a changed hookkit.py: not of the
+    same length, not with its old time put back. The source's own folder is left alone."""
+    bad, top = [], sandbox()
+    hooks = top / ".claude" / "hooks"
+    hooks.mkdir(parents=True)
+    page, hook = hooks / "hookkit.py", hooks / "says.py"
+    text = Path(__file__).read_text(encoding="utf-8")
+    page.write_text(text, encoding="utf-8")
+    hook.write_text("import hookkit\nprint(hookkit.ERRORS)\n", encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    say = lambda: subprocess.run([sys.executable, "-S", "-B", str(hook)], capture_output=True, text=True, env=env).stdout.strip()  # noqa: E731
+    made = hooks / "__pycache__" / f"hookkit.{sys.implementation.cache_tag}.pyc"
+    bad += ["compiled: the first start said something else"] * (say() != ERRORS)
+    bad += ["compiled: nothing was kept"] * (not made.is_file())
+    bad += ["compiled: git would offer it"] * ("__pycache__" in git(top, "status", "--short", "-uall"))
+    kept, at = made.read_bytes() if made.is_file() else b"", page.stat()
+    bad += ["compiled: written again at the next start"] * (say() != ERRORS or made.read_bytes() != kept)
+    page.write_text(text.replace(f'"{ERRORS}"', f'"{ERRORS[::-1]}"', 1), encoding="utf-8")
+    os.utime(page, ns=(at.st_atime_ns, at.st_mtime_ns))
+    bad += ["compiled: an old copy ran in place of a changed file"] * (say() != ERRORS[::-1])
+    bad += ["compiled: written beside the source"] * keep_compiled(__file__)
+    shutil.rmtree(top, ignore_errors=True)
+    return bad
+
+
 def selftest() -> int:
     top = sandbox()
     bad = ["sandbox has no commit"] * (not git(top, "log", "--oneline").strip())
@@ -3098,6 +3137,16 @@ def selftest() -> int:
     os.environ["GHM_ASK_STUB"] = "FLAKE: runner lost"
     bad += [f"ask with a stub gave {ask('x')!r}"] * (ask("x") != "FLAKE: runner lost")
     del os.environ["GHM_ASK_STUB"]
+    real, shutil.which, plain = subprocess.run, (lambda name: name), shutil.which
+    try:
+        for code, out, answer, why in ((0, 'Warning: this sign-in can end at any time.\nNONE\n', "NONE", ""), (1, '{"result":"You hit your \\"weekly\\" limit"}', None, 'You hit your "weekly" limit')):
+            subprocess.run = lambda argv, code=code, out=out, **_: subprocess.CompletedProcess(argv, code, out, "")
+            got = ask("x")
+            bad += [f"ask on exit {code} gave {got!r} and the reason {ask.why!r}"] * ((got, ask.why) != (answer, why))
+        subprocess.run = lambda argv, **_: subprocess.CompletedProcess(argv, *((1, "", "error: unknown option '--safe-mode'") if "--safe-mode" in argv else (0, "OK", "")))
+        bad += ["ask gave up on a Claude Code without --safe-mode"] * (ask("x") != "OK")
+    finally:
+        subprocess.run, shutil.which = real, plain
     saved_path = os.environ.get("PATH", "")
     os.environ["PATH"] = ""
     bad += ["ask without claude on PATH was not None"] * (ask("x") is not None)
@@ -3130,8 +3179,39 @@ def selftest() -> int:
     bad += ["a start list and slots that nothing runs were read as hooks in force"] * (
         [r["command"] for r in hooks_in_force(top)] != ["python own.py"])
     bad += ["hooks_in_force of a folder with no settings is not []"] * (hooks_in_force(top / "none") != [])
+    bad += compiled_selftest()
     return report("HOOKKIT", bad)
 
 
+def keep_compiled(page: str = __file__) -> bool:
+    """Leave this file compiled beside an installed copy (.claude/hooks/__pycache__/), once; True when it wrote. Every
+    hook that imports it compiled its 180 KB anew at every start: `python -B` writes no bytecode, but it reads what is
+    there (2026-12-26: 33 of a hook's 66 ms, on every tool call). Python itself holds the copy to this file's content at
+    every start (a checked hash, never a time stamp), so a changed or planted hookkit.py is never run from an old copy,
+    and doctorGHM looks at it too. Its own .gitignore keeps it out of git. A folder that cannot be written: as before."""
+    try:
+        here = os.path.dirname(os.path.abspath(page))
+        if os.path.basename(here) != "hooks" or os.path.basename(os.path.dirname(here)) != ".claude":
+            return False
+        made = os.path.join(here, "__pycache__", f"hookkit.{sys.implementation.cache_tag}.pyc")
+        try:
+            if os.stat(made).st_mtime >= os.stat(page).st_mtime:
+                return False
+        except OSError:
+            pass
+        import py_compile
+        os.makedirs(os.path.dirname(made), exist_ok=True)
+        ignore = os.path.join(os.path.dirname(made), ".gitignore")
+        if not os.path.exists(ignore):
+            with open(ignore, "w", encoding="utf-8") as f:
+                f.write("*\n")
+        py_compile.compile(page, made, doraise=True, invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)
+        return True
+    except Exception:                                  # noqa: BLE001 a saving that fails is no fault
+        return False
+
+
+if __name__ == "hookkit":
+    keep_compiled()
 if __name__ == "__main__" and sys.argv[1:2] == ["--selftest"]:
     sys.exit(selftest())

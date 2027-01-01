@@ -29,6 +29,8 @@ on the issue and the label `factory:working` is added.
 | `/factory retry` | gives it its runs again |
 | `/factory take` | hands the branch to you; `/factory back` returns it |
 | `ghm factory board` | every job on one screen: stage, runs, dollars, what is next |
+| `ghm factory mirror` | what all its jobs cost, open and closed, and which faults repeat; `--file` makes the costliest repeated one its next ticket |
+| `ghm factory wonder` | what the repo's own text admits nobody knows yet, the most interesting first; `--file` makes the top one a ticket whose result is an experiment |
 | `ghm factory add "<title>"` | files a ticket from a terminal; `ghm factory say N "<text>"` answers job N |
 
 It merges on its own only after you set `"merge": {"auto": "low"}` in the recipe, and then only a change that is
@@ -37,7 +39,9 @@ After a merge it watches the default branch; a red one is reverted by a pull req
 (cancelled, never given a runner) is not green: you are told which, and the ticket stays open.
 
 Try it with no GitHub at all: `ghm factory --hub <an empty folder> add "a title"`, then the same command with
-`tick` in place of `add "a title"`. `ghm factory` alone prints every word it knows.
+`tick` in place of `add "a title"`. A folder has no pull requests: a proved change is pushed to `origin` as its own
+branch, the job waits at `needs-you` with the branch, its commit and its risk, and merging is yours. After that
+`say N "/factory stop"` closes the job; any other `say N "<text>"` sends it back for another run. `ghm factory` alone prints every word it knows.
 
 ## What each part is
 
@@ -48,6 +52,8 @@ Try it with no GitHub at all: `ghm factory --hub <an empty folder> add "a title"
 | Recipe: setup, checks, risk | `.claude/factory.json`, plus the gate in `.claude/ship.json` | `factory.recipe` |
 | Sandbox and agent | `ghm away`: a clone that cannot push, capped in minutes (dollars, tokens and plan share only when the recipe says so) | `factory.work` |
 | PR, CI loop, merge, revert | `ship.py` and code that reads the checks | `factory.land` |
+| Learning from past jobs | `factory.py mirror`: every ledger folded, the costliest repeated fault filed as one ticket | `factory.mirror` |
+| Curiosity | `factory.py wonder`: every "not measured" in the repo's text, ranked, the top one filed as an experiment | `factory.wonder` |
 | Webhooks, workflows, cron | one GitHub Actions workflow: plan (writes), work (read-only token), land (writes) | `factory.actions` |
 
 ## Not proved yet, and not built
@@ -68,6 +74,7 @@ Try it with no GitHub at all: `ghm factory --hub <an empty folder> add "a title"
   flaps bought a paid run (a red check is now run once more, a red proof is run again before any worker, and such
   a change is graded high risk); and a cancelled check was counted as green, on the PR and on main after the merge.
   The owner merged 577; the factory recorded it and watched main.
+- Not proved: the mirror on real ledgers. Its selftest runs on tickets in a folder, with a stand-in for GitHub's list.
 - Not proved: a merge by the factory and the revert against the real GitHub, and the workflow on GitHub Actions.
   Their proof is each piece's `--selftest` with a stand-in GitHub, and `actionlint`.
 - The worker holds the model token it runs on. It holds no token that can write to the repo.

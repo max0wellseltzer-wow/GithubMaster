@@ -93,6 +93,7 @@
 61-heard-typo | doctr
 62-sentence | update the docs
 63-haiku | haiku
+64-compare-fleet | compare {ws} {ws}/.. {ws}/../home
 64-ready-install   | ready {new}/nowhere --install-tools
 65-baton-start     | baton start nosuch
 66-spell-unsaid    | spell "fire-water=steam"
@@ -127,3 +128,5 @@
 95-mcp             | mcp <<< {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}
 64-lens           | lens
 97-lens-make      | lens make {new}/small nosuch
+96-baton-waiting | baton waiting --ws {ws}
+97-compare-fresh | compare {ws} --fresh

@@ -264,6 +264,12 @@ def need_window(play):
     return "" if held.get("autoCompactWindow") and held.get("autoCompactEnabled", True) else "nothing sums up a long conversation"
 
 
+def need_plugins(play):
+    held = json.loads((play.ws / ".claude/settings.json").read_text(encoding="utf-8")).get("enabledPlugins", {})
+    return "" if held.get("superpowers@superpowers-dev") is False and held.get("vercel@claude-plugins-official") is False else \
+        "plugins this folder never uses still add their text to every start"
+
+
 def need_deny(play):
     rules = json.loads((play.ws / ".claude/settings.json").read_text(encoding="utf-8"))["permissions"]
     return "" if "Bash(git commit*)" in rules["ask"] and "PowerShell(git reset --hard*)" in rules["deny"] else "a commit or a hard reset goes through unasked"
@@ -431,7 +437,7 @@ def need_files(play):
 
 
 NEEDS = {"moments.base": need_moments, "keel.os": need_keel, "tools.core": need_tools, "tools.ultra": need_ultra, "trim.pointer": need_pointer,
-         "compact.window": need_window, "deny.base": need_deny, "breath.ladder": need_ladder, "savepoint.before": need_before, "doctor.base": need_doctor, "secrets.write": need_secrets,
+         "compact.window": need_window, "plugins.lean": need_plugins, "deny.base": need_deny, "breath.ladder": need_ladder, "savepoint.before": need_before, "doctor.base": need_doctor, "secrets.write": need_secrets,
          "envdump.refuse": need_env, "guard.rmroot": need_rmroot, "guard.forcepush": need_forcepush, "guard.curlpipe": need_curlpipe,
          "guard.injection": need_injection, "rules.base": need_rules, "rebuild.near": need_original, "secrets.githook": need_clean_history, "reads.changed": need_changed, "route.near": need_words, "breaker.trip": need_breaker, "loop.cycle": need_cycle,
          "edit.near": need_near, "tests.syntax": need_syntax, "guard.shortcut": need_shortcut, "claims.tests": need_tests, "claims.files": need_files}

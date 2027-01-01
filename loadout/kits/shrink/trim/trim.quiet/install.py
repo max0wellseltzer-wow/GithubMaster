@@ -46,13 +46,18 @@ def install(repo: Path) -> None:
     settings_merge.merge(repo, {"PostToolUse": [{"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": HOOK}]}]})
 
 
+def selftest() -> int:
+    """The hook's own selftest, run where it is installed."""
+    import subprocess
+    import tempfile
+    repo = Path(tempfile.mkdtemp())
+    install(repo)
+    install(repo)
+    return subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "trim_quiet.py"), "--selftest"]).returncode
+
+
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--selftest"]:                      # the hook's own selftest, run where it is installed
-        import subprocess
-        import tempfile
-        repo = Path(tempfile.mkdtemp())
-        install(repo)
-        install(repo)
-        sys.exit(subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "trim_quiet.py"), "--selftest"]).returncode)
+    if sys.argv[1:2] == ["--selftest"]:
+        sys.exit(selftest())
     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("trim.quiet installed")

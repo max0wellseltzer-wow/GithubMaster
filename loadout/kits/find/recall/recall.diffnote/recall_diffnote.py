@@ -33,7 +33,7 @@ SKIP = {".git", ".claude", "node_modules", "archive", ".venv"}
 def diffnote_rows(top: Path) -> list[tuple[str, str]]:
     rows = []
     for note in sorted(top.rglob("*.md")):
-        if SKIP & set(note.relative_to(top).parts):
+        if SKIP & set(note.relative_to(top).parts) or not note.is_file():      # a link to a note that is gone
             continue
         for line in note.read_text(encoding="utf-8", errors="replace").splitlines():
             hit = ROW.match(line.strip())

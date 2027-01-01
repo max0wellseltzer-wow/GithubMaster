@@ -45,3 +45,7 @@ harness wrappers, agent hand-backs, task notifications, skill loads and compacti
 - Evidence is checked for presence, not truth; pair it with numbers-pass or receipt-report when it matters.
 - First real run (2026-10-18, this session): 3 newest asks found exactly as typed; promise-ledger found 2 open
   promises, one of which ("come back to combining the two PLAN.md files") had crossed 2 compactions.
+
+## Original description
+
+Never let the user be the one who remembers what is left. Before you list remaining steps, say anything is done, end a long turn, or resume after a compaction, sweep the session transcript YOURSELF - every message the user typed or sent mid-turn plus your own open promises (via promise-ledger) - into a checklist where a line closes only with evidence, and `check` exits 1 while anything is open. Use this whenever the user asks "what's left", "are we done", "did you do everything I asked", "scan the transcript", "finish all old tasks", "don't move on until everything is complete", after any compaction summary, and before every final report of a multi-step session. Pairs with promise-ledger, finish-everything, max-inbox and skill-maestro.

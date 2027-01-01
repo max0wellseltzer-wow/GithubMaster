@@ -9,6 +9,7 @@ What it reads, and nothing else:
 - workshop/maps/PIECES.md: every piece row. The kits (kits/<group>/...) are the five groups of the page; a start,
   a check, a guard or a stack piece is counted in the total but not drawn in a group.
 - loadout/presets/use/*.json: each preset's name, `for` and the pieces it holds.
+- workshop/maps/domains/<domain>/*.md and apps/modular/builds/*.json: the domains that are not pieces, and what is in them.
 - workshop/bench/usage.txt: one JSON row per run. An arm is compared with `bare` on the same sheet and the same
   model, only where both have 3 runs or more (the rule of loadout's bench notes: 3 runs a side).
 - workshop/vaults/wayfinder/first-whole-preset/TESTS.md: a `[void...]` line names the sheet labels that never give a
@@ -87,6 +88,33 @@ def holding_stacks(repo: Path) -> set[str]:
         for item in cells[1].split(" + "):
             names.add(item.split(" --")[0].strip().split("/")[-1])
     return names
+
+
+def domains(repo: Path) -> list[dict]:
+    """workshop/maps/domains/<domain>/<card>.md: each domain's title, line and cards [(name, what, where)]. What people
+    build in GHM modular (apps/modular/builds/*.json, "name" and "about") joins the modular domain with no card."""
+    out = []
+    for folder in sorted((repo / "workshop/maps/domains").glob("*/"), reverse=True):       # modular first, then fun
+        readme = re.sub(r"<!-- home:.*?<!-- /home -->", "", read_text(folder / "README.md"), flags=re.S)
+        head = [ln.strip() for ln in readme.splitlines() if ln.strip()] + ["", ""]
+        cards = []
+        for f in sorted(folder.glob("*.md")):
+            if f.name == "README.md":
+                continue
+            lines = read_text(f).splitlines() or [""]
+            name, _, what = lines[0].lstrip("# ").partition(": ")
+            where = next((ln[len("- where:"):].strip() for ln in lines if ln.startswith("- where:")), "")
+            cards.append((name, what, where.replace("`", "")))
+        for f in sorted((repo / "apps/modular/builds").glob("*.json")) if folder.name == "modular" else []:
+            try:
+                data = json.loads(read_text(f))
+            except ValueError:
+                data = {}
+            data = data if isinstance(data, dict) else {}
+            cards.append((str(data.get("name") or f.stem), str(data.get("about") or "built in GHM modular"),
+                          f.relative_to(repo).as_posix()))
+        out.append({"id": folder.name, "title": head[0].lstrip("# "), "line": head[1].replace("`", ""), "cards": cards})
+    return out
 
 
 def together(repo: Path) -> dict:
@@ -234,6 +262,11 @@ Generated {e(stamp)} by <code>workshop/bench/atlasGHM.py</code>. Every number be
 section; nothing is typed in.</p>
 <p class="legend"><span class="chip receipt"></span> has a bench receipt <span class="chip costs"></span> costs
 <span class="chip never"></span> never run</p></section>""")
+    for d in domains(repo):
+        parts.append(f'<section id="domain-{e(d["id"])}"><h2>{e(d["title"])}</h2><p class="muted">{e(d["line"])} '
+                     f'Source: workshop/maps/domains/{e(d["id"])}/.</p><ul>')
+        parts += [f'<li><b>{e(name)}</b>: {e(what)} <span class="small muted">{e(where)}</span></li>' for name, what, where in d["cards"]]
+        parts.append("</ul></section>")
     parts.append('<section id="groups"><h2>The five kit groups</h2>')
     parts.append('<p class="muted">Source: workshop/maps/PIECES.md (kits/&lt;group&gt;/); standing from workshop/bench/usage.txt '
                  '(arm x+piece against bare, 3 runs a side) and the "refuses" column (not benched yet).</p>')
@@ -424,8 +457,20 @@ def selftest() -> int:
             f.write(json.dumps({"arm": "bare", "model": "haiku", "sheet": "S1 aaaaaaaaaaaa", "cost_list_usd": 0.0,
                                 "verdict": "WRONG", "stop": "api_error"}) + "\n")
         bad += ["api_error counted"] * (len(usage(repo)) != len(rows))
+        cards, builds = repo / "workshop/maps/domains", repo / "apps/modular/builds"
+        for rel, text in (("modular/README.md", "# Synth\n\n<!-- home: x -->\n- desk.md\n<!-- /home -->\n\nThe synth line.\n"), ("modular/desk.md", "# Desk: a place to build\n\n- where: `a/desk`\n"),
+                          ("fun/README.md", "# Fun\n\nThe fun line.\n"), ("fun/dice.md", "# Dice: roll <two>\n\n- where: b/dice\n")):
+            (cards / rel).parent.mkdir(parents=True, exist_ok=True)
+            (cards / rel).write_text(text, encoding="utf-8")
+        builds.mkdir(parents=True)
+        (builds / "echo.json").write_text(json.dumps({"name": "Echo", "about": "says it back"}), encoding="utf-8")
+        (builds / "torn.json").write_text("{", encoding="utf-8")
+        got = [(d["id"], [c[0] for c in d["cards"]]) for d in domains(repo)]
+        bad += [f"domains read wrong: {got}"] * (got != [("modular", ["Desk", "Echo", "torn"]), ("fun", ["Dice"])])
         out = build(repo, Path(t) / "ATLAS.html")
         doc = out.read_text(encoding="utf-8")
+        bad += ["a domain, its card or a build is not on the page"] * any(x not in doc for x in (
+            'id="domain-modular"', 'id="domain-fun"', "The synth line.", "says it back", "roll &lt;two&gt;", "a/desk"))
         groups = doc.split('<section id="results">')[1].split("</section>")[0] if '<section id="results">' in doc else ""
         for name, want in (("alpha.base", "never"), ("beta.base", "costs"), ("gamma.base", "receipt"), ("delta.base", "receipt"),
                            ("epsilon.base", "never"), ("zeta.base", "never")):
@@ -457,7 +502,7 @@ def selftest() -> int:
     for item in bad:
         print("  " + item)
     print("ATLAS FAILED" if bad else "ATLAS OK (a made-up repo: 6 kit pieces in their groups once each, a start kept out, "
-          "a stack-held receipt, a void sheet never a result, a measured preset, no external asset)")
+          "a stack-held receipt, a void sheet never a result, a measured preset, both domains with their cards and builds, no external asset)")
     return 1 if bad else 0
 
 
