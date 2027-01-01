@@ -1086,6 +1086,9 @@ def selftests_in() -> list[tuple[str, bool]]:
                       if p.stem not in ASKED and not set(p.relative_to(G.parent).parts) & set(LEFT_OUT))
     # the bench's and the build's tools say it in main(), three of them with no `def selftest(`: clearGHM, lineageGHM and
     # modelsGHM were left out by that word alone (2026-12-28)
+    # conftest.py, the repo root's pytest rules, tests itself with pytest: asked where pytest is installed (2026-12-26)
+    import importlib.util
+    plugins += [G.parent / "conftest.py"] if importlib.util.find_spec("pytest") else []
     asks = lambda path, text: "def selftest(" in text or (path.parent.name in ("bench", "build") and '"--selftest"' in text)  # noqa: E731
     paths = [path for path in sorted(p for p in G.rglob("*.py") if "evals" not in p.parts) + plugins
              if asks(path, path.read_text(encoding="utf-8", errors="replace"))]
@@ -1141,6 +1144,9 @@ def selftests_in() -> list[tuple[str, bool]]:
              *((label, [sys.executable, "-B", "-c", checkup.format(test), str(here)], {"capture_output": True})
                for test, label in (("contract_selftest", "checkup contract"), ("windows_selftest", "checkup windows paths"),
                                    ("win_order_selftest", "checkup windows order"),
+                                   ("proof_selftest", "checkup: a STACKS.md row lists its stack file's pieces"),
+                                   ("readme_selftest", "checkup: a README path under install/, apps/ is looked for"),
+                                   ("figures_selftest", "checkup: a README figure its rows give otherwise is a fault"),
                                    ("descriptions_selftest", "checkup warns on big or example-less descriptions"),
                                    ("small_verdicts_selftest", "checkup warns on skill verdicts under 6 cases"),
                                    ("argv_repo_selftest", "checkup install.py reads no sys.argv[1]"),
@@ -2894,13 +2900,20 @@ def lacking(pieces: list) -> list[str]:
     return sorted(readyGHM.missing([piece.split()[0] for piece in pieces])) if pieces else []
 
 
+NOT_APPLIED = "could not be applied here"      # a preset whose installer stopped: not measured
+NOT_JUDGED = "not judged here"                  # one over its budget for want of a program no stand-in is made for: no fault
+
+
 def startgate(names: list[str] | None = None, apply=None, known: dict | None = None) -> tuple[list[str], list[str]]:
     """(lines, faults): each preset applied to a throwaway repo and its `start_bytes` set against the budget its json
     names (`"start_bytes": N`; ticket 19, card 011). A preset over its budget is a fault; one with no budget is
     listed with what it measures, so a budget can be written from a number. No session, no tokens.
     A program a piece needs and this machine lacks (rtk, graphify) gets a stand-in that does nothing, so the preset is
     still laid and measured without what that program would say. Until 2026-12-29 the proof said ok over 1 preset of 20
-    here: the others stopped at the missing program and were only mentioned."""
+    here: the others stopped at the missing program and were only mentioned.
+    A preset whose installer stops all the same gets a NOT_APPLIED line with the installer's last word. The last line
+    counts what was measured (a name that is no preset is a fault, and no preset tried), and startgate_verdict() makes
+    the proof's own last line and exit code from it."""
     tool = preset_tool()
     apply, known = apply or tool.apply, tool.presets() if known is None else known
     lines, faults, unmeasured = [], [], []
@@ -2911,7 +2924,7 @@ def startgate(names: list[str] | None = None, apply=None, known: dict | None = N
         lent += [program for program in gone if program not in lent]
     if lent:
         lines.append(f"not on this machine, stood in for: {', '.join(lent)}; what they would add at a start is not counted")
-    tried = len(names or known)
+    tried = sum(name in known for name in names or known)
     lines.append(f"measured {tried - len(unmeasured)} of {tried} presets" + (f"; NOT measured: {', '.join(unmeasured)}" if unmeasured else ""))
     return lines, faults
 
@@ -2946,19 +2959,32 @@ def startgate_each(names, apply, known: dict, lines: list, faults: list, unmeasu
             repo = Path(tmp)
             subprocess.run(["git", "init", "-q", "--template="], cwd=repo, check=True)
             sys.stdout.flush()
+            sys.stderr.flush()
             kept, quiet = os.dup(1), os.open(os.devnull, os.O_WRONLY)      # the installers are programs of their own: their
             os.dup2(quiet, 1)                                              # chatter is silenced at the file descriptor
+            # their stderr is held too, and its last line goes into the preset's own line. Left loose, 19 REFUSED and
+            # traceback lines came after the last stdout line, and they were all verify showed of this proof (2026-12-26)
+            kept_err, heard = os.dup(2), tempfile.TemporaryFile()
+            os.dup2(heard.fileno(), 2)
             try:
                 apply(name, repo)
             except SystemExit as stop:
-                lines.append(f"{name:22} could not be applied here: {(str(stop).splitlines() or ['?'])[0][:80]}")
+                sys.stderr.flush()
+                heard.seek(0)
+                why = [line.strip() for line in heard.read().decode("utf-8", "replace").splitlines() if line.strip()]
+                lines.append(f"{name:22} {NOT_APPLIED}: {(str(stop).splitlines() or ['?'])[0][:80]}"
+                             + (f" | it said: {why[-1][:160]}" if why else ""))
                 unmeasured.append(name)
                 continue
             finally:
                 sys.stdout.flush()
+                sys.stderr.flush()
                 os.dup2(kept, 1)
+                os.dup2(kept_err, 2)
                 os.close(kept)
+                os.close(kept_err)
                 os.close(quiet)
+                heard.close()
             parts, budget = start_bytes(repo), known.get(name, {}).get("start_bytes")
         said = (f"{name:22} {parts['total']:>7,} bytes (hooks {parts['hooks']:,}, skills {parts['skills']:,}, agents {parts['agents']:,}, "
                 f"rules {parts['rules']:,}, CLAUDE.md {parts['claude_md']:,})")
@@ -2969,12 +2995,32 @@ def startgate_each(names, apply, known: dict, lines: list, faults: list, unmeasu
             lines.append(said + " | no budget set")
         elif parts["total"] > budget and (absent := lacking(known[name].get("pieces", []))):
             # its start text says so, in a few hundred bytes that a PC with the program never reads (2026-12-26)
-            lines.append(said + f" | not judged here: {', '.join(absent)} is not installed")
+            lines.append(said + f" | {NOT_JUDGED}: {', '.join(absent)} is not installed")
         elif parts["total"] > budget:
             lines.append(said + f" | OVER its budget of {budget:,} by {parts['total'] - budget:,}")
             faults.append(f"{name}: {parts['total']:,} start bytes, {parts['total'] - budget:,} over its budget of {budget:,}")
         else:
             lines.append(said + f" | within its budget of {budget:,}")
+
+
+def startgate_verdict(lines: list[str], faults: list[str]) -> tuple[str, int]:
+    """(last line, exit code) of --startgate: the one line verify shows of this proof. It repeats startgate's own count
+    (its last line) and names the presets that could not be applied and the programs that were stood in for, so an
+    `ok` is never read as "all of them, as on a machine that has every program" (2026-12-26: verify's start proof said ok
+    after measuring 1 of 20, on a machine with no rtk and no graphify). Exit 1 on a fault, and when not one preset was
+    measured: a proof that looked at nothing proves nothing. NOT_JUDGED lines are counted too: each is a budget that
+    was not held, its bytes printed."""
+    counted = re.match(r"measured (\d+) of (\d+) presets(?:; NOT measured: (.+))?$", lines[-1] if lines else "")
+    done, tried, left = (int(counted[1]), int(counted[2]), counted[3] or "") if counted else (0, 0, "")
+    lent = [found[1] for found in (re.match(r"not on this machine, stood in for: ([^;]+);", line) for line in lines) if found]
+    stood = len(lent[0].split(", ")) if lent else 0
+    unjudged = sum(f" | {NOT_JUDGED}: " in line for line in lines)
+    said = (f"STARTGATE: {done} of {tried} presets measured, {tried - done} {NOT_APPLIED}" + (f" ({left})" if left else "")
+            + (f", {unjudged} {NOT_JUDGED}" if unjudged else "")
+            + (f", stood in for {stood} program{'' if stood == 1 else 's'} this machine lacks ({lent[0]})" if lent else ""))
+    if faults:
+        return said + f", {len(faults)} fault{'' if len(faults) == 1 else 's'} above", 1
+    return (said, 0) if done else (said + ": nothing was measured", 1)
 
 
 def child_selftest() -> bool:
@@ -3048,10 +3094,41 @@ def startgate_selftest() -> bool:
     if found != {"none": (False, False), "needs it": (True, True)}:
         print(f"stand-ins lent to the wrong preset: {found}", file=sys.stderr)
         return False
+
+    def stops(name, repo):      # an installer that says why on stderr and stops, as rtk.base does where rtk is not installed
+        if name == "within":
+            return made(name, repo)
+        os.write(2, b"Traceback\nREFUSED: made-up.base needs a tool\n")
+        raise SystemExit("STOPPED at kits/made/up: fix what it says")
+    part = startgate(["within", "stop"], apply=stops, known={"within": {"start_bytes": 300}, "stop": {"start_bytes": 300}})
+    none = startgate(["stop"], apply=stops, known={"stop": {"start_bytes": 300}})
+    # a machine without rtk or graphify says which programs it stood in for; the rows below hold on any machine
+    bare = lambda verdict: (re.sub(r", stood in for \d+ programs? this machine lacks \([^)]*\)", "", verdict[0]), verdict[1])  # noqa: E731
+    # the wire from the verdict to what --startgate prints and returns: a preset that is not there, so nothing is applied
+    wired = subprocess.run([sys.executable, "-B", __file__, "--startgate", "no-such-preset"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=300)
     return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "agents": 7 + 19, "rules": 40, "claude_md": 7, "total": 209,
                                          "unstable": []} and listed == ["a"] and len(clock) == 1 and "say.py" in clock[0]
             and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
-            and "within its budget of 300" in lines[1] and "no budget set" in lines[2] and stopped()[-1] == "measured 1 of 2 presets; NOT measured: stops")
+            and "within its budget of 300" in lines[1] and "no budget set" in lines[2] and stopped()[-1] == "measured 1 of 2 presets; NOT measured: stops"
+            # the proof's last line is made from that count; a preset that could not be applied is named, on its own line
+            # with what its installer said; a run that measured nothing is not an ok; the programs stood in for are said
+            and bare(startgate_verdict(lines, faults)) == ("STARTGATE: 3 of 3 presets measured, 0 could not be applied here, 1 fault above", 1)
+            and bare(startgate_verdict(*part)) == ("STARTGATE: 1 of 2 presets measured, 1 could not be applied here (stop)", 0)
+            and part[0][1].startswith(f"{'stop':22} {NOT_APPLIED}: STOPPED at kits/made/up")
+            and part[0][1].endswith("STOPPED at kits/made/up: fix what it says | it said: REFUSED: made-up.base needs a tool")
+            and bare(startgate_verdict(*none)) == ("STARTGATE: 0 of 1 presets measured, 1 could not be applied here (stop): nothing was measured", 1)
+            and startgate_verdict(["x  300 bytes | not judged here: python is not installed", part[0][1],
+                                   "not on this machine, stood in for: rtk, graphify; what they would add at a start is not counted",
+                                   "measured 1 of 2 presets; NOT measured: stop"], []) == (
+                "STARTGATE: 1 of 2 presets measured, 1 could not be applied here (stop), 1 not judged here, stood in for 2 programs this machine lacks (rtk, graphify)", 0)
+            and startgate_verdict(["not on this machine, stood in for: rtk; what they would add at a start is not counted", "measured 1 of 1 presets"], []) == (
+                "STARTGATE: 1 of 1 presets measured, 0 could not be applied here, stood in for 1 program this machine lacks (rtk)", 0)
+            and startgate_verdict([], []) == ("STARTGATE: 0 of 0 presets measured, 0 could not be applied here: nothing was measured", 1)
+            # a name that is no preset is a fault and no preset measured, at the command too
+            and wired.returncode == 1 and bare((wired.stdout.splitlines()[-1], 1)) == (
+                "STARTGATE: 0 of 0 presets measured, 0 could not be applied here, 1 fault above", 1)
+            and "measured 0 of 0 presets" in wired.stdout.splitlines())
 
 
 ALPHA = 0.05     # a paired difference this unlikely under "no difference" is called a WIN or a LOSS; anything else is a TIE
@@ -5149,8 +5226,9 @@ def main() -> int:
     if a.startgate is not None:
         known = preset_tool().presets() if a.budgeted and not a.startgate else {}
         lines, faults = startgate(a.startgate or sorted(n for n, p in known.items() if p.get("start_bytes")) or None)
-        print("\n".join(lines + faults))
-        return 1 if faults else 0
+        said, code = startgate_verdict(lines, faults)
+        print("\n".join(lines + faults + [said]))
+        return code
     if a.paired:
         named = any(arg == "--model" or arg.startswith("--model=") for arg in sys.argv)      # --model has a default for --exam
         lines = paired(*a.paired, model=a.model if named else "")

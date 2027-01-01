@@ -33,7 +33,9 @@ there buy almost nothing until a piece changes. A sheet the rows cannot settle s
 pieces changed after its rows were written (its pieces_sha now differs) is REMEASURE: its rows describe a piece that is
 gone. If it leads or is cheapest in at least 5% of draws, the run that refreshes it comes first, even on a SETTLED
 sheet: a settlement that rests on a piece that no longer exists is not settled. A changed arm that never contended
-is marked and left alone.
+is marked and left alone. A pick in either list on a sheet whose judged questions itemsGHM calls dead, every one (past
+runs of every arm parted on neither RIGHT nor cost), carries a DEAD line: seriesGHM refuses that series. The pick keeps
+its place in the list, since a changed or new arm is the one reason to run it (seriesGHM's --anyway).
 
 What it cannot do: it ranks arms on the questions a sheet asks, not on work nobody wrote a question for; it assumes the
 runs of one arm on one question are alike (a model update breaks that: it compares one model at a time); and the draws
@@ -274,10 +276,16 @@ def command(model: str, arm: str, path: Path, repo: str) -> str:
 
 
 def report(rows: list[dict], want: str = "", every: bool = False, shas: dict | None = None, now: dict | None = None,
-           top: int = 6, cat=None) -> list[str]:
+           top: int = 6, cat=None, dead: dict | None = None) -> list[str]:
     """The report. `cat(model, arm, sheet)`, when given, returns one clause (itemsGHM.cat_phrase: the question
     computerized adaptive testing would ask that arm first) printed under each Learn pick, so the two tools' answers
-    sit side by side: this one buys a whole exam run to settle a price, that one a single question to place an arm."""
+    sit side by side: this one buys a whole exam run to settle a price, that one a single question to place an arm.
+    `dead` (dead_sheets): a Refresh or Learn pick on one of its exams gets a DEAD line under it (2026-12-26: a $1.33
+    run on repay-exam, whose one judged question is dead and which seriesGHM refuses, was listed with no word of it)."""
+    def warn(sheet: str) -> str:
+        names = (dead or {}).get(str(sheet).split()[0].removesuffix(".toml"))
+        return (f"\n   DEAD by itemsGHM: every judged question of this sheet ({', '.join(names)}) parted past runs of every arm "
+                "on neither RIGHT nor cost, so this run would buy no proof; seriesGHM refuses the series without --anyway") if names else ""
     found = groups(rows, want, every, now)
     if not found:
         return ["no graded rows on a sheet as it is now: run benchGHM.py --exam with two arms or more (or pass --all)"]
@@ -318,11 +326,11 @@ def report(rows: list[dict], want: str = "", every: bool = False, shas: dict | N
             f"## Refresh: a leader or contender measured before its pieces last changed ({len(refresh)}; most likely best first)",
             "Its verdict rests on a piece that is gone; until it runs again, the verdict is about history.", ""]
     head += [f"{i}. {a} on {v['sheet']} ({v['model']}): {'leads' if a == v.get('lead') else 'contends'}, cheapest in "
-             f"{x['best']:.0%} of draws; a run costs ${x['run_usd']:.3f}\n   {cmd}"
+             f"{x['best']:.0%} of draws; a run costs ${x['run_usd']:.3f}{warn(v['sheet'])}\n   {cmd}"
              for i, (_, _, a, v, x, cmd) in enumerate(refresh[:top], 1)] or ["Nothing: every verdict rests on its pieces as they are."]
     head += ["", f"## Learn: the runs that remove the most price risk per dollar ({len(learn)} worth anything)", ""]
     head += [f"{i}. {a} on {v['sheet']} ({v['model']}): removes {x['worth']:.2%} of the price risk for ${x['run_usd']:.3f}"
-             + (f"\n   beside it: {said}" if cat and (said := cat(v["model"], a, v["sheet"])) else "")
+             + warn(v["sheet"]) + (f"\n   beside it: {said}" if cat and (said := cat(v["model"], a, v["sheet"])) else "")
              + f"\n   {cmd}" for i, (_, _, a, v, x, cmd) in enumerate(learn[:top], 1)] or \
         ["Nothing to buy: every sheet as it is now is settled or has one arm. Change a piece, or write a new sheet."]
     return head + [""] + lines
@@ -360,14 +368,25 @@ def promised_now() -> list[str]:
     return promised(said(WAVES / "vows.py"), said(HERE / "crownGHM.py", "missing", preset), preset)
 
 
+def dead_sheets(found: list[dict]) -> dict[str, list[str]]:
+    """exam -> its judged questions, for each exam every judged question of which itemsGHM calls dead (`found`:
+    itemsGHM.items_report's records). The sheets seriesGHM.dead_refusal refuses; one dead question among live ones
+    does not make a sheet dead."""
+    by = defaultdict(list)
+    for r in found:
+        by[r["exam"]].append(r)
+    return {exam: [r["item"] for r in rs] for exam, rs in by.items() if all(r["dead"] for r in rs)}
+
+
 def cat_beside():
-    """itemsGHM's adaptive-testing pick for (model, arm, sheet), fitted once on usage.txt's rows: the clause nextGHM
-    prints under each Learn pick. None (nothing printed) when itemsGHM cannot load."""
+    """(itemsGHM's adaptive-testing pick for (model, arm, sheet), fitted once on usage.txt's rows: the clause nextGHM
+    prints under each Learn pick; the dead exams of the same rows, for report's `dead`). (None, None), nothing printed,
+    when itemsGHM cannot load."""
     try:
         import armsGHM
         import itemsGHM
     except ImportError:
-        return None
+        return None, None
     rows = armsGHM.load()
     data, costs = itemsGHM.item_rows(rows), itemsGHM.item_costs(rows)
 
@@ -375,7 +394,7 @@ def cat_beside():
         exam = str(sheet).split()[0].removesuffix(".toml")
         return itemsGHM.cat_phrase([r for r in itemsGHM.next_items([x for x in data if x[0] == exam], costs,
                                                                    f"{model}/{arm}", exam) if r["exam"] == exam])
-    return said
+    return said, dead_sheets(itemsGHM.items_report(data, "", costs))
 
 
 # ---- selftest ----------------------------------------------------------------------------------------------------
@@ -412,7 +431,16 @@ def selftest() -> int:
     lines = report(rows, now=now)
     picks = [line for line in lines[lines.index(next(x for x in lines if x.startswith("## Learn"))):] if line[:3] in ("1. ", "2. ", "3. ")]
     changed = report(rows, now=now, shas={"lean": "new"})
+    live, gone = {"exam": "close", "item": "a", "dead": False}, {"exam": "clear", "item": "a", "dead": True}
+    marked = [x for x in report(rows, now=now, shas={"lean": "new"}, dead={"close": ["a", "b"], "clear": ["a", "b"]})
+              if x[:3] in ("1. ", "2. ", "3. ")]
     checks = {
+        "a pick on a sheet whose judged questions are all dead says DEAD, in Refresh and in Learn": len(marked) > 1 and all(
+            x.split("\n")[1].startswith("   DEAD by itemsGHM: every judged question of this sheet (a, b)") for x in marked)
+        and any("leads" in x for x in marked) and any("removes" in x for x in marked),
+        "no dead sheet, no DEAD line": not any("DEAD" in x for x in lines + changed + report(rows, now=now, dead={"other": ["q"]})),
+        "a sheet is dead only when every judged question is": dead_sheets([gone, dict(gone, item="b"), live, dict(live, item="b", dead=True)])
+        == {"clear": ["a", "b"]},
         "clear is settled on lean": clear["state"] == "SETTLED" and clear["lead"] == "lean",
         "close is open": close["state"] == "OPEN",
         "the dear arm is worth least": close["arms"]["dear"]["worth"] <= min(close["arms"][a]["worth"] for a in ("bare", "x", "y")),
@@ -457,5 +485,6 @@ if __name__ == "__main__":
     found = graded()
     names, sha = presets_now()
     shas = {a: sha(a) for a in {r["arm"] for r in found} if a in names} if sha else {}
+    cat, dead = cat_beside()
     print("\n".join(promised_now() + report(found, next((a for a in args if not a.startswith("--")), ""), "--all" in args,
-                                            shas, cat=cat_beside())))
+                                            shas, cat=cat, dead=dead)))

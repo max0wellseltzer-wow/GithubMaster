@@ -175,6 +175,13 @@ def selftest() -> int:
             problems.append("one session's goal reached another")
         if run(prompt, {"prompt": "goal: x"}) or run(prompt, {"session_id": "../../x", "prompt": 5}):
             problems.append("an event with no session or a bad prompt was not ignored")
+        # as the hook on the PC's console: stdin is cp1252 there, the event is UTF-8 bytes, and those of a closing curly
+        # quote hold 0x9D, which cp1252 cannot read. Read as text that was a ValueError: no event, so nothing said or kept
+        told = json.dumps({"session_id": "pc", "prompt": "goal: ship the \u201cparser\u201d"}, ensure_ascii=False).encode("utf-8")
+        pc = subprocess.run([sys.executable, "-S", "-B", str(HERE), "--prompt"], input=told, capture_output=True, timeout=60,
+                            env={**os.environ, "CLAUDE_PROJECT_DIR": str(ROOT), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"})
+        if "ship the \u201cparser\u201d" not in pc.stdout.decode("utf-8", "replace"):
+            problems.append("on a cp1252 console a goal with curly quotes in it was not said back")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("GOAL LINE " + ("FAILED" if problems else "OK"))
@@ -187,7 +194,8 @@ def main() -> int:
     if "--selftest" in sys.argv:
         return selftest()
     try:
-        event = {} if sys.stdin.isatty() else json.load(sys.stdin)
+        # the bytes, which json reads as UTF-8: read as text they go through the console's code page (see selftest)
+        event = {} if sys.stdin.isatty() else json.load(sys.stdin.buffer)
     except ValueError:
         event = {}
     event = event if isinstance(event, dict) else {}
