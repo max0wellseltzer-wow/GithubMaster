@@ -913,11 +913,12 @@ PAST = "doctor-past.json"          # in GithubMaster's git folder: blob_id of ev
 
 
 @functools.cache
-def past_copies() -> frozenset:
+def past_copies(root: Path | None = None) -> frozenset:
     """blob_id of every version of every .py under loadout/ that GithubMaster's history holds: a workspace copy among
     them is GithubMaster's own, as it was, and `differs` only by being behind. Kept per HEAD in its git folder, and a
-    newer HEAD reads only the commits since: the whole walk is under a second. Empty where there is no history."""
-    root = G.parent
+    newer HEAD reads only the commits since: the whole walk is under a second. Empty where there is no history.
+    `root`: another checkout's (the selftest's)."""
+    root = root or G.parent
     head, folder = git(root, ("rev-parse", "HEAD"), ("rev-parse", "--git-common-dir"))
     if not head or not folder:
         return frozenset()
@@ -1628,7 +1629,7 @@ def selftest_new(tmp: Path) -> list[tuple]:
     cases = []
     aged = tmp / "aged"
     aged.mkdir()
-    for args in (["init", "-q"], *[["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", str(n)] for n in (1, 2)]):
+    for args in (["init", "-q"], *[["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", str(n)] for n in (1, 2)]):
         subprocess.run(["git", *args], cwd=aged, capture_output=True)
     first = git(aged, ("rev-list", "--max-parents=0", "HEAD"))[0]
     got = {"preset": "lean-talk", "head": first, "at": 1000.0}
@@ -1670,28 +1671,34 @@ def selftest_new(tmp: Path) -> list[tuple]:
     cases += [("a disarmed guard the preset does not install names its own installer, not the preset (it never mended it)",
                mends[0] is False and mends[1].endswith("cut.ask/install.py {ws}") and mends[1].startswith("python ")),
               ("and one with no record is left to ghm fit", remedy(deaf, tmp / "aged")[1].startswith("ghm fit"))]
-    data = b"print('x')\n"
-    known = subprocess.run(["git", "hash-object", "--stdin"], input=data, capture_output=True).stdout.decode().strip()
-    cases += [("blob_id is git's own name for the bytes", blob_id(data) == known or not known)]
-    source = SHIPPED["switchboard.py"]
-    rel = source.relative_to(G.parent).as_posix()
-    older = git(G.parent, ("log", "--format=%H", "-n", "2", "--", rel))[0].split()
-    old = subprocess.run(["git", "-C", str(G.parent), "show", f"{older[1]}:{rel}"], capture_output=True).stdout if len(older) > 1 else b""
-    if old and old.replace(b"\r\n", b"\n") != source.read_bytes().replace(b"\r\n", b"\n"):
-        ws = tmp / "behindws"
-        (ws / ".claude" / "hooks").mkdir(parents=True)
-        (ws / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
-        (ws / ".claude" / "hooks" / "switchboard.py").write_bytes(old)
-        (ws / ".claude" / "hooks" / "fractal.py").write_bytes(b"# a local edit\n")
+    cases += [("blob_id is git's own name for the bytes", blob_id(b"print('x')\n") == "4b5d2cb5f374cc5e66de7a2ebdf35ff1d210654f")]
+    (aged / "loadout").mkdir()
+    for text in ("v1", "v2"):
+        (aged / "loadout" / "a.py").write_text(text + "\n", encoding="utf-8")
+        for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", text]):
+            subprocess.run(["git", *args], cwd=aged, capture_output=True)
+    held = past_copies(aged)
+    cases += [("every version a checkout's history holds is a past copy", {blob_id(b"v1\n"), blob_id(b"v2\n")} <= held
+               and blob_id(b"v3\n") not in held and (aged / ".git" / PAST).is_file())]
+    ws, old = tmp / "behindws", b"# an older GithubMaster copy\n"
+    (ws / ".claude" / "hooks").mkdir(parents=True)
+    (ws / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+    (ws / ".claude" / "hooks" / "switchboard.py").write_bytes(old)
+    (ws / ".claude" / "hooks" / "fractal.py").write_bytes(b"# a local edit\n")
+    real = globals()["past_copies"]
+    globals()["past_copies"] = lambda root=None: frozenset({blob_id(old)})     # GithubMaster's own walk: a second, once per HEAD
+    try:
         found = faults(ws)
-        cases += [("a copy that is an older GithubMaster version is one `behind` line with the upstream command, not `differs`",
-                   any(f.startswith("behind") and "switchboard.py" in f and "ghm upstream" in f for f in found)
-                   and not any(f.startswith("differs") and "switchboard.py" in f for f in found)),
-                  ("a copy no version of GithubMaster ever held still differs", any(f.startswith("differs") and "fractal.py" in f for f in found))]
+    finally:
+        globals()["past_copies"] = real
+    cases += [("a copy that is an older GithubMaster version is one `behind` line with the upstream command, not `differs`",
+               any(f.startswith("behind") and "switchboard.py" in f and "ghm upstream" in f for f in found)
+               and not any(f.startswith("differs") and "switchboard.py" in f for f in found)),
+              ("a copy no version of GithubMaster ever held still differs", any(f.startswith("differs") and "fractal.py" in f for f in found))]
     kept = tmp / "kept"
     kept.mkdir()
     subprocess.run(["git", "init", "-q"], cwd=kept, capture_output=True)
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"], cwd=kept, capture_output=True)
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "x"], cwd=kept, capture_output=True)
     key = checkup_key(kept)
     checkup_keep(kept, key, ["map         a fault"], now=5000.0)
     (kept / "new.py").write_text("x = 1\n", encoding="utf-8")
@@ -1752,7 +1759,7 @@ def selftest() -> int:
         repo, plain = Path(tmp) / "repo", Path(tmp) / "plain"
         repo.mkdir()
         plain.mkdir()
-        for args in (["init", "-q"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"],
+        for args in (["init", "-q"], ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "x"],
                      ["worktree", "add", "-q", str(repo / "tree"), "-b", "tree"]):
             subprocess.run(["git", *args], cwd=repo, capture_output=True)
         a, b, c = "map         x is on disk and not in PIECES.md", "tool        RTK is off", "broken      a hook runs y.py, which is not there"
