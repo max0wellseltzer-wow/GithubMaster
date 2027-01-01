@@ -579,10 +579,11 @@ def champion_preset(genome: frozenset, presets: dict, winner: str, won: int, dra
             "leaves_out": "every gene the bench rows cannot price, and every gene that does not pay 1% of cost"}
 
 
-def sheet_rows(sheet: str = "") -> list[dict]:
+def sheet_rows(sheet: str = "", path: Path | None = None) -> list[dict]:
     """usage.txt's rows, only those of sheets whose name holds `sheet` when one is given; a void row (receiptsGHM.void_row:
-    a void sheet or window, or a session that escaped its copy) never decides anything."""
-    return [r for r in x22GHM.usage_file_rows() if sheet.lower() in str(r.get("sheet", "")).lower() and not receiptsGHM.void_row(r)]
+    a void sheet or window, or a session that escaped its copy) never decides anything. `path`: another usage.txt."""
+    rows = x22GHM.usage_file_rows(path) if path else x22GHM.usage_file_rows()
+    return [r for r in rows if sheet.lower() in str(r.get("sheet", "")).lower() and not receiptsGHM.void_row(r)]
 
 
 def unseen(units: list[dict], k: int, exam: list[str], target: str, ridge: float = RIDGE) -> tuple[float, dict]:
@@ -658,18 +659,27 @@ def predict(name: str, sheet: str = "", draws: int = DRAWS) -> dict:
             "right_pts": round(100 * d[0][1], 1), "distance": world.distance(frozenset(genes_of(presets[name])))}
 
 
-def measured(name: str, sheet: str = "", after: str = "") -> dict:
-    """What the bench saw for `name` after `after`: per (sheet, model) where bare ran too, the median cost of a run
-    against bare's; the geometric mean over those cells, and RIGHT share against bare's in points."""
-    rows = sheet_rows(sheet)
-    ratios, ours, theirs, nbare = [], [], [], []
+def beside_bare(name: str, sheet: str = "", after: str = "", rows: list[dict] | None = None) -> list[tuple]:
+    """[((sheet, model), the runs of `name` after `after`, bare's runs)], one for each (sheet, model) where both ran,
+    oldest run first: the runs `measured` reads and `proven_rows` describes."""
+    rows = sheet_rows(sheet) if rows is None else rows
+    out = []
     for cell in sorted({(r.get("sheet"), r.get("model")) for r in rows if r.get("arm") == name}):
         def runs(arm: str) -> list[list[dict]]:
             return x22GHM.runs_of([r for r in rows if (r.get("sheet"), r.get("model")) == cell and r.get("arm") == arm])
         mine = [u for u in runs(name) if u[0]["t"] > after]
         bare = runs("bare")
-        if not mine or not bare:
-            continue
+        if mine and bare:
+            out.append((cell, mine, bare))
+    return out
+
+
+def measured(name: str, sheet: str = "", after: str = "", cells: list[tuple] | None = None) -> dict:
+    """What the bench saw for `name` after `after`: per (sheet, model) where bare ran too, the median cost of a run
+    against bare's; the geometric mean over those cells, and RIGHT share against bare's in points. `cells`: those
+    cells from beside_bare, when the caller holds them already or has cut them to one window."""
+    ratios, ours, theirs, nbare = [], [], [], []
+    for _, mine, bare in (beside_bare(name, sheet, after) if cells is None else cells):
         ratios.append(statistics.median(map(x22GHM.run_cost, mine)) / statistics.median(map(x22GHM.run_cost, bare)))
         nbare.append(len(bare))
         ours += [x22GHM.run_right(u) for u in mine]
@@ -700,13 +710,70 @@ def everywhere_default() -> str:
     return found.group(1) if found else ""
 
 
-def proven(name: str, min_runs: int = 6) -> tuple[bool, dict]:
+def proven(name: str, min_runs: int = 6, cells: list[tuple] | None = None) -> tuple[bool, dict]:
     """A preset earns a word like "default" or "better" only from rows: min_runs+ runs where bare ran too, cheaper per
     run than bare, and RIGHT share no more than one point under bare's. (2026-12-12: a claim was written about a preset
-    from its name and a sheet, not from its rows. This is the check that would have stopped it.)"""
-    m = measured(name)
+    from its name and a sheet, not from its rows. This is the check that would have stopped it.) Every run counts,
+    whatever its date and whichever version of the preset it ran: proven_rows says what the rows are. `cells`: measured's."""
+    m = measured(name, cells=cells)
     ok = m["runs"] >= min_runs and m["cost_x"] < 1.0 and m["right_pts"] >= 100 * QUALITY_FLOOR
     return ok, m
+
+
+def proven_rows(name: str, cells: list[tuple], now: str | None = None) -> list[str]:
+    """What the rows behind `proven` are, printed beside its verdict. It changes no verdict: the checkup's default check
+    rests on that word, and what counts as proven is Max's call. Three facts the pooled figure does not show:
+      the days each side ran, per (sheet, model). 2026-12-26: keel's "+28.6 RIGHT points" set 12 runs of two December
+        days against bare's 21, 15 of them from November.
+      the same figure on one window, the months BOTH ran in, each side cut to them (keel: 12/12 RIGHT against 6/6,
+        +0.0 points, still cheaper). A month, so that no new number is tuned; the days are printed beside it. Cut on
+        bare's side alone it was no window: lean-long's 35 November and 20 December runs of one recall-exam beside a
+        bare that ran in November only read "one window", +2.4 points pooled, -1.0 on November.
+      the versions of the preset its runs are of, beside `now` (its pieces_sha as it stands; None: not known).
+        REMEASURE, nextGHM's word, when the version run last (pair_verdict.newest) is not `now`: the rows are history."""
+    import pair_verdict   # the one rule for which measured version of an arm is its newest
+    if not cells:
+        return [f"  rows: no (sheet, model) holds runs of both {name} and bare"]
+    days = lambda runs: "..".join(sorted({runs[0][0]["t"][:10], runs[-1][0]["t"][:10]}))  # noqa: E731
+    right = lambda runs: sum(map(x22GHM.run_right, runs))  # noqa: E731
+    count = lambda n: f"{n} run{'s' * (n != 1)}"  # noqa: E731
+    month = lambda run: run[0]["t"][:7]  # noqa: E731
+    out = []
+    for cell, mine, bare in cells:
+        out.append(f"  rows: {cell[0]} ({cell[1]}): {name} {count(len(mine))}, {days(mine)}, {right(mine)} RIGHT; "
+                   f"bare {count(len(bare))}, {days(bare)}, {right(bare)} RIGHT")
+        both = sorted(set(map(month, mine)) & set(map(month, bare)))
+        mine_in, bare_in = ([u for u in side if month(u) in both] for side in (mine, bare))
+        rest = [f"{who} other {count(len(side) - len(cut))}" for who, side, cut in
+                ((f"{name}'s", mine, mine_in), ("bare's", bare, bare_in)) if len(side) > len(cut)]
+        free = [who for who, cut in ((name, mine_in), ("bare", bare_in)) if cut and not statistics.median(map(x22GHM.run_cost, cut))]
+        if not both:
+            out.append(f"    one window: bare has no run in {', '.join(sorted(set(map(month, mine))))}, when {name} ran: "
+                       "the figure sets one stretch of days against another")
+        elif not rest:
+            out.append(f"    one window: every bare run is of {', '.join(both)} too")
+        elif free:      # measured divides by bare's median cost and takes the log of the ratio
+            out.append(f"    one window, {', '.join(both)} only: no figure, the median cost of a run there is 0 for {' and '.join(free)}")
+        else:
+            m = measured(name, cells=[(cell, mine_in, bare_in)])
+            when = f"when {name} ran" if len(mine_in) == len(mine) else "the months both ran in"
+            out.append(f"    one window, {', '.join(both)} only ({when}): {name} {right(mine_in)}/{len(mine_in)} RIGHT, bare "
+                       f"{right(bare_in)}/{len(bare_in)}: RIGHT {m['right_pts']:+.1f} points, cost {m['cost_x']}x; "
+                       f"{' and '.join(rest)} ran in other months")
+    runs = sorted((u for _, mine, _ in cells for u in mine), key=lambda u: u[0]["t"])
+    sha = lambda row: str(row.get("pieces_sha") or "no version recorded")  # noqa: E731
+    seen = Counter(sha(u[0]) for u in runs)                  # in the order first run
+    last = sha(pair_verdict.newest([u[0] for u in runs])[0][0])
+    said = f"{name}'s runs are of " + ", ".join(f"{v} ({count(n)})" for v, n in seen.items())
+    if not now:
+        out.append(f"  versions: {said}; what {name} is now could not be read")
+    elif now != last:
+        out.append(f"  REMEASURE: {said}; {name} now is {now}, "
+                   + (f"which {seen[now]} of them ran, but not the last" if now in seen else "which no run measured"))
+    else:
+        out.append(f"  versions: {said}; " + (f"the last is {name} as it stands, and the verdict pools the older with it"
+                                              if len(seen) > 1 else f"that is {name} as it stands"))
+    return out
 
 
 def calibrate() -> list[str]:
@@ -1237,6 +1304,51 @@ def selftest() -> int:
     check("repair adds what a piece refuses to go without", "a" in world.repair({"b"}, random.Random(0)))
     world.index["env:K=1"], world.index["env:K=2"] = 0, 0
     check("repair keeps one value per key", len(world.repair({"env:K=1", "env:K=2"}, random.Random(0))) == 1)
+    # proven's verdict pools every day and version; proven_rows says what the rows are. p ran on two December days in
+    # two versions, always RIGHT at half bare's cost; bare ran 4 times in November (2 RIGHT) and twice in December
+    import tempfile
+    made = [("bare", f"2026-11-2{7 + d}T10:0{i}", "RIGHT" if i else "WRONG", 1.0, None) for d in (0, 1) for i in (0, 1)]
+    made += [("bare", "2026-12-12T10:00", "RIGHT", 1.0, None), ("bare", "2026-12-17T10:00", "RIGHT", 1.0, None)]
+    made += [("p", f"2026-12-1{8 + d}T10:0{i}", "RIGHT", 0.5, f"v{1 + d}") for d in (0, 1) for i in (0, 1)]
+    made += [("late", "2027-01-02T10:00", "RIGHT", 0.5, "v1")]
+    # on a second sheet bare ran in November only (1 of 2 RIGHT); two ran there once, WRONG, then 3 times in December,
+    # RIGHT. On a third, bare's three December runs cost 0, 0 and 1, and free ran once that month
+    apart = [("bare", "2026-11-27T10:00", "WRONG", 1.0, None), ("bare", "2026-11-28T10:00", "RIGHT", 1.0, None),
+             ("two", "2026-11-28T11:00", "WRONG", 0.5, "v1")] + [("two", f"2026-12-0{d}T10:00", "RIGHT", 0.5, "v1") for d in (1, 2, 3)]
+    unpaid = [("bare", f"2026-1{m}T10:00", "RIGHT", usd, None) for m, usd in (("1-30", 1.0), ("2-01", 0), ("2-02", 0), ("2-03", 1.0))]
+    unpaid += [("free", "2026-12-04T10:00", "RIGHT", 0.5, "v1")]
+    with tempfile.TemporaryDirectory(prefix="soup-test-") as tmp:
+        (Path(tmp) / "usage.txt").write_text("".join(json.dumps(
+            {"t": t, "arm": arm, "sheet": sheet, "model": "m", "q": "q", "verdict": v, "cost_list_usd": usd, "pieces_sha": sha})
+            + "\n" for sheet, some in (("s.toml 1", made), ("t.toml 1", apart), ("u.toml 1", unpaid))
+            for arm, t, v, usd, sha in some), encoding="utf-8")
+        logged = sheet_rows(path=Path(tmp) / "usage.txt")
+    cells = beside_bare("p", rows=logged)
+    said = proven_rows("p", cells, "v3")
+    check("proven still pools every row: the word is not changed", proven("p", 4, cells) == (True, {
+        "cells": 1, "runs": 4, "bare_runs": 6, "cost_x": 0.5, "right_pts": 33.3}) and not proven("p", 6, cells)[0])
+    check("beside it, the days each side ran", said[0] == "  rows: s.toml 1 (m): p 4 runs, 2026-12-18..2026-12-19, 4 RIGHT; "
+          "bare 6 runs, 2026-11-27..2026-12-17, 4 RIGHT")
+    check("and the figure on one window: the gain was bare's older runs", said[1].startswith("    one window, 2026-12 only")
+          and said[1].endswith("p 4/4 RIGHT, bare 2/2: RIGHT +0.0 points, cost 0.5x; bare's other 4 runs ran in other months"))
+    check("a preset changed since its last run says REMEASURE, with the versions run",
+          said[2] == "  REMEASURE: p's runs are of v1 (2 runs), v2 (2 runs); p now is v3, which no run measured")
+    check("the version run last is not REMEASURE; older ones pooled with it are named",
+          proven_rows("p", cells, "v2")[2].startswith("  versions: p's runs are of v1 (2 runs), v2 (2 runs); the last is p as it stands")
+          and not any("REMEASURE" in x for x in proven_rows("p", cells, "v2") + proven_rows("p", cells)))
+    check("a version run, but not last, is REMEASURE too",
+          proven_rows("p", cells, "v1")[2].endswith("p now is v1, which 2 of them ran, but not the last"))
+    split = beside_bare("two", rows=logged)
+    check("the window is the months both ran in: the preset's runs of a month bare never ran in are cut too",
+          proven("two", 4, split)[1]["right_pts"] == 25.0 and proven_rows("two", split, "v1")[1] == "    one window, 2026-11 only "
+          "(the months both ran in): two 0/1 RIGHT, bare 1/2: RIGHT -50.0 points, cost 0.5x; two's other 3 runs ran in other months")
+    check("a side whose median run in the window cost nothing: no figure, and it says which side",
+          proven_rows("free", beside_bare("free", rows=logged), "v1")[1] == "    one window, 2026-12 only: no figure, the median cost "
+          "of a run there is 0 for bare")
+    check("no bare run in the preset's month: no figure on one window, and it says so",
+          "bare has no run in 2027-01" in proven_rows("late", beside_bare("late", rows=logged), "v1")[1]
+          and proven_rows("late", beside_bare("late", rows=logged), "v1")[2].endswith("that is late as it stands"))
+    check("no rows beside bare: said, not crashed", proven_rows("none", beside_bare("none", rows=logged))[0].startswith("  rows: no "))
     noisy = [{"t": f"2026-01-0{d}", "arm": "n", "sheet": "s", "model": "m", "phase": None, "verdict": "RIGHT",
               "cost_list_usd": c} for d, c in ((1, 1.0), (2, math.e), (3, math.e ** 2))]
     check("run noise is the sd of log cost in a cell", abs(run_noise(noisy) - 1.0) < 1e-9)
@@ -1296,9 +1408,14 @@ def main(argv: list[str]) -> int:
         return 0
     if cmd == "proven":
         name = argv[1] if len(argv) > 1 and not argv[1].startswith("-") else everywhere_default()
-        ok, m = proven(name)
+        cells = beside_bare(name)
+        ok, m = proven(name, cells=cells)
         print(f"{'PROVEN' if ok else 'NOT PROVEN'}: {name}: {json.dumps(m)} (needs 6+ runs beside bare, cheaper, RIGHT "
               "no more than 1 point under)")
+        import nextGHM   # its presets_now: the bench's own pieces_sha; nothing when the bench cannot load
+        names, sha = nextGHM.presets_now()
+        now = sha(name) if sha and name in names else None
+        print("\n".join(proven_rows(name, cells, None if now == "?" else now)))
         return 0 if ok else 1
     if cmd == "cross":
         names = [x for x in argv[1:] if not x.startswith("--") and x != sheet]
