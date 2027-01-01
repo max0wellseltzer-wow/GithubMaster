@@ -91,7 +91,9 @@ updater artifact gets a `.sig` beside it. Then, from the repository root:
     python -B workshop/build/releaseGHM.py make vX.Y.Z --add apps/desktop/src-tauri/target/release/bundle/msi/<file>.msi ...
 
 uploads them to the draft release and writes `latest.json` for each signed one (merged with the systems already there,
-so a second machine's build adds to it). The app looks for it at
+so a second machine's build adds to it). On the second machine, once the first has tagged: `git checkout vX.Y.Z` (master
+may have moved on since), then the same command: with the tag already on GitHub it proves, builds and tags nothing
+again and uploads only those files and the merged `latest.json`. The app looks for it at
 `https://github.com/max0wellseltzer-wow/GithubMaster/releases/latest/download/latest.json`, which answers once Max
 publishes the draft. A system with no build in a release gets no update from it.
 `npm run build` makes unsigned installers and needs no key.
