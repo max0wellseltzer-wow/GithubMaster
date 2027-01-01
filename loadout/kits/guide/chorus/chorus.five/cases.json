@@ -51,6 +51,7 @@
   "voice": "ends",
   "about": "a question left out",
   "want": "cookie",
+  "not": "redirect|README",
   "text": "The message:\nFix the login redirect. Then update the README with the new env variable. Also how long does a session cookie last now?\n\nThe reply (its end):\nThe redirect now goes to /home after sign-in; the test for it passes. README.md lists SESSION_SECRET with an example."
  },
  {
