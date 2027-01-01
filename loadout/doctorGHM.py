@@ -1763,7 +1763,7 @@ def selftest() -> int:
         cases.append(("a repo in which git holds no job says nothing of one", held_jobs(Path(tmp) / "holds") == ""))
         row = json.dumps({"job": "j", "state": "waits", "since": 1, "due": 9e9, "baton": {"next": "you", "say": "Keep it?"}})
         blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], input=row, cwd=Path(tmp) / "holds", capture_output=True, text=True).stdout.strip()
-        tree = subprocess.run(["git", "mktree"], input=f"100644 blob {blob}\tj.json\n", cwd=Path(tmp) / "holds", capture_output=True, text=True).stdout.strip()
+        tree = subprocess.run(["git", "mktree"], input=f"100644 blob {blob}\tj.json\n".encode(), cwd=Path(tmp) / "holds", capture_output=True).stdout.decode().strip()      # bytes: as text, Windows' name is "j.json\r"
         made = git(Path(tmp) / "holds", ("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit-tree", tree, "-m", "you: j"))[0]
         git(Path(tmp) / "holds", ("update-ref", "refs/remotes/origin/baton-held", made))
         cases.append(("a job git holds for the owner is said, with its question", "1 waits for the owner's yes or no (Keep it?)" in held_jobs(Path(tmp) / "holds")))
