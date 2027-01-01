@@ -1,6 +1,6 @@
 ---
 name: selftest-everything-quick
-description: Run every GithubMaster piece's own --selftest and report which pass, in seconds. Use after editing any piece, before a commit, or when someone asks "do all the tools still pass their own tests". Runs only the selftests and reads only; for the slow run of every pair and stack, use selftest-everything-full.
+description: Runs every GHM piece's own selftest in seconds. Use after editing a piece, before a commit, or on "do all the tools still pass their tests". Read only.
 ---
 
 # Selftest everything (quick)
@@ -27,3 +27,7 @@ It takes seconds and changes nothing.
 
 - Read only. Do not fix a failing selftest in this skill. Report it.
 - A selftest may write to a temporary folder, not to the repo. If one writes to the repo, say so.
+
+## When
+
+Run every GithubMaster piece's own --selftest and report which pass, in seconds. Use after editing any piece, before a commit, or when someone asks "do all the tools still pass their own tests". Runs only the selftests and reads only; for the slow run of every pair and stack, use selftest-everything-full.

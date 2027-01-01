@@ -22,3 +22,5 @@ kits/find/recall/recall.dupe
 # memory.decay reads what recall.cited keeps (`memory_decay.py cold`: notes nobody reads, notes read and never used).
 kits/remember/memory/memory.decay
 kits/remember/memory/memory.commitclock
+# the cards no commit has touched in N days (run by hand: nap_stale.py)
+checks/nap/nap.stale

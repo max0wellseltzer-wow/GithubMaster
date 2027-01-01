@@ -13,39 +13,19 @@ Cost every session: one hook run a prompt reading the tail of up to three small 
 then at most three lines a session. Stacks on anything. Safe to run again. Not measured on the bench: it acts only
 when the week is spent, where the bench must not run.
 """
-import json
+
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
-import settings_merge  # noqa: E402
+sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if p.name == "loadout")))
+from plain_install import installer  # noqa: E402
 
-
-def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "plan_guard.py", {"SessionStart": "", "UserPromptSubmit": ""})
+install = installer(__file__, "plan_guard.py", {"SessionStart": "", "UserPromptSubmit": ""})
 
 
 def selftest() -> int:
-    import subprocess
-    import tempfile
-    bad, repo = [], Path(tempfile.mkdtemp())
-    install(repo)
-    install(repo)
-    hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
-    bad += [f"{name}: not one hook after two installs" for name in ("SessionStart", "UserPromptSubmit") if len(hooks.get(name, [])) != 1]
-    bad += ["hookkit.py was not copied beside the hook"] * (not (repo / ".claude" / "hooks" / "hookkit.py").is_file())
-    bad += ["the hook script's own test fails"] * subprocess.run(
-        [sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "plan_guard.py"), "--selftest"], capture_output=True).returncode
-    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
-    for item in bad:
-        print("  " + item)
-    print("BUDGET PLAN FAILED" if bad else "BUDGET PLAN OK")
-    return 1 if bad else 0
+    return install.selftest()
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--selftest"]:
-        sys.exit(selftest())
-    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
-    print("budget.plan installed")
+    install.main(__doc__)

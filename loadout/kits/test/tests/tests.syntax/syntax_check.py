@@ -12,6 +12,8 @@ when those programs are on PATH (each capped at SECONDS). Any other file, a file
 nothing is said. Silent when the file parses: no tokens. Any text file holding a merge-conflict marker (the three-line
 shape, or one marker line with its one label as git writes it) is said too, a turn before conflict.markers would send it back at the stop (merged from
 Forge's syntax piece, 2026-12-10).
+A file a shell command wrote by name (`cat >> app.js`, `sed -i`) is parsed too, where hookkit lies beside this file: a trial
+session of 2026-12-29 wrote a broken app.js that way and heard nothing.
 nearest: tests.autotest (after a .py edit, the repo's tests, which costs a test run); delta: here only whether the
 file parses, for more kinds of file, in milliseconds, and nothing at all when it does. Standard library only; no state.
 """
@@ -29,6 +31,7 @@ MARKER = re.compile(r"^(?:<{7}(?: [^\n]*)?\n(?:[^\n]*\n)*?={7}\n(?:[^\n]*\n)*?>{
 # a marker is the three-line shape, or one line as git writes it ("<<<<<<< HEAD": seven < or > and one label);
 # prose that starts with seven < and goes on in words, or a lone ======= heading underline, is not
 SECONDS = 10
+SOURCE = {".py", ".pyw", ".json", ".toml", ".js", ".mjs", ".cjs", ".sh", ".bash"}
 
 
 def program_for(name: str) -> str:
@@ -81,7 +84,24 @@ def problem(path: Path) -> str:
     return ""
 
 
+def shell_broke(told: dict) -> dict | None:
+    """The first file a shell command just wrote (`cat >> app.js`, `sed -i`) inside the workspace that does not parse."""
+    try:
+        import hookkit
+    except ImportError:                                      # installed alone, without the kit: edits only
+        return None
+    top = Path(str(told.get("cwd") or ".")).resolve()
+    for name in hookkit.writes(str(told.get("tool_name")), told.get("tool_input") if isinstance(told.get("tool_input"), dict) else {})[:5]:
+        path = (top / name).resolve()
+        found = problem(path) if path.is_relative_to(top) and path.suffix.lower() in SOURCE else ""
+        if found:
+            return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": f"[tests.syntax: {name} no longer parses: {found}]"}}
+    return None
+
+
 def reply(told: dict) -> dict | None:
+    if told.get("hook_event_name") == "PostToolUse" and told.get("tool_name") in ("Bash", "PowerShell"):
+        return shell_broke(told)
     if told.get("hook_event_name") != "PostToolUse" or told.get("tool_name") not in ("Edit", "Write", "MultiEdit"):
         return None
     name = str((told.get("tool_input") or {}).get("file_path") or "")
@@ -125,6 +145,12 @@ def selftest() -> int:
         bad += ["a good .sh was said"] * (edit("h.sh", "echo ok\n") is not None)
     bad += ["another tool was answered"] * (reply({"hook_event_name": "PostToolUse", "tool_name": "Read",
                                                     "tool_input": {"file_path": str(root / "a.py")}}) is not None)
+    sys.path[:0] = [str(p / "kits") for p in Path(__file__).resolve().parents if p.name == "loadout"][:1]
+    shell = lambda line: reply({"hook_event_name": "PostToolUse", "tool_name": "Bash", "cwd": str(root), "tool_input": {"command": line}})  # noqa: E731
+    (root / "k.json").write_text('{"a": 1,}', encoding="utf-8")
+    bad += ["a .json a shell command broke was not said"] * (shell("cat >> k.json <<'E'\nx\nE") is None)
+    bad += ["a command that only reads was answered"] * (shell("cat k.json") is not None)
+    bad += ["a .json a shell command wrote well was said"] * (shell("echo 1 > d.json") is not None)
     for item in bad:
         print("  " + item)
     print("TESTS SYNTAX FAILED" if bad else "TESTS SYNTAX OK")

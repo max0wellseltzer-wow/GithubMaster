@@ -8,21 +8,18 @@ tracked test_*.py or *_test.py that imports the read file's module, or is named 
 per session, and only when a test is found. Stacks on anything. Safe to run again.
 """
 
-import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
-import settings_merge  # noqa: E402
+sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if p.name == "loadout")))
+from plain_install import installer  # noqa: E402
+
+install = installer(__file__, "tests_near.py", {"PostToolUse": "Read"})
 
 
-def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "tests_near.py", {"PostToolUse": "Read"})
+def selftest() -> int:
+    return install.selftest()
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--selftest"]:
-        sys.exit(subprocess.run([sys.executable, "-S", "-B", str(HERE / "tests_near.py"), "--selftest"]).returncode)
-    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
-    print("tests.near installed")
+    install.main(__doc__)

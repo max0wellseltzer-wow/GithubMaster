@@ -1,6 +1,6 @@
 ---
 name: expect-run
-description: Write what a shell command should print as a trailing "# expect:" comment, so the session reads only output that surprises it when the command goes as predicted. Use for commands run again and again with the same output (tests, builds, git status), or when such output costs too many tokens.
+description: Writes expected output as "# expect:" so only surprises are read. Use for commands run again and again (tests, builds, git status) or when their output costs too many tokens.
 ---
 
 # Expect run
@@ -41,3 +41,7 @@ set up:   yes | no (asked owner)
 
 - Never write an expectation you have not seen come true. Check it once first.
 - The `# expect:` text is removed from the command the hook sees; the command itself is not changed.
+
+## When
+
+Write what a shell command should print as a trailing "# expect:" comment, so the session reads only output that surprises it when the command goes as predicted. Use for commands run again and again with the same output (tests, builds, git status), or when such output costs too many tokens.

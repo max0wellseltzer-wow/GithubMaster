@@ -1,6 +1,6 @@
 ---
 name: rebuild-detector-deep
-description: Before new code is kept, find out whether it is a rebuild - run the name search, then the island check (new code that joins no existing code) and the model judge (new code that redoes an existing file's job under new names). Use when new code is about to be committed or a session is ending with a new module, or when a rebuild is suspected. Spends one small model call.
+description: Runs name, island and model checks to catch a rebuild before code is kept. Use before committing new code or a new module, or when a rebuild is suspected. One small model call.
 ---
 
 # Rebuild detector (deep)
@@ -37,3 +37,7 @@ what redoes an existing file's job or could be simpler. Use this after the quick
 - Both checks read only. The judge remembers the lines it was sent in the repo's git folder, not in the files.
 - A line is sent once: a second run says `nothing to say` until the code changes.
 - A REDOES or an island is the owner's decision: he may allow the twin in `config/twins-allowed.txt`. Never edit that file.
+
+## When
+
+Before new code is kept, find out whether it is a rebuild - run the name search, then the island check (new code that joins no existing code) and the model judge (new code that redoes an existing file's job under new names). Use when new code is about to be committed or a session is ending with a new module, or when a rebuild is suspected. Spends one small model call.

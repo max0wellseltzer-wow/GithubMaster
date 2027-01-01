@@ -140,6 +140,9 @@ COUNTED = r"\d+ (?:passed|failed|errors?|skipped|xfailed|xpassed|deselected|warn
 TALLY = re.compile(rf"^\s*=*\s*({COUNTED}(?:, {COUNTED})* in \d+(?:\.\d+)?s(?: \(\d+:\d\d:\d\d\))?)\s*=*\s*$")
 # pytest's only text after the seconds is " (0:02:03)" on a long run; anything else (a `cat` of last-test.txt,
 # whose line ends in "(<command>)") is not a test run (seen live 2026-11-28: such a cat was squeezed)
+# pytest's first line: the rule over its header or its failures, or its row of dots
+BEGINS = re.compile(r"^(?:={3,} (?:test session starts|FAILURES|ERRORS|short test summary info) ={3,}|[.FEsxX]{1,72}(?:\s+\[ *\d+%\])?)\s*$")
+AHEAD = 1500                # bytes of another command's text ahead of the run that stay as they are; more, and the pointer stands for it
 EVIDENCE = re.compile(r"^(E |FAILED |ERROR |_{3,} .+ _{3,}$|={3,} .+ ={3,}$|\S+\.py:\d+:|>\s)")
 
 
@@ -155,9 +158,14 @@ def test_run(text: str) -> str | None:
 def squeeze_tests(text: str, where: str) -> str:
     """A pytest run cut to its evidence: every failure's header, the line it failed at, its E lines and the tally.
     Tracebacks and test output are the evidence a fix is made from (arXiv 2607.12161: cut redundant retrieval,
-    keep dense evidence), so nothing of a failure's own lines is dropped; only passing noise and frame bodies are."""
-    kept = [line if len(line) <= WIDE else line[:WIDE] + " …" for line in text.splitlines()
-            if EVIDENCE.match(line) or TALLY.match(line)]       # pytest -q prints its tally bare, with no ==== round it
+    keep dense evidence), so nothing of a failure's own lines is dropped; only passing noise and frame bodies are.
+    What another command of the same line printed ahead of the run stays (`git diff; pytest`: the diff of the owner's
+    unfinished work was cut with the dots, seen live 2026-12-31)."""
+    lines = text.splitlines()
+    start = next((n for n, line in enumerate(lines) if BEGINS.match(line)), 0)
+    ahead = lines[:start] if size("\n".join(lines[:start])) <= AHEAD else [line for line in lines[:start] if EVIDENCE.match(line)]
+    kept = [line if len(line) <= WIDE else line[:WIDE] + " …" for line in ahead + [line for line in lines[start:]
+            if EVIDENCE.match(line) or TALLY.match(line)]]       # pytest -q prints its tally bare, with no ==== round it
     kept.append(f"[trim.pointer: pytest cut to its failures; the whole {len(text.encode())} bytes are in {where}]")
     return "\n".join(kept)
 
@@ -471,6 +479,10 @@ def selftest() -> int:
                  "assert r.value == 57.92", "____ test_rsi ____"):
         bad += [f"the squeezed test run lost {want!r}"] * (want not in told)
     bad += ["frame bodies were kept"] * ("frame 30 body" in told)
+    both = (ask(" M src/label.py\n+def short(item):\n" + failing) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
+    bad += ["another command's text ahead of the run was cut"] * ("+def short(item):" not in both or "frame 30 body" in both)
+    both = (ask("a line of a long file\n" * 200 + failing) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
+    bad += ["a long text ahead of the run was kept whole"] * ("a line of a long file" in both or "1 failed, 41 passed" not in both)
     quiet = failing.replace("==== 1 failed, 41 passed in 2.1s ====", "1 failed, 41 passed in 2.1s")   # pytest -q: no ====
     told_q = ((ask(quiet) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", ""))
     bad += ["a pytest -q run was squeezed without its tally line"] * ("1 failed, 41 passed in 2.1s" not in told_q)

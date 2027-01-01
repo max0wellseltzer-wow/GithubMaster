@@ -1,6 +1,6 @@
 ---
 name: token-count-estimate
-description: Estimate the token count of text files with no API call, from a kept fit that was checked against real counts, and refuse when the fit is not within the error the owner accepts. Use when counting many files, when no API key is set, or when a quick token figure with an error bar is enough.
+description: Estimates token counts of files with no API call, refusing when the error is too big. Use when counting many files, when there is no API key, or a quick figure with an error bar is enough.
 ---
 
 # Token count (estimate)
@@ -36,3 +36,7 @@ refused:  none | <why>
 
 - No API call in this skill once the fit exists. Say that the figures are estimates.
 - A refusal is a result. Do not lower the limit to get an answer.
+
+## When
+
+Estimate the token count of text files with no API call, from a kept fit that was checked against real counts, and refuse when the fit is not within the error the owner accepts. Use when counting many files, when no API key is set, or when a quick token figure with an error bar is enough.

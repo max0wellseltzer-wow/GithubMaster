@@ -1,6 +1,6 @@
 ---
 name: lead-measure-scoreboard-board
-description: Print the lead-measure board for a repo on command - the idle skill weight from the usage counts and the skill listing cost, plus any other measure that has a command - and say which measures are not yet measured. Use for a weekly review, or when someone asks "how are our sessions doing". Prints only; stores nothing.
+description: Prints a repo's lead measures and says which are not measured. Use for a weekly review, or on "how are our sessions doing". Prints only.
 ---
 
 # Lead measure scoreboard (board)
@@ -34,3 +34,7 @@ LISTING COST:  <n> skills, ~<tokens> tokens per request
 - Print only. Do not write the board to a file.
 - Use the numbers as the scripts print them. Do not round them up.
 - A measure with no value is shown as not measured, never as zero.
+
+## When
+
+Print the lead-measure board for a repo on command - the idle skill weight from the usage counts and the skill listing cost, plus any other measure that has a command - and say which measures are not yet measured. Use for a weekly review, or when someone asks "how are our sessions doing". Prints only; stores nothing.

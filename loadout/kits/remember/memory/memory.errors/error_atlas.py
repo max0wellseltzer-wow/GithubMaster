@@ -64,6 +64,18 @@ def programs(command: str) -> set[str]:
     return {program(part) for part in re.split(r"&&|\|\||;", command) if part.strip()} - {""}
 
 
+def printed_failure(command: str, response) -> str:
+    """The output of a command that ended in `; echo "exit=$?"` and printed a code other than 0: a failure the session
+    saw, though Claude Code counts it a success. Without it nothing was learned (live case, 2026-12-31). "" otherwise."""
+    if not re.search(r"\becho\b[^;&|]*\$\?[^;&|]*$", command.strip()):
+        return ""
+    out = str(response.get("stdout") or "") if isinstance(response, dict) else str(response or "")
+    body, _, last = out.strip().rpartition("\n")
+    code = re.search(r"(\d+)\W*$", last)
+    err = str(response.get("stderr") or "") if isinstance(response, dict) else ""
+    return (body + "\n" + err).strip() if code and int(code[1]) else ""
+
+
 def atlas_path(told: dict, root: Path | None) -> Path:
     return Path(root or os.environ.get("CLAUDE_PROJECT_DIR") or told.get("cwd") or ".") / ".claude" / "error-atlas.jsonl"
 
@@ -109,13 +121,15 @@ def reply(told: dict, home: Path = HOME, root: Path | None = None) -> dict | Non
         return None
     command = str(ask.get("command") or "")
     path = atlas_path(told, root)
-    if event == "PostToolUseFailure" and not told.get("is_interrupt"):
-        line, sig = signature(str(told.get("error") or ""))
+    seen = printed_failure(command, told.get("tool_response")) if event == "PostToolUse" else ""
+    if seen or (event == "PostToolUseFailure" and not told.get("is_interrupt")):
+        line, sig = signature(seen or str(told.get("error") or ""))
+        part = re.split(r"&&|\|\||;", command)[-2] if seen and ";" in command else command      # what ran before the echo
         if not sig:
             return None
-        keep({"sig": sig, "line": line, "program": program(command), "command": command[:300], "edits": []})
+        keep({"sig": sig, "line": line, "program": program(part), "command": command[:300], "edits": []})
         known = next((entry for entry in reversed(load(path)) if entry.get("sig") == sig), None)
-        return atlas_note(known, "PostToolUseFailure") if known else None
+        return atlas_note(known, event) if known else None
     if event == "PostToolUse" and not pending:
         # A chain that ends in another command (`python3 app.py; echo done`) exits 0 and is no failure to Claude
         # Code, though its output holds the error (seen live, 2026-11-28). Only lines that name an error are tried.
@@ -168,6 +182,13 @@ def selftest() -> int:
                                           "'conf.json'\ndone\n", "stderr": ""})
     bad += ["a known error in a chain that exited 0 was not answered"] * (not hidden or "conf.json && python3 run.py"
                                                                           not in hidden["hookSpecificOutput"]["additionalContext"])
+    probe = 'python3 load.py; echo "exit=$?"'
+    broke = {"stdout": "Traceback (most recent call last):\nKeyError: 'colour'\nexit=1", "stderr": ""}
+    say("PostToolUse", probe, session="s9", tool_response=broke)
+    say("PostToolUse", probe, session="s9", tool_response={"stdout": "fine\nexit=0"})
+    learned = say("PostToolUse", probe, session="s10", tool_response=broke)
+    bad += [f"a failure the session printed itself (echo exit=$?) was not learned: {learned}"] * ("then passed: python3 load.py" not in str(learned))
+    bad += ["a printed exit code of 0 was taken for a failure"] * (printed_failure(probe, {"stdout": "x\nexit=0"}) != "")
     bad += ["a count printed by a failing command was taken for an error"] * (signature("0") != ("", "") or
                                                                              say("PostToolUseFailure", "grep -c x f", session="s8", error="0") is not None
                                                                              or (home / "s8").exists())
