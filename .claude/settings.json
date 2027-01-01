@@ -193,7 +193,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|Edit|MultiEdit|NotebookEdit|PowerShell|Write",
+        "matcher": "Agent|Bash|Edit|MultiEdit|NotebookEdit|PowerShell|Task|Write",
         "hooks": [
           {
             "type": "command",
@@ -270,6 +270,26 @@
         ]
       }
     ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py\" run SubagentStop",
+            "timeout": 60
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/run/run.cpu/run_cpu.py\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
       {
         "hooks": [
@@ -299,6 +319,40 @@
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py\" run SessionStart",
             "timeout": 1830
+          }
+        ]
+      }
+    ],
+    "PostToolBatch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/run/run.cpu/run_cpu.py\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt|elicitation_dialog",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/run/run.cpu/run_cpu.py\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/run/run.cpu/run_cpu.py\"",
+            "timeout": 60
           }
         ]
       }

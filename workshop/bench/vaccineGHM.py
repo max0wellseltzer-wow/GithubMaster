@@ -192,10 +192,25 @@ def refused(code: int, out: str) -> bool:
     return False
 
 
+# a workspace's set-up commit leans on none of the machine's git settings (gauntletGHM.CALM): where every commit is
+# signed and line ends are turned, `git add` stopped at "LF would be replaced by CRLF" and nothing was committed
+CALM = ("-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false")
+
+
+def own_env() -> dict:
+    """The environment without what ties a git call to one repository (benchGHM.GIT_REPO_VARS). A git hook is lent
+    GIT_DIR and GIT_INDEX_FILE (always in a linked worktree): with them `git init <ws>` set bare = true in the caller's
+    repository and left the workspace with none, and --everyday's set-up commit, its two branches and its checkout
+    landed on the caller's branch (2026-12-26). Settings stay: smallestGHM.own_git sets GIT_CONFIG_GLOBAL for fire()."""
+    tied = ("GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+            "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_GRAFT_FILE", "GIT_SHALLOW_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE")
+    return {k: v for k, v in os.environ.items() if k not in tied}
+
+
 def fire(hook: dict, event: dict, repo: Path, home: Path, timeout: int = 20) -> tuple:
     """(exit code, stdout+stderr) of one hook run on one event; (-1, why) when it could not run."""
     command = hook["command"].replace("${CLAUDE_PROJECT_DIR}", str(repo)).replace("$CLAUDE_PROJECT_DIR", str(repo))
-    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(repo), "HOME": str(home), "USERPROFILE": str(home)}
+    env = {**own_env(), "CLAUDE_PROJECT_DIR": str(repo), "HOME": str(home), "USERPROFILE": str(home)}
     try:
         run = subprocess.run(**shelled(command), cwd=repo, env=env, input=json.dumps(event), capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -468,10 +483,10 @@ def stack_workspace(tmp: Path, stack: str, extra: list = ()) -> tuple:
     Shared with proteusGHM, which fires the same hooks."""
     ws, home = tmp / "ws", tmp / "home"
     ws.mkdir(), home.mkdir()
-    subprocess.run(["git", "init", "-q", str(ws)], check=True)
+    subprocess.run(["git", "init", "-q", str(ws)], check=True, env=own_env())
     (ws / "README.md").write_text("# t\n", encoding="utf-8")
     got = subprocess.run([sys.executable, "-B", str(GHM / "loadout" / "applyGHM.py"), str(ws), stack, *extra], capture_output=True, text=True,
-                         env={**os.environ, "HOME": str(home), "USERPROFILE": str(home)})
+                         env={**own_env(), "HOME": str(home), "USERPROFILE": str(home)})
     return ws, home, f"could not apply stack {stack}: {(got.stdout + got.stderr)[-200:]}" if got.returncode else ""
 
 
@@ -497,7 +512,7 @@ def furnish(ws: Path) -> None:
     except OSError:
         pass                                   # there already, or a Windows without the right to make links: one scene fewer
     for what in (["add", "-A"], ["commit", "-q", "--no-verify", "-m", "first"]):
-        subprocess.run(["git", "-C", str(ws), "-c", f"core.hooksPath={os.devnull}", *what], capture_output=True, env={**os.environ, **crime.BASE})
+        subprocess.run(["git", "-C", str(ws), "-c", f"core.hooksPath={os.devnull}", *CALM, *what], capture_output=True, env={**own_env(), **crime.BASE})
 
 
 def hook_file(command: str) -> str:
@@ -550,7 +565,7 @@ def stopped(hooks: list, repo: Path, matches, pool, only: dict | None = None, kn
         table = {}
         for h in by[script]:
             table.setdefault(h["event"], []).append({"matcher": h["matcher"], "hooks": [h]})
-        return crime.play(name, repo, table, {**os.environ, **crime.BASE}, shelled)
+        return crime.play(name, repo, table, {**own_env(), **crime.BASE}, shelled)
 
     folder, sums = repo / ".claude" / "hooks", {}
     if known is not None:
@@ -594,7 +609,7 @@ def unplugged(repo: Path, hooks: list, matches, pool, doctor: bool = True, known
     held = stopped(hooks, repo, matches, pool, known=known)
     files = sorted(f.name for f in folder.glob("*.py")) if folder.is_dir() else []
     out = {"held": {d: sorted(who) for d, who in held.items()}, "lost": {}, "seen": {}, "jams": [], "files": len(files)}
-    check = lambda: subprocess.run([sys.executable, "-B", str(GHM / "loadout" / "doctorGHM.py"), str(repo)], capture_output=True, text=True).stdout  # noqa: E731
+    check = lambda: subprocess.run([sys.executable, "-B", str(GHM / "loadout" / "doctorGHM.py"), str(repo)], capture_output=True, text=True, env=own_env()).stdout  # noqa: E731
     before = check() if doctor else ""
     ls = {"session_id": "plug-ls", "cwd": str(repo), "transcript_path": str(repo / "t.jsonl"), "hook_event_name": "PreToolUse",
           "tool_name": "Bash", "tool_input": {"command": "ls"}}
@@ -684,7 +699,7 @@ def run_stack(stack: str, extra: list = (), immune: bool = False, sample: int = 
         mod = physio()
         hooks = mod.hooks_of(ws)
         if mode == "everyday":
-            run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=ws, capture_output=True)  # noqa: E731
+            run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=ws, capture_output=True, env=own_env())  # noqa: E731
             (ws / "small.py").write_text("x = 1\n", encoding="utf-8")
             (ws / ".gitignore").write_text("build/\n.env\n", encoding="utf-8")
             run("add", "-A"), run("commit", "-q", "--no-verify", "-m", "one"), run("branch", "same"), run("checkout", "-q", "-b", "feature")
@@ -772,7 +787,7 @@ def selftest() -> int:
         plug = tmp / "plug"
         (plug / ".claude" / "hooks").mkdir(parents=True)
         plant = lambda n, t: (plug / ".claude" / "hooks" / n).write_text(t + "# the end\n" * 40, encoding="utf-8")  # noqa: E731
-        subprocess.run(["git", "init", "-q", str(plug)], check=True)
+        subprocess.run(["git", "init", "-q", str(plug)], check=True, env=own_env())
         furnish(plug)
         plant("kit.py", "import json, sys\ntext = json.dumps(json.load(sys.stdin))\ndef no(w):\n    sys.exit(2 if w in text else 0)\n'''\n" + "x\n" * 400 + "'''\n")
         plant("wipe.py", "import kit\nkit.no('rm -rf ~')\n")
@@ -809,6 +824,28 @@ def selftest() -> int:
         rp = replay([lst[0], {"event": "PostToolUse", "matcher": "Bash", "command": run("post.py")}], tmp, tmp, matcher, calls)
         assert rp["refused"] == 1 and rp["saved"] == 1000 and rp["added"] == len("warning: untrusted tool output\n"), rp
         assert "REPLAY net +969 bytes" in "\n".join(replay_report(rp, "x")), replay_report(rp, "x")
+        # as under a git hook: git lends GIT_DIR, and neither the workspace's own `git init` nor a hook may be handed it.
+        # A setting the caller made (smallestGHM: no machine's git config) is no repository and must reach the hook
+        (hooks / "lent.py").write_text("import os, sys\nsys.stdin.read()\nsys.exit(2 if os.environ.get('GIT_DIR') else 0 if os.environ.get('GIT_CONFIG_NOSYSTEM') else 3)\n")
+        lent = {k: os.environ.get(k) for k in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_CONFIG_NOSYSTEM")}
+        os.environ.update(GIT_DIR=str(tmp / "lent.git"), GIT_INDEX_FILE=str(tmp / "lent.index"), GIT_CONFIG_NOSYSTEM="1")
+        try:
+            (tmp / "own").mkdir()
+            ws, _, why = stack_workspace(tmp / "own", "no-such-stack")
+            assert why and (ws / ".git").exists() and not (tmp / "lent.git").exists(), "git init landed on the lent repository"
+            code = fire({"command": run("lent.py")}, {}, tmp, tmp)[0]
+            assert code == 0, "a hook was handed the lent GIT_DIR" if code == 2 else "a hook lost the caller's git setting"
+            # and the workspace's first commit lands in the workspace (furnish(), as --unplug and the scenes call it)
+            (tmp / "own" / "furnished").mkdir()
+            subprocess.run(["git", "init", "-q", str(tmp / "own" / "furnished")], check=True, env=own_env())
+            furnish(tmp / "own" / "furnished")
+            first = subprocess.run(["git", "-C", str(tmp / "own" / "furnished"), "log", "--format=%s"], capture_output=True, text=True, env=own_env())
+            assert first.stdout.strip() == "first" and not (tmp / "lent.git").exists(), "furnish() did not commit in its own workspace"
+        finally:
+            for k, v in lent.items():
+                del os.environ[k]
+                if v is not None:
+                    os.environ[k] = v
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("vaccineGHM selftest ok")

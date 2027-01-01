@@ -37,6 +37,12 @@ Each copy in <ws>/.claude/hooks that GithubMaster ships is one of:
     conflict   the merge has conflicts, or holds a change that is neither side's. Never written: merge it by hand
     lost base  no version here has the fingerprint kept-local.txt names (a typo, or a shallow clone). Never written
 
+A version is any the source has had in GithubMaster's history, under each name it has had. One that a merge commit
+made by joining two edits counts, and so does one from before a move that config/renames.txt records, when one
+commit, or the merge that brought the move in, both touches the file and deletes its old path.
+N is counted over all of them, newest commit first, those of merged branches too: it can be more than the count
+along master's own line (skill-maestro's hookkit.py: behind 9, and 7 back on master's line, 2026-12-26).
+
 A copy with uncommitted changes is never written: a sync has to be something `git checkout` can take back.
 
 `--write` checks, in order. The first three refuse one file; the last two take the whole sync back:
@@ -45,7 +51,9 @@ A copy with uncommitted changes is never written: a sync has to be something `gi
                then the new one. Assay is found by ASSAY_SRC, else a folder `assay` beside GithubMaster; without
                it the line says `not gated by Assay` and the sync goes on
     written    the new copies and kept-local.txt
-    selftests  each written copy that has a --selftest: one that passed before and fails now
+    selftests  each written copy that has a --selftest: one that passed before and fails now, or does not end in
+               120 s (or in 4 times the seconds its old one took here, when that is more). One that did not end
+               in 120 s before the write cannot be checked after it: a `SLOW` line says so
     harmony    every hook the settings run on PreToolUse, PostToolUse, UserPromptSubmit, Notification and
                SubagentStart (--all: every event) gets its harmless synthetic event before and after the write:
                one that exits non-zero or refuses now, and did not before
@@ -56,10 +64,12 @@ import ast
 import difflib
 import hashlib
 import json
+import math
 import os
 import subprocess
 import sys
 import tempfile
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -68,6 +78,13 @@ GM = HERE.parent
 sys.path[:0] = [str(HERE)]
 LAST = 12              # versions of a copy handed to Assay before the new one (it rules at 3)
 WAIT = 120             # seconds one selftest or one Assay call may take
+ROOM = 4               # a copy just written may take this many times the seconds its old one took, when that is more than WAIT
+LATE = float("inf")    # the seconds of a selftest that was stopped at its limit: it did not end, whatever the clock read
+# What git hands a program it starts (a hook, `rebase --exec`, `bisect run`). With one of these a selftest's own git
+# calls work on the repository it names, not on the scratch one they are made in: benchGHM.GIT_REPO_VARS, the same names.
+LENT = ("GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_GRAFT_FILE", "GIT_SHALLOW_FILE",
+        "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE")
 WRITTEN = ("behind", "merge", "upstream")
 LEFT = ("unruled", "no ruling", "conflict", "lost base")       # never written: each needs a person
 ORDER = ("level", "kept", *WRITTEN, *LEFT)
@@ -86,10 +103,12 @@ def mark(data: bytes) -> str:
     return hashlib.sha256(lf(data)).hexdigest()[:12]
 
 
+GIT = ("git", "-c", "core.quotepath=off", "-c", "color.ui=never", "-c", "log.showSignature=false")   # a machine's config reshapes what log prints
+
+
 def git(root: Path, *words: str) -> tuple[int, bytes]:
     try:
-        run = subprocess.run(["git", "-c", "core.quotepath=off", "-c", "color.ui=never", "-c", "log.showSignature=false",
-                              *words], cwd=root, capture_output=True)      # a machine's config reshapes what log prints
+        run = subprocess.run([*GIT, *words], cwd=root, capture_output=True)
     except OSError:
         return 127, b""
     return run.returncode, run.stdout
@@ -99,50 +118,81 @@ WALKS: dict = {}       # (checkout, its HEAD) -> every commit's changes, newest 
 
 
 def walk(root: Path) -> list[list[tuple]]:
-    """Each commit's file changes as (old path, new path, new blob), newest commit first, renames told as such. A merge's
-    own result counts too (--cc: where it is neither parent's, as a resolved conflict is): brain's cut_ask.py was such a
-    version of GithubMaster's, byte for byte, and was called `unruled` because no single-parent commit wrote it (2026-12-31).
-    The merges are a second walk with no rename search: one `log --cc -M` over the whole history took 12 s of CPU
-    here against 0.3 s before it; the two walks take 0.4 s (3,973 commits, 1,593 merges, 2027-01-01)."""
+    """Each commit's file changes as (old path, new path, new blob), newest commit first, renames told as such.
+
+    A merge commit's changes are those over its first parent (--diff-merges, git 2.31 or newer; graph_fresh.py asks
+    the same way). Plain `git log --raw` prints none for a merge, yet a merge that joins two edits of one file makes
+    a version no other commit holds: brain's hookkit.py was one, and was called unruled until 2026-12-26.
+    Reading merges costs time: git's log took 2.8 s here without them and 8.3 s with them, most of it its search for
+    renames inside the merges' diffs. Its warning that it gave that search up on the biggest diffs is not read; the
+    plain commit that did such a rename still is.
+    An older git (Debian 11 ships 2.30) refuses that word and the log fails. It is then read once more with -m,
+    which every git knows: a merge's changes over each of its parents. Measured here, 2026-12-26: the same 1,596
+    versions of the 309 shipped sources and a tenth more rows; 31 sources list theirs in another order, so N can
+    differ (skill-maestro's hookkit.py: behind 8 for behind 9). Without this second read no version was found
+    there, and every copy that was not level read unruled or lost base.
+    The log is read line by line, and a row many commits print is held once. A shallow clone prints its whole tree
+    at each of its cuts: GithubMaster's cloud clone gave 287 MB of log, and read whole it took near 1 GB."""
     head = git(root, "rev-parse", "HEAD")[1].strip()
     if (str(root), head) not in WALKS:
-        code, raw = git(root, "log", "--raw", "-M", "--no-abbrev", "--format=%x01%H")
-        failed, both = git(root, "log", "--merges", "--cc", "--raw", "--no-renames", "--no-abbrev", "--format=%x01%H")
-        merges = {}
-        for block in both.decode("utf-8", "replace").split("\x01") if not failed else []:
-            name, _, body = block.partition("\n")
-            merges[name.strip()] = [(path, path, meta.split()[-2]) for meta, _, path in (line.partition("\t") for line in body.splitlines())
-                                    if meta.startswith("::") and len(meta.split()) >= 7 and path]   # n+1 modes, n+1 blobs, status
-        commits = []
-        for block in raw.decode("utf-8", "replace").split("\x01") if not code else []:
-            name, _, body = block.partition("\n")
-            changes = list(merges.get(name.strip(), ()))
-            for line in body.splitlines():
-                meta, _, names = line.partition("\t")
-                parts = meta.split()
-                if line.startswith(":") and len(parts) == 5 and names:
-                    old, _, new = names.partition("\t")
-                    changes.append((old, new or old, parts[3]))
-            commits.append(changes)
-        WALKS[(str(root), head)] = commits
+        for merges in ("--diff-merges=first-parent", "-m"):
+            commits, rows, code = [], {}, 127
+            try:
+                with subprocess.Popen([*GIT, "log", "--raw", "-M", "--no-abbrev", merges, "--format=%x01"],
+                                      cwd=root, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as log:
+                    for line in log.stdout:
+                        if line.startswith(b"\x01"):
+                            commits.append([])
+                        elif line.startswith(b":"):
+                            if line not in rows:
+                                meta, _, names = line.decode("utf-8", "replace").rstrip("\r\n").partition("\t")
+                                parts = meta.split()
+                                old, _, new = names.partition("\t")
+                                rows[line] = (old, new or old, parts[3]) if len(parts) == 5 and names else None
+                            if rows[line]:
+                                commits[-1].append(rows[line])
+                code = log.returncode
+            except OSError:
+                pass
+            if not code:
+                break
+        WALKS[(str(root), head)] = [] if code else commits
     return WALKS[(str(root), head)]
 
 
+def former(root: Path, rel: str) -> list[str]:
+    """The paths config/renames.txt says rel was moved from: by its own line, or by the line of a folder above it."""
+    place = root / "config" / "renames.txt"
+    out = []
+    for line in place.read_text(encoding="utf-8", errors="replace").splitlines() if place.is_file() else []:
+        old, arrow, new = (part.strip() for part in line.partition("->"))
+        if arrow and old and new and not old.startswith("#") and (rel == new or rel.startswith(new + "/")):
+            out.append(old + rel[len(new):])
+    return out
+
+
 def version_ids(root: Path, rel: str) -> list[str]:
-    """git's blob id of every version of root/rel it holds, newest first, through its renames; each once."""
-    blobs: list[str] = []
+    """git's blob id of every version of root/rel it holds, newest first, under each name it has had; each once.
+
+    A name is kept once it is met, not swapped for the older one. The walk goes by date, not along one line of
+    commits, so past a rename both names still turn up: the new one in the branch's commits that are older than the
+    merge which brought the rename in, the old one in commits made beside that branch. With merges read, following
+    one name at a time lost 25 versions of 11 hooks on GithubMaster's own history (2026-12-26).
+    A move that also rewrote the file is a delete and an add to git, no rename (read_outline.py, 2026-12-24).
+    config/renames.txt names the old path, and it is followed from the commit that deletes it."""
+    names, blobs = {rel: former(root, rel)}, []          # a name -> the paths renames.txt says that name came from
     for changes in walk(root):
-        for old, new, blob in changes:
-            if new == rel:
-                if set(blob) != {"0"} and blob not in blobs:
-                    blobs.append(blob)
-                rel = old
-                break
+        for old, new, blob in [row for row in changes if row[1] in names]:
+            if set(blob) != {"0"} and blob not in blobs:
+                blobs.append(blob)
+            for was in [old] + [path for path in names[new] if (path, path, "0" * len(blob)) in changes]:
+                if was not in names:
+                    names[was] = former(root, was)
     return blobs
 
 
 def versions(root: Path, rel: str) -> list[bytes]:
-    """Every version of root/rel that git holds, newest first, through its renames; each once."""
+    """Every version of root/rel that git holds, newest first, under each name it has had; each once (version_ids)."""
     blobs = version_ids(root, rel)
     if not blobs:
         return []
@@ -328,15 +378,34 @@ def assay_gate(tool: Path, ws: Path, path: Path, new: bytes) -> str:
     return "" if run.returncode == 0 else "; ".join(line.strip() for line in said if line.strip()) or f"Assay exit {run.returncode}"
 
 
-def selftest_of(ws: Path, path: Path) -> bool | None:
-    """Whether the copy's own --selftest passes; None when it has none to run."""
+def selftest_of(ws: Path, path: Path, limit: float = WAIT) -> tuple[bool | None, float]:
+    """(whether the copy's own --selftest passes, the seconds it ran); (None, 0) when it has none to run. One that has
+    not ended after `limit` seconds is stopped and has not passed: its seconds are then LATE."""
     if b"--selftest" not in path.read_bytes():
-        return None
+        return None, 0.0
+    # The session's project is left out of the selftest's environment, as the bench leaves it out (benchGHM.selftests).
+    # Until 2026-12-31 the workspace was named as that project here, and a selftest's own hook calls trust the name
+    # before the folder they are told: fractal.py's wrote into the workspace and began five rebuilds of it at once
+    # (brain on the PC: 89 s without the name, not ended after 78 minutes with it), and four more selftests fail
+    # whenever a project is named. Nor is it handed the repository of a git command the sync was started under:
+    # memory_cloud.py's selftest commits, and with GIT_DIR set its commit landed in the workspace.
+    calm = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR" and k not in LENT}
+    began = time.monotonic()
     try:
-        return subprocess.run([sys.executable, "-B", str(path), "--selftest"], cwd=ws, capture_output=True, stdin=subprocess.DEVNULL,
-                              timeout=WAIT, env={**os.environ, "CLAUDE_PROJECT_DIR": str(ws)}).returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
+        passed = subprocess.run([sys.executable, "-B", str(path), "--selftest"], cwd=ws, capture_output=True, stdin=subprocess.DEVNULL,
+                                timeout=limit, env=calm).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False, LATE
+    except OSError:
+        passed = False
+    return passed, time.monotonic() - began
+
+
+def room(before: float) -> float:
+    """The whole seconds a copy just written may take for its own selftest, given what its old one took here: WAIT, or
+    ROOM times the old one's seconds when that is more. A slow machine is measured by itself: a selftest that grew a
+    few cases must not undo a whole sync by crossing WAIT on a PC where it was near it already."""
+    return max(WAIT, math.ceil(ROOM * before))
 
 
 def harmony(ws: Path, every: bool = False) -> dict:
@@ -401,7 +470,10 @@ def sync(ws: Path, source_of, root: Path, write: bool = False, every: bool = Fal
         lines.append("not gated by Assay: no checkout (set ASSAY_SRC, or put `assay` beside GithubMaster)")
     place = ws / ".claude" / "hooks" / "kept-local.txt"
     old_kept = place.read_bytes() if place.is_file() else None
-    before = {row["name"]: (row["path"].read_bytes(), selftest_of(ws, row["path"])) for row in todo}
+    before = {row["name"]: (row["path"].read_bytes(), *selftest_of(ws, row["path"], WAIT)) for row in todo}
+    slow = [name for name, (_, _, seconds) in before.items() if seconds == LATE]
+    for name in slow:                                       # said, not silent: nothing below can tell whether it still passes
+        lines.append(f"SLOW       {name}: its own selftest did not end in {WAIT:g} s before the write, so it is not checked after")
     asked = harmony(ws, every) if todo else {}
     for row in todo:
         crlf = b"\r\n" in before[row["name"]][0]
@@ -409,8 +481,15 @@ def sync(ws: Path, source_of, root: Path, write: bool = False, every: bool = Fal
     moved = {row["name"]: row["mark"] for row in todo if row["named"]}
     if moved:
         place.write_bytes(kept_text(old_kept.decode("utf-8", "replace"), moved).encode("utf-8"))
-    broke = [f"{row['name']}'s own selftest passed before and fails now" for row in todo
-             if before[row["name"]][1] and not selftest_of(ws, row["path"])]
+    broke = []
+    for row in todo:
+        _, passed, seconds = before[row["name"]]
+        if passed:
+            limit = room(seconds)
+            still, took = selftest_of(ws, row["path"], limit)
+            if not still:                                   # out of time is not a failed case: the line says which
+                broke.append(f"{row['name']}'s own selftest passed before " + (
+                    f"in {seconds:.1f} s and did not end in {limit:g} s now" if took == LATE else "and fails now"))
     if todo and not broke:
         broke = [f"{event} {tool + ' ' if tool else ''}hook `{command[-70:]}` now {wrong}"
                  for (event, tool, command), wrong in harmony(ws, every).items() if wrong and not asked.get((event, tool, command))]
@@ -428,7 +507,8 @@ def sync(ws: Path, source_of, root: Path, write: bool = False, every: bool = Fal
                  + (f", {marks} new fingerprint(s) and {len(moved) - marks} line(s) out of kept-local.txt" if moved else "")
                  + (f"; {len(refused)} refused" if refused else "") + (f"; {left} left for a person" if left else "")
                  + (f". Checked: each parses, {'Assay kept each' if tool else 'no Assay'}, "
-                    f"{sum(1 for _, passed in before.values() if passed)} selftest(s) still pass, {len(asked)} hook call(s) in harmony"
+                    f"{sum(1 for _, passed, _ in before.values() if passed)} selftest(s) still pass"
+                    f"{f', {len(slow)} not checked (slow)' if slow else ''}, {len(asked)} hook call(s) in harmony"
                     if todo else ": nothing to write") + (". Look with `git diff`, then commit" if todo else ""))
     return (1 if refused or left else 0), lines
 
@@ -555,13 +635,18 @@ def selftest() -> int:
         # a copy whose selftest passed and now fails takes the whole sync back; so does a hook that starts to fail
         (hooks / "stale_line.py").write_bytes(v1["stale_line"])
         commit(ws, "behind again")
-        for bad, told in ((body("if '--selftest' in sys.argv: sys.exit(3)"), "selfcheck.py's own selftest passed before and fails now"),
+        endless = "import time", "if '--selftest' in sys.argv: time.sleep(30)"          # a selftest that does not end
+        failing = body("if '--selftest' in sys.argv: sys.exit(3)")                      # and one that fails at once
+        for bad, told in ((failing, "selfcheck.py's own selftest passed before and fails now"),
+                          (body(*endless), "s and did not end in 0.1 s now"),
                           (None, "UserPromptSubmit hook `")):
+            given, handed = room, []
             if bad:
-                (hooks / "selfcheck.py").write_bytes(body("# --selftest passes"))
-                commit(ws, "a selftest")
-                (src / "kit" / "selfcheck.py").write_bytes(body("# --selftest passes"))
-                commit(src, "the selftest upstream")
+                if bad is failing:                        # the second bad copy meets the state the first was taken back to
+                    (hooks / "selfcheck.py").write_bytes(body("# --selftest passes"))
+                    commit(ws, "a selftest")
+                    (src / "kit" / "selfcheck.py").write_bytes(body("# --selftest passes"))
+                    commit(src, "the selftest upstream")
                 (src / "kit" / "selfcheck.py").write_bytes(bad)
             else:
                 (src / "kit" / "selfcheck.py").write_bytes(body("# --selftest passes"))
@@ -569,15 +654,70 @@ def selftest() -> int:
                 commit(ws, "behind.py behind again")
                 (src / "kit" / "behind.py").write_bytes(body("# behind four").replace(b"sys.exit(0)", b"sys.exit(3)"))
             was = {path.name: path.read_bytes() for path in hooks.iterdir()}
-            code, lines = sync(ws, source_of, src, write=True, assay=None)
+            if bad == body(*endless):                     # whatever the old one took on this machine, the new one gets 0.1 s
+                globals()["room"] = lambda before: handed.append(before) or 0.1
+            try:
+                code, lines = sync(ws, source_of, src, write=True, assay=None)
+            finally:
+                globals()["room"] = given
             said = "\n".join(lines)
             assert code == 1 and told in said and "TAKEN BACK" in lines[-1], said
             assert {path.name: path.read_bytes() for path in hooks.iterdir()} == was, "a sync taken back left a file changed"
+            if bad == body(*endless):                     # the limit is asked for once, with the seconds the old copy took
+                assert len(handed) == 1 and 0 < handed[0] < WAIT, handed
+                assert (f"BROKE      selfcheck.py's own selftest passed before in {handed[0]:.1f} s and did not end "
+                        "in 0.1 s now") in lines, said
         assert "now exit 3" in said, said
         (src / "kit" / "behind.py").write_bytes(v3["behind"] + b"# five\n")
         (src / "kit" / "selfcheck.py").write_bytes(body("# --selftest passes", "# and still does"))
+        (src / "kit" / "stale_line.py").write_bytes(failing)       # a copy whose selftest failed at once before the write
+        commit(src, "a selftest that fails")                       # is not a slow one: written, unchecked, nothing said
+        (hooks / "stale_line.py").write_bytes(failing)
+        commit(ws, "and its copy")
+        (src / "kit" / "stale_line.py").write_bytes(v3["stale_line"])
         code, lines = sync(ws, source_of, src, write=True, assay=None)
         assert "1 selftest(s) still pass, 1 hook call(s) in harmony" in lines[-1] and (hooks / "behind.py").read_bytes().endswith(b"# five\n"), lines
+        assert (hooks / "stale_line.py").read_bytes() == v3["stale_line"] and not any(line.startswith("SLOW") for line in lines), lines
+
+        # a copy whose selftest did not end before the write cannot be checked after it: written, and said
+        (src / "kit" / "selfcheck.py").write_bytes(body(*endless))
+        commit(src, "a selftest that does not end")
+        (hooks / "selfcheck.py").write_bytes(body(*endless))
+        commit(ws, "and its copy")
+        (src / "kit" / "selfcheck.py").write_bytes(failing + b"# and ends\n")     # it fails, and nothing runs it to see
+        wait = WAIT
+        globals()["WAIT"] = 0.1
+        try:
+            code, lines = sync(ws, source_of, src, write=True, assay=None)
+        finally:
+            globals()["WAIT"] = wait
+        said = "\n".join(lines)
+        assert "SLOW       selfcheck.py: its own selftest did not end in 0.1 s before the write, so it is not checked after" in lines, said
+        assert "0 selftest(s) still pass, 1 not checked (slow), " in lines[-1], said
+        assert (hooks / "selfcheck.py").read_bytes() == failing + b"# and ends\n", said
+
+        # a copy's own selftest is never told that the workspace is the session's project, nor handed a git command's
+        # repository, whoever started the sync; one that does not end is stopped at its limit and has not passed; and
+        # the limit after a write grows with the seconds the old copy took, never below WAIT
+        probe = Path(tmp) / "names_the_project.py"
+        aimed = ("CLAUDE_PROJECT_DIR", *LENT)
+        probe.write_text(f"import os, sys\n# --selftest\nsys.exit(1 if any(name in os.environ for name in {aimed!r}) else 0)\n",
+                         encoding="utf-8")
+        named = {name: os.environ.get(name) for name in aimed}
+        try:
+            os.environ.update({name: str(ws) for name in aimed})
+            assert selftest_of(ws, probe)[0] is True, "a copy's selftest was handed the project or the repository of the one who started the sync"
+        finally:
+            for name, value in named.items():
+                os.environ.pop(name, None)
+                if value is not None:
+                    os.environ[name] = value
+        probe.write_bytes(body(*endless))
+        assert selftest_of(ws, probe, 0.1) == (False, LATE)
+        probe.write_bytes(failing)                           # one that fails by itself has ended, however near its limit
+        passed, seconds = selftest_of(ws, probe)
+        assert passed is False and seconds < WAIT, (passed, seconds)
+        assert (room(1), room(WAIT / ROOM), room(30.3), room(60), room(WAIT)) == (WAIT, WAIT, 122, ROOM * 60, ROOM * WAIT), room(30.3)
 
         # small parts
         assert refuses('{"decision": "block"}') and refuses('{"hookSpecificOutput": {"permissionDecision": "deny"}}')
@@ -609,6 +749,91 @@ def selftest() -> int:
         (merged / "kit" / "m.py").write_bytes(b"newest\n")
         run("commit", "-q", "-am", "newest")
         assert b"resolved\n" in versions(merged, "kit/m.py"), versions(merged, "kit/m.py")
+
+        # GithubMaster's own history is not one line of commits as the made-up one above is: a second one with a branch
+        # merged in, a rename on the branch, a move that rewrote the file, and a row that two commits print
+        up, yard = Path(tmp) / "up", Path(tmp) / "yard" / ".claude" / "hooks"
+        hours = iter(range(99))
+
+        def then(*words: str, **files: bytes) -> None:
+            """Write the files under up/kit, stage them, and run one git command there, dated an hour after the last:
+            the walk goes by date, and what these cases show is which commit it meets first."""
+            for name, data in files.items():
+                (up / "kit" / f"{name}.py").write_bytes(data)
+            when = f"{1767268800 + 3600 * next(hours)} +0000"                      # from 2026-01-01 12:00 UTC
+            # git lends names of its own to the hooks it runs, and the gate is one. Under `git merge` that is
+            # GIT_REFLOG_ACTION, and with it `checkout -` finds no branch to go back to: this selftest failed in the gate
+            # of a merge that had no conflict (2027-01-01). None is passed on, as hookkit.git passes none. `lent` is such
+            # an environment on any machine, so the scene below is built only while that holds
+            lent = {**os.environ, "GIT_REFLOG_ACTION": "merge side"}
+            own = {name: value for name, value in lent.items() if not name.startswith("GIT_")}
+            for args in (["add", "-A"], list(words)) if files else (list(words),):
+                subprocess.run(["git", *calm, *args], cwd=up, capture_output=True, check=True,
+                               env={**own, "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when})
+        # the branch edits a file's top line and the main line its foot, so git joins the two with no conflict
+        side = lambda data: data.replace(b"import sys\n", b"import sys  # side\n")  # noqa: E731
+        foot = lambda data: data.replace(b" one\n", b" two\n")                        # noqa: E731
+        j1, b1, w1, m1, f1 = (body(f"# {name} one") for name in ("joined", "based", "walked", "moved", "flip"))
+        m2 = b"import os\nprint(os.name)\n"                                         # moved.py after its move: rewritten
+        for folder in (up / "kit" / "shelf", up / "config", yard):
+            folder.mkdir(parents=True)
+        (up / "config" / "renames.txt").write_bytes(b"# kit/note.py -> kit/joined.py\nkit/shelf -> kit/rack\n"
+                                                    b"kit/flip.py -> kit/rack/moved.py\nkit/rack/old.py -> (deleted)\n")
+        (up / "kit" / "shelf" / "moved.py").write_bytes(m1)
+        then("init", "-q", "--template=")
+        then("commit", "-q", "-m", "one", joined=j1, based=b1, walked=w1, flip=f1)
+        then("checkout", "-q", "-b", "side")
+        then("mv", "kit/walked.py", "kit/walked_on.py")
+        then("commit", "-q", "-m", "the branch: its edit, and walked.py renamed", joined=side(j1), based=side(b1))
+        then("commit", "-q", "-m", "the branch: the renamed file edited", walked_on=side(w1))
+        then("checkout", "-q", "-")
+        then("commit", "-q", "-m", "the main line, later than the rename", joined=foot(j1), based=foot(b1), walked=foot(w1))
+        then("merge", "-q", "--no-ff", "-m", "the branch merged in", "side")
+        joint = {name: side(foot(data)) for name, data in (("joined", j1), ("based", b1), ("walked_on", w1))}
+        assert {name: (up / "kit" / f"{name}.py").read_bytes() for name in joint} == joint, "git merged the two edits another way"
+        (up / "kit" / "shelf" / "moved.py").unlink()                               # the move: git sees a delete and an add
+        (up / "kit" / "rack").mkdir()
+        (up / "kit" / "rack" / "moved.py").write_bytes(m2)
+        now = {name: joint[name].replace(b"# side", b"# three") for name in ("joined", "based")}
+        then("commit", "-q", "-m", "three, and moved.py moved and rewritten", flip=foot(f1), **now)
+        then("commit", "-q", "-m", "flip back", flip=f1)
+        then("commit", "-q", "-m", "flip again", flip=foot(f1))
+        # a copy that is the version the merge made is behind, not unruled, and a ruling whose base the merge made is
+        # merged, its base not lost; so is a copy from before the move behind
+        (yard / "joined.py").write_bytes(joint["joined"])
+        (yard / "based.py").write_bytes(joint["based"].replace(b"y = 0", b"y = 7  # ruled"))
+        (yard / "moved.py").write_bytes(m1)                                        # the version from before the move
+        (yard / "kept-local.txt").write_text(f"based.py {mark(joint['based'])} y is seven\n", encoding="utf-8", newline="\n")
+        where = lambda path: up / "kit" / ("rack" if path.name == "moved.py" else "") / path.name  # noqa: E731
+        found = {row["name"]: (row["kind"], row.get("back")) for row in plan(yard.parents[1], where, up)}
+        assert found == {"joined.py": ("behind", 1), "based.py": ("merge", None), "moved.py": ("behind", 1)}, found
+        # every name is followed: the merge row tells the rename first, yet the branch's edit of the new name is older
+        # than the merge, and the main line's edit of the old name is newer than the branch's rename
+        seen = [mark(data) for data in versions(up, "kit/walked_on.py")]
+        assert seen == [mark(data) for data in (joint["walked_on"], foot(w1), side(w1), w1)], seen
+        # renames.txt gives two old paths for moved.py, by a folder's line and by its own: only the one the commit of the
+        # move deletes is its past. flip.py lives on, and its versions are not moved.py's
+        assert former(up, "kit/rack/moved.py") == ["kit/shelf/moved.py", "kit/flip.py"], former(up, "kit/rack/moved.py")
+        assert [mark(data) for data in versions(up, "kit/rack/moved.py")] == [mark(m2), mark(m1)]
+        assert former(up, "kit/joined.py") == [] and former(Path(tmp), "kit/rack/moved.py") == []     # a comment; no list at all
+        flips = [row for changes in walk(up) for row in changes if row[1] == "kit/flip.py"]
+        assert len(flips) == 4 and flips[0] is flips[2], "a row two commits print is held twice"
+        # a git older than 2.31 refuses the word that asks for a merge's changes: the log is read again with -m and
+        # the verdicts are the same. The stand-in is such a git: it fails on that word, and is the real git for the rest
+        global GIT
+        stand_in = Path(tmp) / "git_2_30.py"
+        stand_in.write_text("import subprocess, sys\nif any(word.startswith('--diff-merges') for word in sys.argv):\n"
+                            "    sys.exit(128)\nrun = subprocess.run(['git', *sys.argv[1:]], capture_output=True)\n"
+                            "sys.stdout.buffer.write(run.stdout)\nsys.exit(run.returncode)\n", encoding="utf-8")
+        newer, GIT = GIT, (sys.executable, "-B", str(stand_in), *GIT[1:])
+        WALKS.clear()
+        try:
+            older = {row["name"]: (row["kind"], row.get("back")) for row in plan(yard.parents[1], where, up)}
+            assert older == found, older
+            assert [mark(data) for data in versions(up, "kit/walked_on.py")] == seen, "an older git's log gave other versions"
+        finally:
+            GIT = newer
+            WALKS.clear()
     import doctorGHM as doctor
     assert mark(Path(__file__).read_bytes()) == doctor.fingerprint(Path(__file__)), "not the doctor's fingerprint"
     assert shipped(Path("nothing_ships_this.py")) is None and shipped(Path("graph_fresh.py")) == doctor.SHIPPED["graph_fresh.py"]

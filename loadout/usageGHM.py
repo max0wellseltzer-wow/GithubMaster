@@ -199,6 +199,8 @@ REPLY_KINDS = [   # (kind, pattern) on the reply's first 400 characters, lower-c
     ("frustration", r"\bwtf\b|\bffs\b|what the (hell|fuck)|\bugh\b|!!|\bseriously\b|come on\b|\bstupid\b|\bgoofy\b|\bdumb"),
     ("correction", r"^(no|nope|wrong|not that|stop|don'?t|undo|revert)\b|\bi said\b|\bi told you\b|\bnot what i\b|"
                    r"\bthat'?s not\b|\byou (didn'?t|forgot|missed|ignored)\b|\bwhy did you\b|\bwho told you\b"),
+    ("goal", r"\b(it'?s|that'?s|is) not enough\b|\bisn'?t enough\b|\bsorry\b[^.?!\n]{0,40}\b(unclear|not clear|n'?t (clear|explain))|"
+             r"\bwhat i (actually|really) (want|need|meant)"),      # the goal, said once more: the answer was narrower than the ask
     ("repeat", r"\bagain\b|\balready (said|told|asked|have)\b|\bas i said\b"),
     ("clarification", r"\bi mean[t]?\b|\bwhat i mean\b|\bto clarify\b|\bi was asking\b|\bthe point is\b|\bis that clear\b"),
 ]
@@ -206,7 +208,7 @@ LOGISH = re.compile(r"^\s*(at |file |traceback|error|warning|exit \d|[a-z]:\\|/h
 
 
 def reply_kind(text: str, before: str) -> str:
-    """Why the owner had to write this: resend, paste, frustration, correction, repeat, clarification, or ''."""
+    """Why the owner had to write this: resend, paste, frustration, correction, goal, repeat, clarification, or ''."""
     low = text.strip().lower()
     if before and low == before.strip().lower():
         return "resend"                      # the same words at once: the first try was lost or blocked
@@ -425,7 +427,7 @@ def selftest() -> int:
     import tempfile
     problems = []
     for text, before, want in (("wtf, you broke it", "x", "frustration"), ("no, I said the other file", "x", "correction"),
-                               ("same words", "Same words", "resend"), ("fix the parser please", "x", ""),
+                               ("same words", "Same words", "resend"), ("A list is not enough, each table needs a number", "x", "goal"), ("fix the parser please", "x", ""),
                                ("fix the parser please", "", "")):
         if reply_kind(text, before) != want:
             problems.append(f"--replies: {text!r} was not read as {want or 'nothing'}")

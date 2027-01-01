@@ -1,0 +1,56 @@
+{
+  "name": "evo-recall",
+  "for": "Bred contender, NOT benched and NOT crowned: recall-exam specialist (bred from lever-effort-low, same genes in all 4 generations): fit +0.668, cost 0.38x bare, RIGHT +11.3 pts on the recall sheets. Soup prediction only (soupGHM.py on the bench's own rows, evolve run 2026-12-31); see CONTENDERS.md beside this file before trusting the numbers. Input to the full proving run.",
+  "pieces": [
+    "cache.keep",
+    "compact.base",
+    "compact.indra",
+    "compact.window",
+    "deny.base",
+    "fractal.base",
+    "fractal.rules",
+    "graphify.base",
+    "graphify.nomcp",
+    "packet.state",
+    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official",
+    "rtk.base",
+    "run.lean",
+    "subagents.base",
+    "subagents.lean",
+    "tools.core",
+    "tools.lean",
+    "trim.pointer"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
+    "ENABLE_TOOL_SEARCH": "true",
+    "MAX_MCP_OUTPUT_TOKENS": "8000"
+  },
+  "settings": {
+    "autoMemoryEnabled": false,
+    "awaySummaryEnabled": false,
+    "effortLevel": "low",
+    "outputStyle": "Concise",
+    "promptCacheTtl": "1h",
+    "skillListingBudgetFraction": 0.001,
+    "skillListingMaxDescChars": 250
+  },
+  "workflow": [
+    "PRESET evo-recall",
+    "End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer.",
+    "Fewer turns: batch independent calls in one message; each turn re-reads the prefix.",
+    "Helpers: apex-reader (read), apex-worker (edit): x-apex, a card back; others only if better (web/MCP). Side q: `python .claude/bin/leanp.py --read \"<q>\"`.",
+    "Locate: `fractal.py find`, then `open` one card down. Read line ranges, never a whole big file.",
+    "New task: /clear; the state packet restores the work. No model/effort switch mid-task.",
+    "Skills aren't listed: `python3 brain/skill-library/librarian/find.py <words>` (PC: C:/brain); read the SKILL.md named. Never install one: +136 tokens a request.",
+    "TOLL = all billed units + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.",
+    "Tests: `pytest -q`; a failure comes cut to evidence + a path. Don't rerun: grep the file."
+  ],
+  "leaves_out": "every gene the bench rows cannot price, and every gene that does not pay 1% of cost"
+}
