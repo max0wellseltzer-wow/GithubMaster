@@ -1,6 +1,6 @@
 ---
 name: deny-bypass-audit-rules
-description: Check whether the repo's Bash deny rules can be got round by a wrapper such as rtk, env, bash -c, sh -c, git -C or a chained command. Use after adding a deny rule, when someone asks "can this be bypassed", or before trusting a guard. Reads the settings and runs nothing; it lists the wrapped forms no rule covers.
+description: Lists wrapped forms of denied commands no deny rule covers. Use after adding a deny rule, on "can this be bypassed", or before trusting a guard. Reads settings and runs nothing.
 ---
 
 # Deny bypass audit (rules)
@@ -35,3 +35,7 @@ rule covers. It runs no command. The probe text is never executed.
   not, so say so if the user's rules matter.
 - The script exits 1 when gaps exist. That is the answer, not a failure.
 - Adding a deny rule or editing settings changes the repo: propose the exact line, and ask the owner first.
+
+## When
+
+Check whether the repo's Bash deny rules can be got round by a wrapper such as rtk, env, bash -c, sh -c, git -C or a chained command. Use after adding a deny rule, when someone asks "can this be bypassed", or before trusting a guard. Reads the settings and runs nothing; it lists the wrapped forms no rule covers.

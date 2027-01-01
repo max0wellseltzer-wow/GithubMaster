@@ -15,6 +15,7 @@
 namespace {
 
 using Str = std::u32string;
+using View = std::u32string_view;                     // a Str, or a piece of one that is not copied
 using Words = std::vector<Str>;
 using Printed = std::optional<Str>;                    // what a command prints, when it can be known here
 struct Tok { bool op; Str text; };
@@ -42,16 +43,17 @@ Str to_str(const std::string& s) { Str out; for (int32_t c : py::decode(s)) out 
 std::string to_utf8(const Str& s) { std::string out; for (char32_t c : s) kit::Reader::utf8(out, unsigned(c)); return out; }
 bool space(char32_t c) { return py::space(int32_t(c)); }
 bool word(char32_t c) { return py::word(int32_t(c)); }
+bool letter(char32_t c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 bool digit(char32_t c) { return py::digit(int32_t(c)); }
 bool in(const Str& set, char32_t c) { return set.find(c) != Str::npos; }
 bool in(const std::vector<Str>& set, const Str& w) { return std::find(set.begin(), set.end(), w) != set.end(); }
-bool starts(const Str& t, size_t i, const Str& p) { return i <= t.size() && t.compare(i, p.size(), p) == 0; }
-bool starts(const Str& t, const Str& p) { return starts(t, 0, p); }
+bool starts(View t, size_t i, View p) { return i <= t.size() && t.compare(i, p.size(), p) == 0; }
+bool starts(View t, View p) { return starts(t, 0, p); }
 
-Str slice(const Str& t, size_t a, size_t b = Str::npos) {                 // t[a:b]
+Str slice(View t, size_t a, size_t b = Str::npos) {                       // t[a:b]
     a = std::min(a, t.size());
     b = std::min(b, t.size());
-    return a < b ? t.substr(a, b - a) : Str();
+    return a < b ? Str(t.substr(a, b - a)) : Str();
 }
 
 Str replaced(const Str& s, const Str& a, const Str& b) {                  // s.replace(a, b)
@@ -112,12 +114,12 @@ bool wrapperish(const Str& w) {                        // a wrapper, a flag, a n
     return takes(base(w)) || starts(w, U"-") || all_digits(w) || assign(w);
 }
 
-size_t ifs_at(const Str& t, size_t i) {                // how long a ${IFS} or $IFS\b at t[i] is, or 0
+size_t ifs_at(View t, size_t i) {                      // how long a ${IFS} or $IFS\b at t[i] is, or 0
     if (starts(t, i, U"${IFS}")) return 6;
     return starts(t, i, U"$IFS") && !(i + 4 < t.size() && word(t[i + 4])) ? 4 : 0;
 }
 
-Str no_ifs(const Str& t) {                             // re.sub(r"\$\{IFS\}|\$IFS\b", " ", t)
+Str no_ifs(View t) {                                   // re.sub(r"\$\{IFS\}|\$IFS\b", " ", t)
     Str out;
     for (size_t i = 0; i < t.size();) {
         size_t n = ifs_at(t, i);
@@ -286,7 +288,7 @@ bool format(const Str& fmt, const Words& args, Str& out) {   // fmt % tuple(args
     size_t next = 0, n = fmt.size();
     for (size_t i = 0; i < n;) {
         if (fmt[i] != U'%') { out += fmt[i++]; continue; }
-        ++i;
+        if (++i < n && fmt[i] == U'%') { out += U'%'; ++i; continue; }    // %% only: % % and %2% are no format
         bool left = false, more = false;
         long long width = -1, prec = -1;
         if (i < n && fmt[i] == U'(') return false;                         // format requires a mapping
@@ -308,7 +310,6 @@ bool format(const Str& fmt, const Words& args, Str& out) {   // fmt % tuple(args
         if (i < n && (fmt[i] == U'h' || fmt[i] == U'l' || fmt[i] == U'L')) ++i;
         if (i >= n) return false;                                          // incomplete format
         char32_t kind = fmt[i++];
-        if (kind == U'%') { out += U'%'; continue; }
         if (next >= args.size()) return false;                             // not enough arguments
         const Str& arg = args[next++];
         Str text;
@@ -411,21 +412,28 @@ Printed stdout_of(const Words& argv, const Printed& given) {   // _stdout_of
         }
     }
     if (name == U"printf" && argv.size() > 1) {
-        Str fmt;                                                           // %b prints its argument with escapes read
-        const Str& f = argv[1];
+        const Str f = unescape(argv[1]);                // escapes are read in the format and in what %b prints, never in a %s
+        auto flagged = [](const Str& s, size_t j) {    // just past the -?\d* of a % directive
+            if (j < s.size() && s[j] == U'-') ++j;
+            while (j < s.size() && digit(s[j])) ++j;
+            return j;
+        };
+        Str fmt, kinds;
+        const Str single = replaced(f, U"%%", U"");
+        for (size_t i = 0; i < single.size(); ++i) {
+            size_t j = single[i] == U'%' ? flagged(single, i + 1) : single.size();
+            if (j < single.size() && letter(single[j])) { kinds += single[j]; i = j; }
+        }
         for (size_t i = 0; i < f.size();) {
-            size_t j = i + 1;
-            if (f[i] == U'%') {
-                if (j < f.size() && f[j] == U'-') ++j;
-                while (j < f.size() && digit(f[j])) ++j;
-            }
-            if (f[i] == U'%' && j < f.size() && f[j] == U'b') { fmt += f.substr(i, j - i) + U's'; i = j + 1; }
+            size_t j = f[i] == U'%' ? flagged(f, i + 1) : f.size();
+            if (j < f.size() && f[j] == U'b') { fmt += f.substr(i, j - i) + U's'; i = j + 1; }
             else fmt += f[i++];
         }
         Words args = tail(argv, 2);
+        for (size_t k = 0; k < args.size() && k < kinds.size(); ++k) if (kinds[k] == U'b') args[k] = unescape(args[k]);
         Str text = fmt;
         if (!args.empty() && !format(fmt, args, text)) text = fmt + U" " + join(args, U" ");
-        return unescape(text);
+        return text;
     }
     if (name == U"base64" && given) {
         bool decode = false;
@@ -438,7 +446,7 @@ Printed stdout_of(const Words& argv, const Printed& given) {   // _stdout_of
 }
 
 // ---- the line, before it is cut into words -----------------------------------------------------------------
-size_t close(const Str& text, size_t j) {              // _close: just after the ) that closes a ( opened before j
+size_t close(View text, size_t j) {                    // _close: just after the ) that closes a ( opened before j
     int depth = 1;
     bool single = false, dbl = false;
     while (j < text.size()) {
@@ -578,7 +586,10 @@ Str heredocs(const Str& command, Words& bodies) {      // _heredocs: the bodies 
     return join(kept, U"\n");
 }
 
-Str ansi_c(const Str& text) {                          // _ansi_c: $'\x72m' is rm; c=rm${IFS}-rf holds "rm -rf"
+const int ANSI_DEEP = 900;                             // "$( "$( ... nested past Python's own stack: RecursionError there
+
+Str ansi_c(View text, int depth = 0) {                 // _ansi_c: $'\x72m' is rm; c=rm${IFS}-rf holds "rm -rf"
+    if (depth > ANSI_DEEP) throw Unreadable();
     Str out;
     size_t i = 0, escaped = Str::npos;
     char32_t quote = 0;
@@ -599,7 +610,8 @@ Str ansi_c(const Str& text) {                          // _ansi_c: $'\x72m' is r
                     else break;
                 }
                 if (ifs) {
-                    out += text.substr(i, eq + 1 - i) + shlex_quote(no_ifs(text.substr(eq + 1, j - eq - 1)));
+                    out += text.substr(i, eq + 1 - i);
+                    out += shlex_quote(no_ifs(text.substr(eq + 1, j - eq - 1)));
                     i = j;
                     start = false;
                     continue;
@@ -623,6 +635,13 @@ Str ansi_c(const Str& text) {                          // _ansi_c: $'\x72m' is r
         if (quote == U'\'') { if (ch == U'\'') quote = 0; }
         else if (quote == U'"') {
             if (ch == U'\\') { out += slice(text, i, i + 2); i += 2; continue; }
+            if (starts(text, i, U"$(") && !starts(text, i, U"$((")) {       // "$( ... )": quotes start afresh in there
+                size_t end = close(text, i + 2);
+                out += U"$(" + ansi_c(end - 1 > i + 2 ? text.substr(i + 2, end - i - 3) : View(), depth + 1);
+                out += text[end - 1];
+                i = end;
+                continue;
+            }
             if (ch == U'"') quote = 0;
         } else if (ch == U'\\') {
             out += slice(text, i, i + 2);
@@ -637,7 +656,7 @@ Str ansi_c(const Str& text) {                          // _ansi_c: $'\x72m' is r
                 j += 2;
             }
             if (j < text.size()) {
-                out += shlex_quote(unescape(text.substr(i + 2, j - i - 2)));
+                out += shlex_quote(unescape(Str(text.substr(i + 2, j - i - 2))));
                 i = j + 1;
                 continue;
             }
@@ -810,6 +829,63 @@ struct State {
         }
         return code;
     }
+    Str here(const Str& code) const {                  // _here: known(), for code the same shell runs (eval, trap)
+        const Str text = known(code);
+        Words parts;                                   // "...", '...', \x, a run of anything else, or one character
+        for (size_t i = 0; i < text.size();) {
+            size_t j = i + 1;
+            if (text[i] == U'"') {
+                while (j < text.size() && text[j] != U'"') j += text[j] == U'\\' ? 2 : 1;
+                j = j < text.size() ? j + 1 : i + 1;
+            } else if (text[i] == U'\'') {
+                j = text.find(U'\'', j);
+                j = j == Str::npos ? i + 1 : j + 1;
+            } else if (text[i] == U'\\') j = std::min(i + 2, text.size());
+            else j = std::min(text.find_first_of(U"\"'\\", j), text.size());
+            parts.push_back(text.substr(i, j - i));
+            i = j;
+        }
+        Words own;                                     // names a later shell's code, in single quotes, may set itself
+        for (auto& part : parts) {
+            if (part[0] != U'\'') continue;
+            for (size_t i = 1; i < part.size(); ++i) {
+                if (!(letter(part[i]) || part[i] == U'_') || word(part[i - 1]) || part[i - 1] == U'$' || part[i - 1] == U'{') continue;
+                size_t j = i;
+                while (j < part.size() && word(part[j])) ++j;
+                own.push_back(part.substr(i, j - i));
+                i = j - 1;
+            }
+        }
+        Pairs others;
+        for (auto& kv : assigned) if (!in(own, kv.first)) others.push_back(kv);
+        Str out;
+        for (auto& part : parts) out += vars_in(part, part[0] == U'\'' ? others : assigned);
+        return out;
+    }
+    const Str* value(const Str& name) const {
+        for (auto& kv : assigned) if (kv.first == name) return &kv.second;
+        return nullptr;
+    }
+    size_t default_at(const Str& w, size_t i, Str& said) const {   // _DEFAULT at w[i]: where it ends (0: none), and its word
+        size_t a = i + 2, b = a;
+        if (!starts(w, i, U"${")) return 0;
+        while (b < w.size() && word(w[b])) ++b;
+        size_t c = b + (b < w.size() && w[b] == U':');
+        if (b == a || c >= w.size() || (w[c] != U'-' && w[c] != U'=')) return 0;
+        size_t end = w.find_first_of(U"{}", c + 1);
+        if (end == Str::npos || w[end] != U'}') return 0;
+        const Str* set = value(w.substr(a, b - a));
+        said = set && !set->empty() ? *set : w.substr(c + 1, end - c - 1);
+        return end + 1;
+    }
+    Str defaults(const Str& w) const {                 // _DEFAULT.sub: ${x:-rm} is rm, when nothing set x
+        Str out, said;
+        for (size_t i = 0; i < w.size();) {
+            size_t end = default_at(w, i, said);
+            if (end) { out += said; i = end; } else out += w[i++];
+        }
+        return out;
+    }
     void set(const Str& name, const Str& value) {
         for (auto& kv : assigned) if (kv.first == name) { kv.second = value; return; }
         assigned.emplace_back(name, value);
@@ -846,6 +922,16 @@ Printed finish(Words raw, std::vector<Words>& found, State& state, Printed given
     }
     if (!raw.empty() && raw[0].find(U'$') != Str::npos)   // a=r; ${a}m, $a$b: known pieces of the command word put in
         raw[0] = vars_in(raw[0], state.assigned);
+    for (size_t k = 0; k < raw.size(); ++k) {          // the command word itself: ${_x:-rm} and $(echo rm) are rm
+        const Str w = raw[k], said = w.find(U'$') != Str::npos ? state.defaults(state.known(w)) : w;
+        if (said != w) {
+            Words cut = split(said);
+            if (cut.empty()) cut = {said};
+            raw.erase(raw.begin() + k);
+            raw.insert(raw.begin() + k, cut.begin(), cut.end());
+        }
+        if (!takes(base(w)) && !starts(w, U"-") && !all_digits(w) && !assign(w)) break;
+    }
     size_t at = Str::npos;
     for (size_t k = 0; k < raw.size() && at == Str::npos; ++k)
         if (base(raw[k]) == U"xargs" && std::all_of(raw.begin(), raw.begin() + k, [](const Str& w) { return wrapperish(base(w)); })) at = k;
@@ -902,7 +988,7 @@ Printed finish(Words raw, std::vector<Words>& found, State& state, Printed given
         argv[0] = bare;
     }
     const Str name = argv[0];
-    const Words rest = tail(argv, 1);
+    Words rest = tail(argv, 1);
     const Printed feed = herestr ? herestr : given;
     auto proc = [&](const Str& key) {                  // run what a <(...) prints
         const Printed* out = state.proc(key);
@@ -931,13 +1017,42 @@ Printed finish(Words raw, std::vector<Words>& found, State& state, Printed given
         }
         return Printed();
     }
-    if (name == U"eval") { run(state.known(join(rest, U" ")), slashes, depth + 1, feed, found); return Printed(); }
+    if (name == U"eval") { run(state.here(join(rest, U" ")), slashes, depth + 1, feed, found); return Printed(); }
+    if (name == U"trap" && rest.size() > 1) {          // trap 'rm -rf ~' EXIT: the text runs when the shell ends
+        const Str& code = rest[rest[0] == U"--" ? 1 : 0];
+        if (!starts(code, U"-")) run(state.here(code), slashes, depth + 1, Printed(), found);
+        return Printed();
+    }
+    if (name == U"read" && feed) {                     // read -r c <<< 'rm -rf ~'; eval "$c"
+        Words into;
+        for (auto& w : rest)
+            if (!w.empty() && (letter(w[0]) || w[0] == U'_') && std::all_of(w.begin(), w.end(), word)) into.push_back(w);
+        if (into.empty()) into = {U"REPLY"};
+        const Str said = strip(*feed), line = said.substr(0, said.find(U'\n'));
+        for (size_t k = 0, i = 0; k < into.size(); ++k) {   // .split(None, len(into) - 1): the last name takes the rest
+            while (i < line.size() && space(line[i])) ++i;
+            if (i >= line.size()) break;
+            size_t j = i;
+            while (j < line.size() && (k + 1 == into.size() || !space(line[j]))) ++j;
+            state.set(into[k], line.substr(i, j - i));
+            i = j;
+        }
+        return Printed();
+    }
+    if (name == U"printf" && rest.size() > 2 && rest[0] == U"-v") {        // printf -v c '%s' 'rm -rf ~'; eval "$c"
+        Words said = tail(rest, 2);
+        said.insert(said.begin(), U"printf");
+        state.set(rest[1], stdout_of(said, Printed()).value_or(Str()));
+        return Printed();
+    }
     if ((name == U"source" || name == U".") && !rest.empty()) {            // source <(echo ...)
         if (starts(rest[0], U"<(")) proc(rest[0]);
         found.push_back(argv);
         return Printed();
     }
     if (name == U"git") {
+        Str verb;
+        if (!rest.empty() && state.default_at(rest[0], 0, verb) == rest[0].size() && !rest[0].empty()) argv[1] = rest[0] = verb;   // git ${_x:-push}
         std::vector<std::pair<Str, Str>> aliases;
         size_t k = 0;
         while (k < rest.size() && starts(rest[k], U"-")) {
@@ -1075,7 +1190,6 @@ const std::vector<Str> PS_NO_PROGRAM = {U"if", U"else", U"elseif", U"foreach", U
                                         U"switch", U"function", U"param", U"return", U"until", U"in"};
 
 Str lower(const Str& s) { return to_str(py::lower(to_utf8(s))); }
-bool letter(char32_t c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 size_t words_end(const Str& t, size_t i) { while (i < t.size() && word(t[i])) ++i; return i; }
 size_t spaces_end(const Str& t, size_t i) { while (i < t.size() && space(t[i])) ++i; return i; }
 bool like(const Str& t, size_t i, const char* s, size_t* end = nullptr) {   // s at t[i], as re.IGNORECASE compares

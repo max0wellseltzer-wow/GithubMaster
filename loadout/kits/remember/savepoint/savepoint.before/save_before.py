@@ -25,6 +25,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -37,6 +38,7 @@ import save_point  # noqa: E402
 
 BIG, MOST, MANY = 5_000_000, 100_000_000, 5_000                  # bytes of one file, bytes of all new files, number of new files
 STALE = 60                                                       # seconds after which a lock nobody holds is a killed git's
+MADE = re.compile(r"(?:^|/)(?:__pycache__|node_modules|\.pytest_cache)/|\.pyc$")       # kept like the rest, but not worth a name in the list
 
 
 def folders(at: Path) -> tuple:
@@ -124,11 +126,12 @@ def listed(repo: Path) -> str:
     now, held = bounded(repo), []
     for number, commit, age, label in rows[::-1][:15]:
         names = save_point.git(repo, "diff", "--name-only", "--no-renames", commit, now).splitlines() if now else []
+        names = [name for name in names if not MADE.search(name)]
         more = f" and {len(names) - 4} more" if len(names) > 4 else ""
-        held.append(f"{number:>4}  {age}, at: {label[:60]}  | not as now: {', '.join(names[:4]) or 'nothing'}{more}")
-    return "\n".join(["Copies of the work as it stood at a message, at the end of a turn, or right before a command, newest first:", *held,
-                      f"See what differs: {me} diff N    Put back: {me} restore N [path ...]  (a restore can itself be undone)",
-                      *([f"The last copy left out, too big or too many: {', '.join(left[:5])}"] if left else [])])
+        held.append(f"{number:>4}  {age}, {label[:60]}  | not as now: {', '.join(names[:4]) or 'nothing'}{more}")
+    return "\n".join([f"Put back: {me} restore N [path ...]  (can itself be undone)    What would change: {me} diff N",
+                      *([f"The last copy left out, too big or too many: {', '.join(left[:5])}"] if left else []),
+                      "Copies of the work, newest first; each was taken at a message, at the end of a turn, or right before the command named:", *held])
 
 
 def selftest() -> int:
@@ -156,6 +159,8 @@ def selftest() -> int:
     bad += ["the list does not say when the copy was taken"] * ("git checkout ." not in listed(repo))
     (repo / "a.py").write_text("y\n", encoding="utf-8")
     bad += ["the list does not name what is not as in the copy"] * (not any("git checkout ." in row and "a.py" in row.split("| not as now:")[-1] for row in listed(repo).splitlines()))
+    (repo / "__pycache__").mkdir(), (repo / "__pycache__" / "a.pyc").write_bytes(b"x")
+    bad += ["the list names a cache"] * ("a.pyc" in listed(repo))
     save_point.restore(repo, 1, [])
     bad += ["what the command threw away did not come back"] * (
         (repo / "a.py").read_text(encoding="utf-8") != "an hour of work\n" or not (repo / "note.md").is_file())

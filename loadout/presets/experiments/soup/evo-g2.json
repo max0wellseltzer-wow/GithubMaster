@@ -1,0 +1,43 @@
+{
+  "name": "evo-g2",
+  "for": "Bred contender, NOT benched and NOT crowned: whole-bench champion of generation 2 (island-9): fit +1.645, cost 0.57x bare, RIGHT +17.6 pts, the top fitness on the evolve leaderboard. Soup prediction only (soupGHM.py on the bench's own rows, evolve run 2026-12-31); see CONTENDERS.md beside this file before trusting the numbers. Input to the full proving run.",
+  "pieces": [
+    "compact.base",
+    "deny.base",
+    "fractal.base",
+    "fractal.herdr",
+    "fractal.rules",
+    "graphify.base",
+    "memory.recipes",
+    "packet.state",
+    "plugins.lean",
+    "rtk.base",
+    "skills.lang --skill sutra --skill longrun --skill ops-lean --skill indra",
+    "subagents.base",
+    "tools.lean",
+    "trim.pointer"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+    "CLAUDE_CODE_EFFORT_LEVEL": "low",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
+    "ENABLE_TOOL_SEARCH": "true",
+    "MAX_MCP_OUTPUT_TOKENS": "8000"
+  },
+  "settings": {
+    "outputStyle": "Concise",
+    "skillListingBudgetFraction": 0.03
+  },
+  "workflow": [
+    "PRESET evo-g2",
+    "End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer.",
+    "Fewer turns: batch independent reads and commands into one message.",
+    "Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
+    "Notes for Claude: /sutra.",
+    "Wide reading: a helper through fractal_helper.py, or a haiku subagent."
+  ],
+  "leaves_out": "every gene the bench rows cannot price, and every gene that does not pay 1% of cost"
+}

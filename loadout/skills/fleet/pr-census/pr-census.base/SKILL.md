@@ -1,6 +1,6 @@
 ---
 name: pr-census
-description: Sort every open pull request of a repo into DONE, ONE MORE PASS, LIVE or STALE from its merge state, commits behind the base, check runs and the age of its branch tip, with one next step each. Use when the owner asks which sessions or PRs are basically done, what is stale, or what to merge next.
+description: Sorts every open PR into DONE, ONE MORE PASS, LIVE or STALE with a next step. Use when asked which sessions or PRs are "basically done", what is stale, or "what to merge next".
 ---
 
 # PR census: which sessions are basically done?
@@ -29,3 +29,7 @@ python {{GHM}}/loadout/skills/fleet/pr-census/pr_census.py OWNER/REPO [--base ma
   before you push to it.
 
 Report to the owner as three short lists (done, one more pass, stale), one line per PR, each with its next step.
+
+## When
+
+Sort every open pull request of a repo into DONE, ONE MORE PASS, LIVE or STALE from its merge state, commits behind the base, check runs and the age of its branch tip, with one next step each. Use when the owner asks which sessions or PRs are basically done, what is stale, or what to merge next.

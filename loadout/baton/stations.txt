@@ -183,6 +183,7 @@ noargs: bench noargsGHM.py
   count /NOARGS HOLDS: (\d+)/
 
 readme: bench readmeGHM.py
+  exit 1 found
   found /DIFFERS [1-9]/
   say /^\d+ claims:/
   count /MATCH \d+, DIFFERS (\d+)/

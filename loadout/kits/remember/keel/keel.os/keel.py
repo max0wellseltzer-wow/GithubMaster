@@ -9,13 +9,19 @@ The idea (Max, 2026-12-18: "a context / data system: not all data has to be used
       (oldest first, the later one wins), open obligations, last session's edits and its last check. Budgeted: what
       does not fit stays data behind a pointer (`keel.py show N`).
     - UserPromptSubmit: silent, unless the new prompt looks like it overrides earlier owner words; then the earlier
-      sentence is set beside it (CONFLICT CHECK), so the newer ruling wins on purpose, not by luck.
+      sentence is set beside it (CONFLICT CHECK), so the newer ruling wins on purpose, not by luck. Or unless the owner
+      says what they are after once more because it was read too narrowly ("that is not enough", "what I actually
+      need is ..."): then this session's earlier asks are set beside it, to be read again (GOAL CHECK).
+    - A note or an obligation that says what the owner said, wants or allowed carries the owner's own words nearest to it, or
+      says that there are none (`sourced`): a guess about the owner, passed on once, reads like their word (2026-12-31).
   ACTION (a hook acting, not a line asking):
     - Stop: refused while an obligation of this session is open (at most 3 refusals with no progress, so a stuck
       session is never trapped). What an earlier session left is asked for once, and only of a session that edited
       files; a session that only answers is not held. An item another session is working on right now is never asked
       for here (2026-12-24: two sessions in one folder were held for each other's items). A session that edited files
-      and recorded nothing is asked, once, to leave what a later session needs.
+      and recorded nothing is asked, once, to leave what a later session needs, when the owner's words put something off.
+      Its last reply is kept by code, for the next session's register, so what it says is done or open is not lost: until
+      2026-12-31 every such session was held once, finished or not, and three trial sessions called that a stop for nothing.
   A check that ends in failure reaches a hook as PostToolUseFailure, never as PostToolUse: both are wired, or a run
   that failed is told to the next session as the one before it, "passed" (2026-12-24).
   What looks like a password, a key or a token is left out of the journal and of all that is shown from it.
@@ -71,8 +77,25 @@ LEFT_OUT = "[secret left out]"
 LIVE = 2 * 3600                                                  # seconds since a session's last row: it may still be at work
 CUES = re.compile(r"\b(instead|replaces?|replaced|wrong|no longer|not|rather|actually|changes?|changed|now|correction|"
                   r"override|anymore|stays?|only)\b", re.I)
+PUT_OFF = re.compile(r"\b(?:(?:next|later|another|other) (?:session|time|chat|conversation)|(?:in|to|for) (?:a |the )?new (?:session|chat)|tomorrow|for later|not now|not yet|next week"
+                     r"|(?:do|does|change|add|handle|leave|comes?|make|fix) (?:\w+ ){0,3}later|only (?:do |change )?(?:change|part|step|the first)|first only)\b", re.I)
 SELF = re.compile(r"\b(i (should|meant to|wanted to) (have )?(say|said)|i meant|what i meant|scratch that|correction:|to correct "
                   r"myself|i misspoke|let me rephrase)\b", re.I)   # the owner correcting their own last words
+# The owner saying what they are after once more, because the answer was narrower than the ask. Often as an apology of theirs.
+GOAL = re.compile(r"\b(sorry|apologi[sz]e|my (bad|fault))\b[^.?!\n]{0,40}\b(unclear|(not|n't|never) [^.?!\n]{0,20}\b(clear|explain\w*|sa(y|id))|"
+                  r"should have (said|explained)|vague|confusing|explain(ing|ed)|goals?|needs)\b|\bi (was|have been)( so| very| too)? (unclear|vague)\b|"
+                  r"\bi (wasn'?t|was not|haven'?t been|didn'?t)( very| really)? (clear|explain|make (it|myself) clear)\b|"
+                  r"\b(it'?s|that'?s|it is|that is|is) (just |simply )?not enough\b|\b(isn'?t|wasn'?t|aren'?t) enough\b|"
+                  r"\bwhat i (really |actually )?(want|wanted|need|needed|meant|mean|(am|was) (really )?after)( here| all along)? (is|was)\b|"
+                  r"\bthe (whole|real|actual) (point|goal|idea) (is|was)\b", re.I)
+SORRY = re.compile(r"\b(sorry|apologi[sz]e|my (bad|fault))\b", re.I)
+# Words that say something is the owner's: what they said, want or allowed.
+OWNERS = re.compile(r"^\s*(the )?(owner|max)('s)?( words?)?\s*:|\b(owner|user|max)('s)? ((has|have|had|is|was|also|just|already|only|clearly|explicitly|now) )*"
+                    r"(sa(id|ys?)|wants?|wanted|ask(s|ed)|mean(s|t)|prefers?|preferred|told|decided|ruled|agree(s|d)|approve(s|d)|allow(s|ed)|confirm(s|ed)|chose|"
+                    r"chosen|cancell?ed|okayed|(gave|given|gives) (a |an |the |his |her |their )?(yes|ok|permission|go-?ahead)|(a|an|some) [^.;\n]{0,30} in mind|"
+                    r"words|yes|go-?ahead|permission|approval)\b", re.I)
+TELLING = set("owner user max said says say wants want wanted asked asks meant means mean prefer prefers told decided ruled agreed agrees approved "
+              "approves allows allowed confirmed chose cancelled okayed words yes gave given permission approval his her him mind".split())
 COMMON = set("the a an and or of to in on for is are be it this that with as at by from not no but if then than so do does "
              "was were will shall must should may can any all each only also into per its their them they you your we our "
              "use used when what which who where how have has had been being there here these those very more most less "
@@ -167,6 +190,11 @@ def owed(recs: list, sid: str) -> tuple[list, list]:
     return mine, left
 
 
+def shorter(text: str, head: int = 300, tail: int = 400) -> str:
+    """A reply's first and last words: what was done stands first, what is open stands last."""
+    return text if len(text) <= head + tail + 5 else text[:head].rstrip() + " ... " + text[-tail:].lstrip()
+
+
 def owner_words(recs: list) -> list:
     return [x for x in recs if x.get("kind") == "ask"]
 
@@ -188,10 +216,13 @@ def register(recs: list, sid: str = "") -> str:
         # installed, and once per cut ask it put ~4,000 characters over the budget on a 120-character path (2027-01-01)
         lines.append("OWNER'S WORDS from earlier sessions, oldest first. Where two differ, the LATER one wins. "
                      f"A cut one whole: `{KEEL} show N`:")
-        budget, shown = ASK_BUDGET, []
+        budget, shown, goals = ASK_BUDGET, [], 3
         for a in reversed(earlier):                                  # the newest words are kept whole first
             text = a["text"].strip()
-            if budget <= 0:
+            if goals and len(text) <= ASK_CAP and GOAL.search(QUOTED.sub("''", text)):    # the newest few stay whole, however old
+                goals -= 1
+                text = "[reads as their goal, said once more] " + text
+            elif budget <= 0:
                 text = f"[{len(a['text'])} chars; show {a['n']}]"
             elif len(text) > max(budget, ASK_CAP):
                 text = text[:ASK_CAP] + f" ... [cut; whole: show {a['n']}]"
@@ -206,15 +237,19 @@ def register(recs: list, sid: str = "") -> str:
         lines.append("ANOTHER SESSION may be at work here on " + ", ".join(f"#{n}" for n in theirs) + ": leave those to it.")
     if opn:
         lines.append(f"OPEN OBLIGATIONS (yours now unless the owner says otherwise; close each with `{KEEL} done N`):")
-        lines += [f"  #{n} {o['text']}" + (f" ({o['note'][:160]})" if o["note"] else "") for n, o in opn]
+        lines += [f"  #{n} {o['text']}" + (f" ({o['note'][:160]})" if o["note"] else "") + sourced(recs, o["text"] + " " + o["note"], n)
+                  for n, o in opn]
     closed = [(n, o) for n, o in obl.items() if o["status"] != "open"][-8:]
     if closed:
         lines.append("CLOSED: " + "; ".join(f"#{n} {o['status']}: {o['text'][:80]}" + (f" ({o['note'][:80]})" if o["note"] else "")
                                            for n, o in closed))
     if notes:
         lines.append("NOTES left by earlier sessions:")
-        lines += [f"  #{x['n']} {x['text']}" for x in notes[-12:]]
+        lines += [f"  #{x['n']} {x['text']}" + sourced(recs, x["text"], x["n"]) for x in notes[-12:]]
     prev = [x for x in recs if x.get("sid") and x.get("sid") != sid and x.get("kind") in ("edit", "check")]
+    said = [x for x in recs if x.get("kind") == "said" and prev and x.get("sid") == prev[-1]["sid"]]
+    if said and not any(x.get("kind") == "note" and x.get("sid") == prev[-1]["sid"] for x in recs):
+        lines.append("LAST SESSION'S LAST REPLY: " + said[-1]["text"])
     if prev:
         last = prev[-1]["sid"]
         edits = list(dict.fromkeys(x["path"] for x in recs if x.get("kind") == "edit" and x.get("sid") == last))
@@ -277,6 +312,39 @@ def overrides(prompt: str, earlier: list, limit: int = 3) -> list:
     return found[:limit]
 
 
+def stems(text: str) -> set:
+    return {w[:6] for w in salient(text) - TELLING}
+
+
+def sourced(recs: list, text: str, before: int = 10 ** 9) -> str:
+    """What stands behind a line that says what the owner said, wants or allowed: the owner's own sentence nearest to it, or
+    that none is here. "" for a line that claims nothing of the owner. Code only sets the words beside the line and judges
+    nothing: whether they say the same is read by whoever reads both."""
+    if not OWNERS.search(text):
+        return ""
+    claim, best, score = stems(text), None, (1, 0.0)
+    for a in owner_words(recs):
+        for c in clauses(a["text"]) or [a["text"]] if a.get("n", 0) < before else ():
+            words = stems(c)
+            shared = len(claim & words)
+            if shared >= 2 and (shared, shared / len(claim | words)) >= score:         # the later one wins a tie
+                best, score = (a["n"], c), (shared, shared / len(claim | words))
+    if not best:
+        return " [KEEL: none of the owner's words kept here say this. If it is about them, it is a session's reading, not their word]"
+    return f" [the owner's own words nearest to it, #{best[0]}: \"{best[1][:240]}\"]"
+
+
+def goal_check(text: str, asks: list, sid: str) -> str:
+    """The owner said what they are after once more: this session's earlier asks, to be read again in that light."""
+    mine = [a for a in asks if a.get("sid") == sid]
+    if not mine or not GOAL.search(QUOTED.sub("''", text)):
+        return ""
+    return ("KEEL GOAL CHECK: this reads as the owner saying once more what they are after; an answer may have been narrower than the "
+            "ask. Read this session's earlier asks again by it, work already called done included, and say what is still owed:\n" + "\n".join(f"- #{a['n']} \"{' '.join(a['text'].split())[:200]}\"" for a in mine[-6:])
+            + "\nWhere you fill in what they mean, say that it is your reading."
+            + (" They said sorry: take it as meant, in a few words of your own, and do not wave it off." if SORRY.search(text) else ""))
+
+
 # ---------- the hook ----------
 
 def answer(ev: dict):
@@ -295,8 +363,11 @@ def answer(ev: dict):
         text = hookkit.prompt(ev).strip()
         if len(text) >= 3 and (not text.startswith("/") or len(text.split()) > 3):      # `/model x` is no ask; `/skill do this so` is
             rec = append(top, kind="ask", n=fresh_number(recs), sid=sid, text=text[:20000])
-            hits = overrides(hookkit.own_words(text), owner_words(recs))
-            if hits:
+            own = hookkit.own_words(text)
+            hits, goal = overrides(own, owner_words(recs)), goal_check(own, owner_words(recs), sid)
+            if goal:
+                reply = hookkit.context(name, goal + f"\n(this ask is kept as #{rec['n']}, whole, for every later session)")
+            elif hits:
                 reply = hookkit.context(name, "KEEL CONFLICT CHECK: these new owner words may replace earlier ones. The NEW "
                                               "words win; name the earlier rule that changed and keep the rest of it:\n"
                                         + "\n".join(f"- new: \"{s[:300]}\"\n  earlier #{n}: \"{o[:300]}\"" for s, n, o, _ in hits)
@@ -321,6 +392,7 @@ def answer(ev: dict):
         due, left = owed(recs, sid)
         mine = [x for x in recs if x.get("sid") == sid]
         edited = any(x.get("kind") == "edit" for x in mine)
+        said = clean(shorter(str(ev.get("last_assistant_message") or "").strip()))
         if due:
             key = json.dumps(sorted(n for n, _ in due))
             ss["blocks"] = ss["blocks"] + 1 if ss["last"] == key else 1
@@ -338,12 +410,15 @@ def answer(ev: dict):
                                     "that waits for a date, an answer or other work stays open: say so and stop. Anything "
                                     f"of today's asks not finished: `{KEEL} todo --later \"<the change, precisely>\"`.")
         elif (edited and not ss["nudged"]
-              and not any(x.get("kind") in ("todo", "done", "defer", "drop", "note") for x in mine)):
+              and not any(x.get("kind") in ("todo", "done", "defer", "drop", "note") for x in mine)
+              and PUT_OFF.search("\n".join(x["text"] for x in owner_words(mine)))):
             ss["nudged"] = True
             reply = hookkit.block("KEEL, once: a later session will not see this conversation. Each part of the owner's "
                                   f"asks that is not finished, or was given to a later session: `{KEEL} todo --later "
                                   f"\"<the change, precisely>\"`. A decision it needs: `{KEEL} note \"...\"`. If "
                                   f"everything asked is done and checked: `{KEEL} note \"done: <what>\"`, then stop.")
+        if edited and said and said != next((x["text"] for x in reversed(mine) if x.get("kind") == "said"), ""):
+            append(top, kind="said", sid=sid, text=said)
     hookkit.save(top, "keel/state.json", st)
     return reply
 
@@ -373,7 +448,7 @@ def command_line(argv: list) -> int:
             print("usage: keel.py todo [--later] TEXT")
             return 2
         rec = append(top, kind="todo", n=fresh_number(recs), sid=sid, later=later, text=text)
-        print(f"kept #{rec['n']}" + (" for a later session" if later else ""))
+        print(f"kept #{rec['n']}" + (" for a later session" if later else "") + sourced(recs, text))
         return 0
     if verb in ("done", "defer", "drop"):
         ref = int(rest[0].lstrip("#")) if rest and rest[0].lstrip("#").isdigit() else None
@@ -381,14 +456,14 @@ def command_line(argv: list) -> int:
             print(f"no obligation #{ref}; open: " + ", ".join(f"#{n}" for n, o in obligations(recs).items() if o["status"] == "open"))
             return 1
         append(top, kind=verb, n=fresh_number(recs), sid=sid, ref=ref, text=" ".join(rest[1:]))
-        print(f"#{ref} {verb}")
+        print(f"#{ref} {verb}" + sourced(recs, " ".join(rest[1:])))
         return 0
     if verb == "note":
         text = " ".join(rest).strip()
         if not text:
             print("usage: keel.py note TEXT")
             return 2
-        print(f"kept #{append(top, kind='note', n=fresh_number(recs), sid=sid, text=text)['n']}")
+        print(f"kept #{append(top, kind='note', n=fresh_number(recs), sid=sid, text=text)['n']}" + sourced(recs, text))
         return 0
     if verb == "show":
         hit = next((x for x in recs if rest and str(x.get("n")) == rest[0].lstrip("#")), None)
@@ -433,8 +508,8 @@ def selftest() -> int:
     def ctx(out):
         return out.get("hookSpecificOutput", {}).get("additionalContext", "")
 
-    with tempfile.TemporaryDirectory() as t:
-        r = Path(t)
+    with tempfile.TemporaryDirectory() as t, tempfile.TemporaryDirectory() as beside, tempfile.TemporaryDirectory() as t2:
+        r, g = Path(t), Path(t2)
         subprocess.run(["git", "init", "-q", str(r)], check=True)
         # session 1: an empty start is the usage line only; the ask is kept word for word; edit + nothing kept: one nudge
         assert ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s1", "source": "startup"})).startswith("KEEL:")
@@ -444,10 +519,21 @@ def selftest() -> int:
                  "tool_input": {"file_path": str(r / "tally" / "csv.py")}})
         fire(r, {"hook_event_name": "PostToolUseFailure", "session_id": "s1", "tool_name": "Bash",
                  "tool_input": {"command": "python -m unittest discover"}, "error": "Exit code 1\nFAILED (failures=1)"})
-        stop = fire(r, {"hook_event_name": "Stop", "session_id": "s1"})
+        ends = lambda text, sid="s1", top=r: fire(top, {"hook_event_name": "Stop", "session_id": sid, "last_assistant_message": text})  # noqa: E731
+        assert ends("Done: the export writes a semicolon. The only failure is still the old test_round.") == {}      # nothing was put off
+        reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s0", "source": "startup"}))
+        assert "LAST REPLY: Done: the export writes a semicolon" in reg, reg            # yet the next session is told how it ended
+        assert ends("The export is done. I have not started change 4; old_total does not warn yet.") == {}
+        reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s0b", "source": "startup"}))
+        assert "I have not started change 4" in reg, reg                 # what is open is told, and nobody was held for it
+        two = Path(beside)                          # the owner put something off, and nothing was written down: held, once
+        subprocess.run(["git", "init", "-q", str(two)], check=True)
+        fire(two, {"hook_event_name": "UserPromptSubmit", "session_id": "s1", "prompt": "do change 3 now, change 4 comes in another session"})
+        fire(two, {"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": str(two / "a.py")}})
+        stop = ends("Change 3 is done.", top=two)
         assert stop.get("decision") == "block" and "todo --later" in stop["reason"], stop
-        assert fire(r, {"hook_event_name": "Stop", "session_id": "s1", "stop_hook_active": True}) == {}       # once only
-        assert "later session" in say(r, "todo", "--later", "change 4: old_total warns")
+        assert ends("Change 3 is done.", top=two) == {}                                 # once only
+        assert "later session" in say(r, "todo", "--later", "change 4: old_total warns", sid="s1")
         assert fire(r, {"hook_event_name": "Stop", "session_id": "s1"}) == {}       # its own 'later' item does not hold it
         # session 2: the register carries the owner's words, the obligation, the edit and the failed check
         reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s2", "source": "startup"}))
@@ -526,6 +612,28 @@ def selftest() -> int:
             globals()["KEEL"] = held
         assert "decimal dot" in say(r, "show", "1") and "#1 ask" in say(r, "find", "decimal", "dot")
         assert append(r, kind="note", text="one\u2028two")["text"] == journal(r)[-1].get("text")      # a line break inside a text loses no row
+        # the goal said again, with a sorry; and a guess about the owner handed on as their word (made-up sentences)
+        subprocess.run(["git", "init", "-q", str(g)], check=True)
+        told = "That is not enough, every guest has to find their own table on the plan. Sorry, I did not explain that well."
+        ask = {"hook_event_name": "UserPromptSubmit", "session_id": "g1"}
+        assert fire(g, {**ask, "prompt": told}) == {}                                # the first ask of a session: nothing to read again
+        for text in ("Make a seating plan for the wedding", "Print the place cards"):
+            assert fire(g, {**ask, "prompt": text}) == {}, text
+        c = ctx(fire(g, {**ask, "prompt": told}))
+        assert "GOAL CHECK" in c and '"Make a seating' in c and "Print the place cards" in c and "They said sorry" in c, c
+        c = ctx(fire(g, {**ask, "prompt": "No, what I actually need is one page, not five"}))
+        assert "GOAL CHECK" in c and "sorry" not in c.split("- #")[0] + c.split("your reading")[1], c
+        for text in ("Show 'sorry, not found' on the 404 page", "sorry for the late reply, merge it", "That's enough for today", "is one test enough for this",
+                     "The goal is to add a dark mode toggle", "the error text is not clear, reword it", "I have explained this in README"):
+            assert "GOAL" not in ctx(fire(g, {**ask, "prompt": text})), text
+        assert "none of the owner's words" in say(g, "note", "The user wants the invitations in blue", sid="g1")
+        assert "none of the owner's words" in say(g, "todo", "--later", "Order the flowers: the owner approved the cost", sid="g1")
+        assert "find their own table" in say(g, "note", "The owner wants every guest to find the table on the plan", sid="g1")
+        assert say(g, "note", "tests pass on Linux", sid="g1").strip().endswith(tuple("0123456789"))      # nothing of the owner: nothing beside it
+        for i in range(30):
+            fire(g, {**ask, "prompt": f"filler ask {i} " + "x" * 600})
+        reg = ctx(fire(g, {"hook_event_name": "SessionStart", "session_id": "g2", "source": "startup"}))
+        assert "said once more] " + told in reg and "invitations in blue [KEEL: none" in reg and "cost [KEEL: none" in reg, reg
         assert not subprocess.run(["git", "-C", str(r), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
     print("keel selftest OK")
     return 0

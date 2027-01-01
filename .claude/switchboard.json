@@ -304,6 +304,24 @@
       "cap": 0
     },
     {
+      "id": "SubagentStop:claims_tests",
+      "event": "SubagentStop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_tests.py\"",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SubagentStop:claims_files",
+      "event": "SubagentStop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_files.py\"",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
       "id": "UserPromptSubmit:plan_guard",
       "event": "UserPromptSubmit",
       "matcher": "",
@@ -638,6 +656,16 @@
       "guard": true
     },
     {
+      "id": "PreToolUse:check_gate.guard",
+      "event": "PreToolUse",
+      "matcher": "Bash|PowerShell|Monitor",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/checks/gate/gate.base/check_gate.py\" --guard",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0,
+      "guard": true
+    },
+    {
       "id": "PreToolUse:guard_rmroot",
       "event": "PreToolUse",
       "matcher": "Bash|PowerShell|Monitor",
@@ -663,6 +691,42 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\"",
       "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PreToolUse:run_cpu",
+      "event": "PreToolUse",
+      "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|Agent|Task",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/run/run.cpu/run_cpu.py\"",
+      "timeout": 60,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "UserPromptSubmit:run_cpu",
+      "event": "UserPromptSubmit",
+      "matcher": "",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/run/run.cpu/run_cpu.py\"",
+      "timeout": 60,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:run_cpu",
+      "event": "Stop",
+      "matcher": "",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/run/run.cpu/run_cpu.py\"",
+      "timeout": 60,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionEnd:run_cpu",
+      "event": "SessionEnd",
+      "matcher": "",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/run/run.cpu/run_cpu.py\"",
+      "timeout": 60,
       "mode": "on",
       "cap": 0
     }

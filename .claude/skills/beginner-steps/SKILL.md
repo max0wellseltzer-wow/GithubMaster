@@ -1,6 +1,6 @@
 ---
 name: beginner-steps
-description: Answer a "how do I..." question about a computer task (copy and paste, open a program, find a file, change a setting, install something, use a shortcut) with numbered click-by-click steps that someone who has never done it can follow, in the FIRST reply. Check the person's real setup quietly first (for a program that is open, its live window list via live_windows.py), then show steps rather than the investigation. Ships a lint that flags a draft with no numbered steps, insider text (registry keys, hex values, flags), too many alternatives, crammed steps or no "if it does not work" line. Use this whenever Max or anyone asks how to do an everyday thing on their PC, says "explain like I don't know how", "step by step", "walk me through", "it's not working", or sounds frustrated with an earlier how-to answer - even when the question is short or casual (e.g. "/btw how do I copy"). Pairs with terminal-copy-paste, plain-terms and read-as-human.
+description: Answers "how do I" computer questions with numbered click-by-click steps. Use when Max asks an everyday PC task, says "step by step", "walk me through" or "it's not working", or is frustrated with an earlier how-to.
 ---
 
 # beginner-steps
@@ -42,3 +42,7 @@ On 10-26 (session 22b0013f) the steps were for closing MT5's charts: click the M
 
 ## When it is not a beginner question
 If they write in jargon themselves ("set InterceptCopyPaste via reg add"), answer in kind. This skill is for the everyday "how do I" asks. Frustration after a technical answer is the cue to switch to steps, with no apology paragraph. Give a one-line acknowledgement, then the steps.
+
+## Original description
+
+Answer a "how do I..." question about a computer task (copy and paste, open a program, find a file, change a setting, install something, use a shortcut) with numbered click-by-click steps that someone who has never done it can follow, in the FIRST reply. Check the person's real setup quietly first (for a program that is open, its live window list via live_windows.py), then show steps rather than the investigation. Ships a lint that flags a draft with no numbered steps, insider text (registry keys, hex values, flags), too many alternatives, crammed steps or no "if it does not work" line. Use this whenever Max or anyone asks how to do an everyday thing on their PC, says "explain like I don't know how", "step by step", "walk me through", "it's not working", or sounds frustrated with an earlier how-to answer - even when the question is short or casual (e.g. "/btw how do I copy"). Pairs with terminal-copy-paste, plain-terms and read-as-human.

@@ -1,6 +1,6 @@
 ---
 name: source-labels
-description: Tag every idea or claim by its origin - [REAL: source] (observed or read, source required), [IMAGINED] (design, guess, extrapolation) or [FABRICATED] (invented on purpose for inspiration, an analogy or made-up scenario, never evidence) - and check a document for unlabelled claims, REAL without a source, and a fabricated analogy later used as a premise. Use this whenever brainstorming from real, imagined or wholesale-fabricated inspiration (Max, 10-13), writing idea lists, plans or skill pitches that mix observation with invention, and before an idea list becomes a decision or a report. Pairs with research-integrity labels, question-not-ruling and metaphor-to-algorithm.
+description: Tags ideas and claims as REAL (with source), IMAGINED or FABRICATED and checks documents for it. Use when brainstorming, writing idea lists or plans that mix fact with invention, or before an idea list becomes a decision.
 ---
 
 # source-labels
@@ -24,3 +24,7 @@ python source_labels.py ideas.md
 ## Uses and limits
 
 Only list items count as claims, and the premise check is word overlap, so read what it flags. This skill is about where an idea came from. Which of Max's clauses are orders and which are questions is `question-not-ruling`'s job.
+
+## Original description
+
+Tag every idea or claim by its origin - [REAL: source] (observed or read, source required), [IMAGINED] (design, guess, extrapolation) or [FABRICATED] (invented on purpose for inspiration, an analogy or made-up scenario, never evidence) - and check a document for unlabelled claims, REAL without a source, and a fabricated analogy later used as a premise. Use this whenever brainstorming from real, imagined or wholesale-fabricated inspiration (Max, 10-13), writing idea lists, plans or skill pitches that mix observation with invention, and before an idea list becomes a decision or a report. Pairs with research-integrity labels, question-not-ruling and metaphor-to-algorithm.

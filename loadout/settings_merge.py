@@ -318,9 +318,14 @@ def _pieces(root: Path, fresh: bool = False) -> dict:
     key = Path(root).resolve()
     if fresh or key not in _PIECES:
         found: dict = {}
-        for path in sorted(Path(root).rglob("install.py")):
-            if "__pycache__" not in path.parts:
-                found.setdefault(path.parent.name, []).append(path.parent)
+        homes = []
+        for folder, inside, files in os.walk(root):
+            if "install.py" in files:
+                homes.append(Path(folder))
+            # a piece or a skill holds no other piece: stop there, or skills' exam folders alone are 4,000 to open
+            inside[:] = [] if "install.py" in files or "SKILL.md" in files else [name for name in inside if name != "__pycache__"]
+        for home in sorted(homes):
+            found.setdefault(home.name, []).append(home)
         if key != LOADOUT and not (key / "settings_merge.py").is_file():
             return found
         _PIECES[key] = found
