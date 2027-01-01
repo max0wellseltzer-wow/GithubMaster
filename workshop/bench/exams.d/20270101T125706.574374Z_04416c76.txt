@@ -1,0 +1,1 @@
+2027-01-01T12:57 | /home/user/GithubMaster/.claude/worktrees/savers | sonnet | 0/1 right | 0 no key | 0 no answer | 2,109,308 tokens | 1251 s | $0.99 | long-cloud-exam.toml 30ba7e2a13e8 | arm lean-long

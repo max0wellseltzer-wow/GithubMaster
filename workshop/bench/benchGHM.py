@@ -1025,8 +1025,11 @@ def in_scratch(work):
     """work() with TMPDIR (and tempfile's own default) aimed at one folder, removed after. Selftests and the bench's
     throwaway repos are made with tempfile and most are never deleted: one --selftests run left ~237 folders in /tmp,
     a full run ~110 a minute, and a cloud container had 19,000 (1.5 GB) by 2026-11-28 against a fixed disk allowance.
-    And with no GIT_REPO_VARS: with them, git in a scratch repo works on the repo they name (scratch_git_selftest)."""
-    held = (os.environ.get("TMPDIR"), tempfile.tempdir)
+    And with no GIT_REPO_VARS: with them, git in a scratch repo works on the repo they name (scratch_git_selftest).
+    And GHM_HOME is this checkout: else ghmGHM.home() follows ~/.githubmaster/home.txt to another one, and a worktree's
+    gate read the main checkout's older CONTRACT.md (hearGHM, batonGHM failed, 2027-01-01)."""
+    held = (os.environ.get("TMPDIR"), tempfile.tempdir, os.environ.get("GHM_HOME"))
+    os.environ["GHM_HOME"] = str(G.parent)
     held_git = {name: os.environ.pop(name) for name in GIT_REPO_VARS if name in os.environ}
     with tempfile.TemporaryDirectory(prefix="ghm-scratch-", ignore_cleanup_errors=True) as scratch:
         scratch = via_link(scratch)
@@ -1036,6 +1039,7 @@ def in_scratch(work):
         finally:
             tempfile.tempdir = held[1]
             os.environ.pop("TMPDIR") if held[0] is None else os.environ.__setitem__("TMPDIR", held[0])
+            os.environ.pop("GHM_HOME") if held[2] is None else os.environ.__setitem__("GHM_HOME", held[2])
             os.environ.update(held_git)
 
 

@@ -5,6 +5,30 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2027-01-01 (branch claude/busy-turing-isyxb6): spark-savers, long sessions made cheaper
+
+Max bought it ("Buy the bench run"). Tournament `workshop/bench/tournaments/done/2026-12-18_spark-savers.txt`: 8 arms x 5 runs,
+long-cloud-exam, sonnet, Linux cloud, on master f324fecad. Re-run: `python -B workshop/bench/seriesGHM.py --tournament <that file>`.
+
+| arm | checks right | mean cost | vs spark-long |
+|---|---|---|---|
+| spark-savers-unattended (max + 5-minute cache) | 49/50 | $0.62 | -48% |
+| spark-savers-max (+tools.core, +skills.skeleton) | 50/50 | $0.80 | -32% |
+| spark-savers-skeleton | 50/50 | $0.87 | -26% |
+| lean-long | 49/50 | $0.99 | -16% |
+| spark-savers-core | 50/50 | $1.06 | -10% |
+| spark-long (the default) | 50/50 | $1.18 | 0 |
+| spark-savers | 50/50 | $1.18 | 0 |
+| bare | 50/50 | $1.36 | +15% |
+
+- The sheet's verdict: a tie on checks among every arm but lean-long; the tournament's rule breaks it by cost.
+- Cheapest at every check right: spark-savers-max. It is right as often as spark-long and cheaper, so it meets the
+  tournament's bar to replace it; the switch itself is Max's call (presets in `loadout/presets/experiments/drafts/`).
+- spark-savers alone saves nothing here: the lean-long pieces pay only with tools.core and skills.skeleton on top.
+- spark-savers-unattended: cheapest, but one check lost, and the sheet has no pauses (it flatters a 5-minute cache).
+  At most the unattended slot (batch, away, headless), never the attended default.
+- Open: real sessions on the winner, read with `bill.py --ledger` (workshop/bench/sessions.csv), before trusting -32% outside the exam.
+
 ## Round 2026-12-31 (branch claude/project-thread-2asshg): the sister repos' hybrids, used on GithubMaster
 
 Max: "use the hybrid structures that are most useful on and in GHM". Sixteen hybrids of the sister repos (Forge, dechch, Deck, assay, ember,
