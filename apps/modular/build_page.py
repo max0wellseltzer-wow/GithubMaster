@@ -305,7 +305,7 @@ def main():
         (out / name).write_text(text, encoding="utf-8")
     for f in [*PAGE.glob("*.js"), *PAGE.glob("*.css"), PAGE / "power.json", PAGE / "map.json", PAGE / "scenes.json", PAGE / "lame.LICENSE.txt"]:
         shutil.copy(f, out)
-    for f, to in (("engine.py", "engine.txt"), ("hybrid.py", "hybrid.txt"), ("stand/toy_say.py", "toy_say.txt")):
+    for f, to in (("engine.py", "engine.txt"), ("hybrid.py", "hybrid.txt"), ("stand/toy_say.py", "toy_say.txt"), ("shoprun.py", "shoprun.txt"), ("shop.py", "put.txt")):
         shutil.copy(HERE / f, out / to)
     have, gone = modules(out)
     write(out / "stacks.json", stacks(have))
