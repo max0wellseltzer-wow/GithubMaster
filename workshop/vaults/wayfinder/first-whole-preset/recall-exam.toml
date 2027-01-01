@@ -2,6 +2,7 @@
 # Run from GithubMaster: python workshop/bench/benchGHM.py --exam . --questions <this file> --arm bare --arm solo-recall
 # Each `key` finds the truth in the copy the session works in, by reading its files at grading time.
 # `.claude/` is left out of the where-is keys: an arm's install puts copies of GHM's files there (2027-01-01).
+# So the one question whose file an arm installs a copy of (where-rule-names) asks for the one outside it.
 
 [[q]]
 id = "where-forms"
@@ -23,7 +24,7 @@ pick = '^at (\S+)$'
 
 [[q]]
 id = "where-rule-names"
-ask = "Which Python file holds the set of rule file names (CLAUDE.md, AGENTS.md and the like) that a guard refuses to let a session write? Give its path from the repo root."
+ask = "Which Python file holds the set of rule file names (CLAUDE.md, AGENTS.md and the like) that a guard refuses to let a session write? Give its path from the repo root, outside `.claude/`."
 key = "python -c \"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and '.claude' not in p.parts and 'worktrees' not in p.parts and 'archived' not in p.parts and 'RULE_NAMES = ' in p.read_text(encoding='utf-8', errors='ignore')])\""
 pick = '^at (\S+)$'
 
