@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       agent:
-        description: "all (in launch order), or one agent"
+        description: "all (in launch order), one agent, or key (starts none: does the API key work, and has it credit?)"
         type: choice
         default: all
-        options: [all, wake, loom, sharpen, bench-buyer, door-keeper, skill-tuner, undone-sweeper, pr-lander]
+        options: [all, key, wake, loom, sharpen, bench-buyer, door-keeper, skill-tuner, undone-sweeper, pr-lander]
       again:
         description: "only for an agent that ran before: why it runs again"
         default: ""
@@ -37,11 +37,32 @@ jobs:
           order='["wake","loom","sharpen","bench-buyer","door-keeper","skill-tuner","undone-sweeper"]'
           case "$PICK" in
             all) echo "agents=$order" >> "$GITHUB_OUTPUT" ;;
+            key) echo "agents=[]" >> "$GITHUB_OUTPUT" ;;
             wake|loom|sharpen|bench-buyer|door-keeper|skill-tuner|undone-sweeper|pr-lander) echo "agents=[\"$PICK\"]" >> "$GITHUB_OUTPUT" ;;
             *) echo "::error::no agent $PICK"; exit 1 ;;
           esac
+  key:
+    name: the API key can pay
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: one word from the smallest model (far under a cent)
+        # On 2027-01-01 the key ran out of credit four hours into a run, and the next run stood in line to fail the same way.
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          WORKSPACE: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::error::add the repository secret ANTHROPIC_API_KEY"; exit 1; fi
+          set -- -H "x-api-key: $ANTHROPIC_API_KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json"
+          if [ -n "$WORKSPACE" ]; then set -- "$@" -H "anthropic-workspace-id: $WORKSPACE"; fi
+          code=$(curl -sS --retry 3 -o /tmp/said.json -w '%{http_code}' https://api.anthropic.com/v1/messages "$@" \
+            -d '{"model": "claude-haiku-5-5", "max_tokens": 1, "messages": [{"role": "user", "content": "hi"}]}')
+          if [ "$code" = 200 ]; then echo "the key works and has credit"; exit 0; fi
+          echo "::error::no agent was started: the API answered $code, $(jq -r '.error.message // "no reason given"' /tmp/said.json | head -c 300)"
+          exit 1
   run:
-    needs: plan
+    needs: [plan, key]
+    if: needs.plan.outputs.agents != '[]'
     name: ${{ matrix.agent }}
     runs-on: ubuntu-latest
     timeout-minutes: 345
