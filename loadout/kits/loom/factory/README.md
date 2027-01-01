@@ -12,7 +12,7 @@ unclear. Nothing of the factory runs between events, so a job waiting on you cos
 3. Run it where Claude Code is signed in (your PC, or a cloud session): `python .claude/hooks/factory.py tick`
    (or `ghm factory tick`) looks at every job once and does the runs that are due, here. Run it again whenever you
    want the line to move: after labelling an issue, after answering a question. Nothing runs it on a clock.
-   (Until 2026-12-31 a GitHub Actions workflow, `factory.actions`, woke it on GitHub's machines. Actions starts no
+   (Until 2026-12-31 a GitHub Actions workflow woke it on GitHub's machines. Actions starts no
    job on Max's account any more, so that piece is gone.)
 
 Check it worked: open an issue, add the label `factory`, run `tick`. A comment titled "Factory ledger" appears on the
