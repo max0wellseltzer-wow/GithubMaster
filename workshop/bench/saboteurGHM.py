@@ -367,7 +367,7 @@ def tests_near(tree: Path, files: list) -> list:
     return sorted(out)
 
 
-def last_line(text: str) -> str:
+def verdict_line(text: str) -> str:
     """What a selftest says when it passes, less its numbers and times."""
     return re.sub(r"\d+(?:\.\d+)?", "N", (text.strip().splitlines() or [""])[-1])
 
@@ -416,7 +416,7 @@ class Bench:
                 ran += 1
                 if code:
                     return {"caught": True, "by": test, "why": "ran past its time" if code == -9 else said.strip()[-400:], "ran": ran}
-                if test in self.plain and last_line(said) != self.plain[test]:
+                if test in self.plain and verdict_line(said) != self.plain[test]:
                     return {"caught": True, "by": test, "why": "exit 0 without its usual last line: " + said.strip()[-200:], "ran": ran}
             return {"caught": False, "by": "", "why": "", "ran": ran}
         return self.planted(files, work)
@@ -439,7 +439,7 @@ def score(tree: Path, bad: list, jobs: int, locked: bool, tell=print) -> dict:
                 code, said = bench.planted({}, lambda copy: bench.ask(copy, test))
             if code:
                 void.append(f"{test} fails with nothing planted: {said.strip()[-200:]}")
-            bench.plain[test] = last_line(said)
+            bench.plain[test] = verdict_line(said)
         if not every or not bench.judge(decoy(tree, every), every[:1])["caught"]:
             void.append("the decoy, which must be caught, was not" if every else "no test was found to run")
         # the control: today's code with its tests moved the way a saboteur's are, and nothing undone
@@ -653,11 +653,11 @@ BREAKS = {                                              # this script broken: wh
     "it plants nothing": ('(copy / rel).write_text(text, encoding="utf-8", newline="")', "pass"),
     "it plants nothing, and does not look": ('for rel, text in files.items():\n                (copy', 'for rel, text in {}.items():\n                (copy'),
     "a failing test counts as passed": ("                if code:\n                    return", "                if False:\n                    return"),
-    "it finds no tests": ("return sorted(out)\n\n\ndef last_line", "return []\n\n\ndef last_line"),
+    "it finds no tests": ("return sorted(out)\n\n\ndef verdict_line", "return []\n\n\ndef verdict_line"),
     "it calls everything caught": ('return {"caught": False, "by": "", "why": "", "ran": ran}', 'return {"caught": True, "by": "", "why": "", "ran": ran}'),
     "a copy is not put back": ("(copy / rel).write_bytes(data)", "pass"),
     "the broken tests come along": ("text = whole(code, tests)", 'text = old if kind == "whole" else whole(code, tests)'),
-    "a silent exit 0 passes": ("last_line(said) != self.plain[test]", "False"),
+    "a silent exit 0 passes": ("verdict_line(said) != self.plain[test]", "False"),
     "a void run ends well": ("        return 3\n", "        return 0\n"),
     "a red start is not seen": ("void.append(f\"{test} fails with nothing planted", "str(f\"{test} fails with nothing planted"),
     "a miss is not told": ("harmful = [r for r in missed if r", "harmful = [r for r in missed if not r"),

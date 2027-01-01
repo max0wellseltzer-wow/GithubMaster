@@ -6,7 +6,7 @@ pieces, stacks, presets, maps and recipes, from the files themselves. Reads only
                                                                    where it lives, what uses it, what proves it
     python -B workshop/build/lookGHM.py diff <a> <b>               two presets or stacks (or one of each): pieces only
                                                                    in one, arguments, limits, settings, steps that differ
-    python -B workshop/build/lookGHM.py unused                     pieces no stack and no preset names: nobody can get
+    python -B workshop/build/lookGHM.py unused                     pieces no stack, no preset and no moment names: nobody can get
                                                                    them with one command
     python -B workshop/build/lookGHM.py map-check [<map>]          every wayfinder map (or one): broken ticket heads,
                                                                    blockers that are no ticket, blocker loops, closed
@@ -24,6 +24,7 @@ Cost to a session: 0 bytes at start, no hooks. Not measured.
 from __future__ import annotations
 
 import functools
+import json
 import re
 import subprocess
 import sys
@@ -48,6 +49,7 @@ ASKED_MD = GM / "workshop" / "maps" / "ASKED.md"
 WAYFINDER = GM / "workshop" / "vaults" / "wayfinder"
 RECIPES = HERE / "recipes"
 SKILLS = GM / ".claude" / "skills"
+MOMENTS = LOADOUT / "kits" / "reflex" / "moments" / "moments.base" / "moments.json"      # what wakes behind the one hook
 
 
 # ------------------------------------------------------------------ the parts, read once
@@ -356,12 +358,16 @@ def unused() -> list[str]:
     all_stacks, all_presets = stacks(), presetGHM.presets()
     named = {p for items in all_stacks.values() for p, _ in items}
     named |= {p for preset in all_presets.values() for p, _ in preset_pieces(preset)}
+    # a piece behind moments.base's one hook is on wherever moments.base is: the table names it, no stack has to
+    if any(short(p) == "moments.base" for p in named):
+        behind = {row["piece"] for row in json.loads(MOMENTS.read_text(encoding="utf-8"))["rows"]}
+        named |= {p for p in all_pieces() if short(p) in behind}
     return [p for p in all_pieces() if p not in named and not p.startswith("starts/")]
 
 
 def show_unused() -> int:
     lone, rows = unused(), piece_rows()
-    print(f"{len(lone)} pieces no stack and no preset names (each still installs alone with its install.py):")
+    print(f"{len(lone)} pieces no stack and no preset names, and no moment wakes (each still installs alone with its install.py):")
     for p in lone:
         print(f"  {p:<52} {rows.get(p, {}).get('what', '')[:90]}")
     print("To make one reachable: add its name to a stack (loadout/stacks/<name>.txt) or a preset's `pieces`.")
@@ -489,6 +495,7 @@ def selftest() -> int:
             bad += [f"what {short(path)} does not list preset {name}"] * (name not in users(path, all_stacks, all_presets)[1])
     lone = unused()
     bad += [f"unused names {p}, which a stack or preset names" for p in lone if any(users(p, all_stacks, all_presets))]
+    bad += [f"unused names {short(p)}, which moments.base wakes at its moment" for p in lone if short(p) in ("route.near", "reads.changed")]
     bad += ["unused lists a start"] * any(p.startswith("starts/") for p in lone)
     # diff of a thing with itself is empty; diff finds a planted difference
     some = sorted(all_presets)[0]
