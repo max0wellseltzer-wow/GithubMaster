@@ -20,7 +20,8 @@ versions (the sheet's sha) are pooled: a question whose text changed between ver
 
 For each item with MIN_RUNS or more runs from MIN_RESPONDENTS or more respondents:
   rate    its share of RIGHT runs
-  spread  p of a chi-square test that every respondent has the same RIGHT rate on it (small: it parts arms)
+  spread  p of a chi-square test that every respondent has the same RIGHT rate on it (small: it parts arms); where
+          a respondent ran too few times for that test, the same statistic's own tail, counted or drawn (sparse_p)
   rest    the correlation, over its runs, of RIGHT with the respondent's shrunk RIGHT rate on the exam's OTHER
           items (classical corrected item-total discrimination; `-` when the exam has one item, or no respondent ran
           another): does passing it go with being a stronger arm?
@@ -44,7 +45,9 @@ questions each arm happened to be asked. It always exits 0: a reading, not a gat
 
 from __future__ import annotations
 
+import functools
 import math
+import random
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -59,6 +62,9 @@ ALPHA, BLIND_P = 0.05, 0.5
 REST = 0.2
 RIDGE = 0.5               # pull of every ability and difficulty toward 0, so an arm with all RIGHT stays finite
 ORDER = ("backward", "floor", "ceiling", "blind", "thin", "sharp")
+EXACT_WAYS = 50_000       # sparse_p counts every way the rarer verdict's runs could fall when there are at most this many
+EXACT_ARMS = 200          # and at most this many respondents: the count goes one call deep for each (900: RecursionError)
+SHUFFLES, SHUFFLE_SEED = 2000, 1763   # else it draws this many, seeded: the same rows always give the same p
 
 
 def item_rows(rows: list[dict]) -> list[tuple[str, str, str, int]]:
@@ -138,12 +144,46 @@ def chi2_sf(x: float, df: int) -> float:
     return 0.5 * math.erfc(z / math.sqrt(2))
 
 
+@functools.lru_cache(maxsize=None)
+def sparse_p(table: tuple, exact: int = EXACT_WAYS) -> float:
+    """spread_p where the chi-square tail cannot be trusted: of all the ways the rarer verdict's runs could fall on the
+    respondents, each keeping its run count, the share whose statistic is at least the one seen. `table`: (runs, runs
+    with the rarer verdict) per respondent, sorted. At most `exact` ways, of at most EXACT_ARMS respondents: each is
+    counted, and the p is exact. More: SHUFFLES seeded draws, good to about half a point at p = 5%. The chi-square
+    statistic rises with the sum of hits squared over runs and with nothing else the shuffle changes, so that sum is
+    what is compared."""
+    sizes, hits = [n for n, _ in table], sum(k for _, k in table)
+    seen = sum(k * k / n for n, k in table) - 1e-9          # the 1e-9: two ways as far out as each other must tie
+
+    def ways(i: int, left: int, total: float) -> int:
+        if i == len(sizes):
+            return int(not left and total >= seen)
+        return sum(math.comb(sizes[i], k) * ways(i + 1, left - k, total + k * k / sizes[i])
+                   for k in range(min(left, sizes[i]) + 1))
+    if len(sizes) <= EXACT_ARMS and math.comb(hits + len(sizes) - 1, hits) <= exact:
+        return ways(0, hits, 0.0) / math.comb(sum(sizes), hits)
+    rng, where, far = random.Random(SHUFFLE_SEED), [i for i, n in enumerate(sizes) for _ in range(n)], 0
+    for _ in range(SHUFFLES):
+        got, total = [0] * len(sizes), 0.0
+        for i in rng.sample(where, hits):
+            total += (2 * got[i] + 1) / sizes[i]
+            got[i] += 1
+        far += total >= seen
+    return (far + 1) / (SHUFFLES + 1)
+
+
 def spread_p(cells: dict[str, list[int]]) -> float:
-    """p that every respondent has one RIGHT rate on this item (Pearson chi-square on the respondent x verdict table)."""
+    """p that every respondent has one RIGHT rate on this item (Pearson chi-square on the respondent x verdict table).
+    Where some respondent's expected count of a verdict is under 1 the chi-square tail is far off, so the statistic's
+    own tail is used (sparse_p). 2026-12-26: one WRONG run by an arm that ran once, beside 16 RIGHT runs of three
+    other arms, read p 0.001 and `sharp ... keep`; the WRONG run falls on that arm by chance 1 time in 17."""
     n = sum(len(v) for v in cells.values())
     right = sum(sum(v) for v in cells.values())
     if not n or right in (0, n):
         return 1.0
+    rare = min(right, n - right)
+    if min(len(v) for v in cells.values()) * rare < n:
+        return sparse_p(tuple(sorted((len(v), sum(v) if rare == right else len(v) - sum(v)) for v in cells.values())))
     stat = 0.0
     for v in cells.values():
         for observed, share in ((sum(v), right / n), (len(v) - sum(v), 1 - right / n)):
@@ -410,6 +450,19 @@ def selftest() -> int:
     cases.append(("Rasch orders the items", diff["hard"] > diff["sharp"] > diff["easy"]))
     cases.append(("the chi-square tail is near its table", abs(chi2_sf(5.991, 2) - 0.05) < 0.01
                   and abs(chi2_sf(3.841, 1) - 0.05) < 0.02))
+    lone = {"m/a": [1] * 6, "m/b": [0], "m/c": [1] * 5, "m/d": [1] * 5}      # 17 runs; the one WRONG by an arm that ran once
+    cases.append(("one WRONG run by an arm that ran once is not sharp: it falls there by chance 1 time in 17",
+                  abs(spread_p(lone) - 1 / 17) < 1e-12 and item_verdict(16 / 17, spread_p(lone), None) == "thin"))
+    wide = ((2, 0), (2, 0), (3, 0), (3, 2), (4, 3), (4, 3))                  # 18 runs, 8 of the rarer verdict: 1,287 ways
+    cases.append(("a sparse table drawn, not counted, gives the same p each time, near the counted one",
+                  sparse_p(wide, 0) == sparse_p.__wrapped__(wide, 0) and abs(sparse_p(wide, 0) - sparse_p(wide)) < 0.03))
+    try:      # 1,200 arms that ran once, one of them WRONG: few ways, but the count went 1,200 calls deep
+        long = spread_p({f"m/{i}": [int(i > 0)] for i in range(1200)})
+    except RecursionError:
+        long = None
+    cases.append(("a table of more arms than the count can go deep is drawn, not crashed on", long == 1.0))
+    full = {"a": [1] * 9 + [0], "b": [1] * 5 + [0] * 5, "c": [1] + [0] * 9}  # no expected count under 1: statistic 12.8
+    cases.append(("arms with runs enough keep the chi-square tail", abs(spread_p(full) - chi2_sf(12.8, 2)) < 1e-12))
     cases.append(("one item alone has no rest", rest_corr("x", [("x", "a", 1), ("x", "b", 0), ("x", "c", 1)]) is None))
     costs = {("e", "easy"): {strong: [0.1] * 10, mid: [0.1] * 10, weak: [0.1] * 10},
              ("e", "coin"): {strong: [0.1] * 10, mid: [0.5] * 10, weak: [0.9] * 10}}
