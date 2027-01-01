@@ -1,6 +1,6 @@
 ---
 name: workspace-health-check-report
-description: Check whether a workspace's pieces are present, current and running, and whether the programs they need are installed, then say each fault in plain words. Use when a session starts oddly, after a stack or preset is applied, or when someone asks "is my workspace healthy" or "what is broken here". Reads only and changes nothing; to install missing programs, use workspace-health-check-install-tools.
+description: Checks pieces are present, current and running, and says each fault. Use when a session starts oddly, after applying a stack, or on "is my workspace healthy" or "what is broken here". Read only.
 ---
 
 # Workspace health check (report)
@@ -40,3 +40,7 @@ the readiness check (are the programs there). It reports each fault once, in pla
 - Read only. Neither command here changes a file.
 - The exit code 1 means a fault. Say that, but report the words, not the code.
 - A piece with no hook file cannot be judged from outside. Say so if the owner asks about one.
+
+## When
+
+Check whether a workspace's pieces are present, current and running, and whether the programs they need are installed, then say each fault in plain words. Use when a session starts oddly, after a stack or preset is applied, or when someone asks "is my workspace healthy" or "what is broken here". Reads only and changes nothing; to install missing programs, use workspace-health-check-install-tools.

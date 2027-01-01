@@ -41,6 +41,7 @@ import json
 import os
 import math
 import re
+import stat
 import subprocess
 import sys
 import time
@@ -565,6 +566,14 @@ def build(repo: Path) -> dict:
 
     out = repo / OUT
     out.parent.mkdir(parents=True, exist_ok=True)
+    # A build that was stopped, or whose swap below was refused, leaves its file for ever: 42 MB and a journal in brain's
+    # graphify-out on the PC, 2026-12-31. One older than STUCK is no running build's (the rule BUSY goes by), so it goes.
+    for left in out.parent.glob(f"{out.name}.*.new*"):
+        try:
+            if abs(time.time() - left.stat().st_mtime) > STUCK:
+                left.unlink()
+        except OSError:
+            pass
     fresh = out.with_name(f"{out.name}.{os.getpid()}-{time.time_ns()}.new")   # one file per build: two builds never unlink each other's
     db = sqlite3.connect(fresh)
     db.executescript("create table cards(n integer primary key, id text unique, kind text, parent text, text text);"
@@ -1230,6 +1239,10 @@ def at_start(root: str) -> str:
 
 TOLD = "graphify-out/.fractal-told"   # the sessions already shown the root card (last 50 ids)
 LOG = "graphify-out/fractal-build.log"   # what the last background build wrote to stderr: empty when it built
+BUSY = "graphify-out/.fractal-building"  # the mark of the background build under way: `<process id> <word>`, the word its build's alone
+STUCK = 1800                             # seconds after which a mark is taken over even if its process still runs (a build
+                                         # that hangs; or one that was killed, its id since given to another process)
+MARK = "FRACTAL_BUILD_MARK"              # the variable start_rebuild gives the build it starts: the word in its mark
 
 
 def warnings_of(db) -> str:
@@ -1248,22 +1261,140 @@ def last_build_error(repo: Path) -> str:
     return next((line.strip() for line in reversed(lines) if line.strip()), "")
 
 
+def running(pid: int) -> bool:
+    """Whether a process with this id runs; unsure counts as running. Never signals it: os.kill on Windows would end it."""
+    if not 0 < pid < 2 ** 31:                                    # an id no process has (and one the calls below refuse)
+        return False
+    if os.name == "nt":
+        import ctypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.restype = ctypes.c_void_p
+        handle = kernel.OpenProcess(0x1000, False, pid)         # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return ctypes.get_last_error() == 5                  # access denied: it is there, another user's
+        code = ctypes.c_ulong()
+        answered = kernel.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code))
+        kernel.CloseHandle(ctypes.c_void_p(handle))
+        return not answered or code.value == 259                 # 259: still active
+    try:
+        if Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace").rsplit(")", 1)[-1].split()[0] == "Z":
+            return False                                         # Linux: ended, and nobody has asked how
+    except (OSError, IndexError):
+        pass
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def patient(act, *args, **more):
+    """`act(...)`, tried three times 0.05 s apart while it is refused: on Windows a file another process has open this
+    instant (a second start reading the mark, a scanner) cannot be removed or opened for writing."""
+    for last in (False, False, True):
+        try:
+            return act(*args, **more)
+        except PermissionError:
+            if last:
+                raise
+            time.sleep(0.05)
+
+
+def marked(busy: Path) -> tuple:
+    """(process id, word) as the mark holds them; (0, '') when it cannot be read or holds neither yet."""
+    try:
+        pid, word = busy.read_text(encoding="utf-8", errors="replace").split()[:2]
+        return int(pid), word
+    except (OSError, ValueError):
+        return 0, ""
+
+
+def release(repo: Path, word: str) -> None:
+    """The background build takes its mark away when it ends: its own (the word says so), never another build's."""
+    busy = Path(repo) / BUSY
+    for _ in range(20):
+        try:
+            if busy.is_symlink() or marked(busy)[1] != word:
+                return
+            busy.unlink()
+            return
+        except FileNotFoundError:
+            return
+        except PermissionError:                             # Windows: the start that began this build still holds it open
+            time.sleep(0.05)
+        except OSError:
+            return
+
+
 def start_rebuild(repo: Path) -> str:
-    """Start the background build of the cards. Returns '' when it started, else the one line of why it could not: the
-    session is told that, with the cards it has, instead of no output at all (round-5 break: a log that could not be
-    opened made the hook exit 0 with nothing). The build writes its own outcome to LOG, so the log is only tested here."""
+    """Start the background build of the cards, unless one is under way. Returns '' when it started or one is under way,
+    else the one line of why it could not: the session is told that, with the cards it has, instead of no output at all
+    (round-5 break: a log that could not be opened made the hook exit 0 with nothing). The build writes its own outcome
+    to LOG, so the log is only tested here.
+    One background build at a time (2026-12-31): every start, resume and compaction that found the cards stale started a
+    build of its own, with nothing to say one was running. Five at once over brain's 27,000 files, 400 MB each, did not
+    end on a 4 GB PC. graph_fresh.py learned the same of graphify's rebuilds on 2026-12-08 and holds a lock; BUSY is
+    this one's. It names its build's process, so a build that was killed holds nobody off, and only that build takes it
+    away, so a find that builds for itself and ends first leaves it. A start with no cards at all, and find, open and
+    root, still build for themselves, mark or no mark: they answer from what they built."""
     try:
         with (repo / LOG).open("a", encoding="utf-8"):      # append: nothing is erased before the build has its say
             pass
     except OSError as error:
         return f"{LOG} cannot be written ({error.strerror or error})"
+    busy = repo / BUSY
+    try:
+        seen = os.lstat(busy)                               # one look: a mark taken away between two looks is no problem
+    except OSError:
+        seen = None                                         # no mark: no background build is under way
+    if seen is not None:
+        if not stat.S_ISREG(seen.st_mode):
+            return f"{BUSY} is not a file, so a build cannot say it is under way (remove it)"
+        was, age = marked(busy), abs(time.time() - seen.st_mtime)      # abs: a mark dated ahead (a clock set back) ages too
+        if age < STUCK and (running(was[0]) or (not was[0] and age < 5)):   # no id yet: the start that made it is writing it
+            return ""                                       # one is under way: this start starts no second one
+        if marked(busy) != was:                             # another start took the dead mark over while this one looked
+            return ""
+        try:
+            patient(busy.unlink, missing_ok=True)           # its build was killed, or has run past STUCK: taken over
+        except OSError as error:
+            return f"{BUSY} cannot be removed ({error.strerror or error})"
+    word = f"{os.getpid()}-{time.time_ns()}"
+    for again in (True, True, False):
+        try:
+            handle = os.open(busy, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError:
+            return ""                                       # another start took it this instant
+        except PermissionError as error:                    # Windows says this while a build that just ended deletes
+            if os.path.lexists(busy):                       # the mark that is there
+                return ""
+            if not again:
+                return f"{BUSY} cannot be written ({error.strerror or error})"
+            time.sleep(0.05)
+        except OSError as error:
+            return f"{BUSY} cannot be written ({error.strerror or error})"
+    with os.fdopen(handle, "w", encoding="utf-8") as mark:
+        mark.write(f"{os.getpid():>10} {word}\n")          # this start's own id, until the build has one
     # never with DETACHED_PROCESS, which voids it: each git the build runs then opens its own window (Windows)
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
-        subprocess.Popen([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "build", str(repo)], creationflags=flags,
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+        build_ = subprocess.Popen([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "build", str(repo)], creationflags=flags,
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
+                                  env={**os.environ, MARK: word})
     except OSError as error:
+        busy.unlink(missing_ok=True)
         return f"the build did not start ({error.strerror or error})"
+    if marked(busy)[1] != word:                             # the build has ended and taken its mark away, or another
+        return ""                                           # start took the mark over: it is not this start's to write
+    try:                                                    # the mark names its build now: written over in place, the
+        handle = patient(os.open, busy, os.O_WRONLY)        # same length, so no reader meets a mark with no word; and
+        with os.fdopen(handle, "w", encoding="utf-8") as mark:   # never made anew
+            mark.write(f"{build_.pid:>10} {word}\n")
+    except OSError:
+        pass
     return ""
 
 
@@ -1326,7 +1457,7 @@ def hook() -> int:
     seen = indexed_fingerprint(db) if db else ""
     stale = seen != inputs_now(repo)
     failed = last_build_error(repo)                          # what the previous build said before it failed, if it failed
-    problem = start_rebuild(repo) if stale and not under else ""   # "" when a background build started, else why it could not
+    problem = start_rebuild(repo) if stale and not under else ""   # "" when a background build started or one is under way, else why it could not
     # a session started at the repo's root gets the short relative path (the start text is counted in bytes); one
     # started in a subfolder, or a copy outside the repo, gets the whole path: the relative one was "can't open file" there
     at_root = Path(told.get("cwd") or repo).resolve() == repo
@@ -1512,8 +1643,227 @@ def rank_selftest(tmp: Path) -> list:
     return bad
 
 
+def one_build_selftest(tmp: Path) -> list:
+    """One background build at a time: a start that finds the cards stale while one runs starts no second one; the mark
+    of a build that was killed, or has run past STUCK, is taken over at once; only the build a mark names takes it away,
+    and it builds again when the graph changed under it; a mark that is not a file, or cannot be written or removed, is
+    said and never taken for a build under way; a stopped build's half-written cards file is swept away when old."""
+    import contextlib
+    import io
+    (tmp / "graphify-out").mkdir()
+    busy, begun, bad = tmp / BUSY, [], []
+    real_popen, real_open, real_unlink, real_built, real_running = subprocess.Popen, os.open, Path.unlink, built, running
+    quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    ended = real_popen([sys.executable, "-S", "-c", "pass"], stdin=subprocess.DEVNULL, **quiet)   # a process that has ended: a killed build's id
+    ended.wait()
+    # and one that runs, not this one. It waits on a pipe only this selftest holds, so it ends when the selftest does,
+    # however that happens (a sync that stops the selftest at its limit must not be left a process holding its pipes)
+    alive = real_popen([sys.executable, "-S", "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE, **quiet)
+
+    class Build:                                             # stands for the build a start begins: counted, never run
+        pid = alive.pid
+
+        def __init__(self, *args, **more):
+            begun.append((more.get("env") or {}).get(MARK, ""))
+
+    def start(text=None, age=0.0):
+        """(builds begun, what was said) by one start that meets this mark; None: the mark as the last start left it."""
+        if text is not None:
+            busy.write_text(text, encoding="utf-8")
+        if age:
+            os.utime(busy, (time.time() - age, time.time() - age))
+        before, said = len(begun), start_rebuild(tmp)
+        return len(begun) - before, said
+
+    def refused(*args, **more):
+        raise OSError(8, "Exec format error")
+
+    def shut(path, flags, *more, **kw):                      # a graphify-out that takes no new file
+        if Path(path) == busy and flags & os.O_CREAT:
+            raise PermissionError(13, "Permission denied")
+        return real_open(path, flags, *more, **kw)
+
+    def raced(path, flags, *more, **kw):                     # another start made the mark, and Windows says "denied"
+        if Path(path) == busy and flags & os.O_CREAT:
+            busy.write_text(f"{os.getpid()} theirs\n", encoding="utf-8")
+            raise PermissionError(13, "Permission denied")
+        return real_open(path, flags, *more, **kw)
+
+    def held(self, *args, **more):                           # a mark that cannot be removed
+        if self == busy:
+            raise PermissionError(13, "Permission denied")
+        return real_unlink(self, *args, **more)
+
+    refusals = []
+
+    def held_twice(self, *args, **more):                     # Windows: another process has the mark open for a moment
+        if self == busy and len(refusals) < 2:
+            refusals.append(1)
+            raise PermissionError(13, "Permission denied")
+        return real_unlink(self, *args, **more)
+
+    def shut_once(path, flags, *more, **kw):                 # Windows: a build that just ended is still deleting its mark
+        if Path(path) == busy and flags & os.O_EXCL and not refusals:
+            refusals.append(1)
+            raise PermissionError(13, "Permission denied")
+        return real_open(path, flags, *more, **kw)
+
+    def gone(path, flags, *more, **kw):                      # the build ends, its mark with it, as its start opens the mark
+        if Path(path) == busy and not flags & os.O_EXCL:
+            real_unlink(busy)
+        return real_open(path, flags, *more, **kw)
+
+    class Ended(Build):                                      # a build that has ended, its mark gone, before its start goes on
+
+        def __init__(self, *args, **more):
+            Build.__init__(self, *args, **more)
+            release(tmp, begun[-1])
+
+    class Taken(Build):                                      # another start takes the mark over before this one goes on
+
+        def __init__(self, *args, **more):
+            Build.__init__(self, *args, **more)
+            busy.write_text(f"{os.getpid():>10} theirs\n", encoding="utf-8")
+
+    subprocess.Popen = Build
+    try:
+        three = [start() for _ in range(3)]
+        bad += [f"three stale starts in a row began {sum(n for n, _ in three)} builds, wanted 1"] * (sum(n for n, _ in three) != 1)
+        bad += [f"a start was told a problem where there was none: {three}"] * any(said for _, said in three)
+        bad += [f"the mark does not name its build and the word given to it: {marked(busy)}, {begun}"] * (marked(busy) != (alive.pid, begun[0]) or not begun[0])
+        bad += ["a build that was killed held the next one off: its mark names a process that is gone"] * (start(f"{ended.pid} w\n") != (1, ""))
+        bad += ["a mark past STUCK whose process still runs was not taken over"] * (start(f"{os.getpid()} w\n", STUCK + 60) != (1, ""))
+        bad += ["a mark dated ahead held every later build off"] * (start(f"{os.getpid()} w\n", -STUCK - 60) != (1, ""))
+        bad += ["a mark being written this instant (no id yet) was taken over"] * (start("") != (0, ""))
+        bad += ["a mark whose start died before it wrote an id held the next build off"] * (start("", 60) != (1, ""))
+        bad += ["a mark that holds no id held the next build off"] * (start("not a mark\n", 60) != (1, ""))
+        bad += ["a mark whose id no process can have stopped the start, or held the build off"] * (start("99999999999999999999 w\n") != (1, ""))
+        busy.unlink()
+        busy.mkdir()
+        bad += ["a folder where the mark goes was taken for a build under way"] * (start()[0] != 0 or "not a file" not in start()[1])
+        busy.rmdir()
+        try:
+            busy.symlink_to(tmp / "elsewhere")               # a link is never followed, and never written through
+        except (OSError, NotImplementedError):               # Windows, without the right to make one
+            pass
+        else:
+            n, said = start()
+            bad += ["a link where the mark goes was taken for a build under way, or written through"] * (n != 0 or "not a file" not in said or (tmp / "elsewhere").exists())
+            busy.unlink()
+        os.open = shut
+        n, said = start()
+        bad += [f"a mark that cannot be written was not said, or a build began with no mark: {n}, {said!r}"] * (n != 0 or "cannot be written" not in said)
+        os.open = raced
+        bad += ["a start that lost the mark to another start began a build, or called it a problem"] * (start() != (0, ""))
+        busy.unlink()
+        os.open = shut_once
+        took = start()
+        bad += [f"a mark refused once, with none there, was not tried again: {took}"] * (took != (1, "") or len(refusals) != 1)
+        refusals.clear()
+        busy.unlink(missing_ok=True)
+        os.open = gone
+        took = start()
+        bad += [f"a mark its build took away as the start opened it was made anew: {took}"] * (took != (1, "") or os.path.lexists(busy))
+        os.open = real_open
+        Path.unlink = held
+        n, said = start(f"{ended.pid} w\n")
+        bad += [f"a dead mark that cannot be removed was not said, or a build began beside it: {n}, {said!r}"] * (n != 0 or "cannot be removed" not in said)
+        Path.unlink = held_twice
+        took = start(f"{ended.pid} w\n")
+        bad += [f"a dead mark another process held open for a moment was not taken over: {took}, {len(refusals)} refusals"] * (took != (1, "") or len(refusals) != 2)
+        refusals.clear()
+        busy.write_text(f"{os.getpid()} mine\n", encoding="utf-8")
+        release(tmp, "mine")
+        bad += [f"a build left its mark because its start still held it open for a moment: {len(refusals)} refusals"] * (busy.exists() or len(refusals) != 2)
+        Path.unlink = real_unlink
+        subprocess.Popen = Ended
+        took = start()
+        bad += [f"the mark of a build that had already ended was made anew: {took}"] * (took != (1, "") or os.path.lexists(busy))
+        subprocess.Popen = Taken
+        took = start()
+        bad += [f"a start wrote its build's id into a mark another start had taken: {took}, {marked(busy)}"] * ((*took, marked(busy)) != (1, "", (os.getpid(), "theirs")))
+        subprocess.Popen = Build
+        globals()["running"] = lambda pid: bool(busy.write_text(f"{alive.pid} theirs\n", encoding="utf-8")) and False
+        try:                                                 # while this start finds the build dead, another takes it over
+            n, said = start(f"{ended.pid} w\n")
+        finally:
+            globals()["running"] = real_running
+        bad += ["a start took away the mark another start had just made"] * ((n, said, marked(busy)) != (0, "", (alive.pid, "theirs")))
+        busy.unlink()
+        subprocess.Popen = refused
+        said = start_rebuild(tmp)
+        bad += ["a build that could not start was not said"] * ("did not start" not in said)
+        bad += ["a build that could not start left its mark, so no later start could build"] * busy.exists()
+    finally:
+        subprocess.Popen, os.open, Path.unlink = real_popen, real_open, real_unlink
+        alive.kill()
+        alive.wait()
+        alive.stdin.close()
+    busy.write_text(f"{os.getpid()} mine\n", encoding="utf-8")
+    release(tmp, "theirs")
+    bad += ["a build took away a mark that names another build"] * (not busy.exists())
+    release(tmp, "mine")
+    bad += ["a build that ended left its own mark"] * busy.exists()
+
+    def graph_of(*names):
+        (tmp / GRAPH).write_text(json.dumps({"nodes": [{"id": n, "label": n, "source_file": n} for n in names], "links": []}), encoding="utf-8")
+
+    def build_verb(word, change=0, mark="mine"):
+        """(how often the build verb built, whether the cards are of the graph on disk), run as the background build of
+        this word ('' = a build by hand) with this word in the mark; the graph changes under each of the first `change` builds."""
+        fingerprints = []
+
+        def counted(repo):
+            info = real_built(repo)
+            fingerprints.append(info["inputs_fingerprint"])
+            if len(fingerprints) <= change:                  # a file lands in the graph while this build writes
+                graph_of("a.py", f"b{len(fingerprints)}.py")
+            return info
+        busy.write_text(f"{os.getpid()} {mark}\n", encoding="utf-8")
+        os.environ.pop(MARK, None)
+        if word:
+            os.environ[MARK] = word
+        globals()["built"] = counted
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                main(["build", str(tmp)])
+        finally:
+            globals()["built"] = real_built
+            os.environ.pop(MARK, None)
+        return len(fingerprints), bool(fingerprints) and fingerprints[-1] == inputs_now(tmp)
+
+    graph_of("a.py")
+    bad += ["the background build built twice with nothing changed, or left its mark"] * (build_verb("mine") != (1, True) or busy.exists())
+    bad += ["a graph that changed under the background build was left unbuilt, or its mark was left"] * (build_verb("mine", change=1) != (2, True) or busy.exists())
+    graph_of("a.py")
+    bad += ["a graph that changes under every build kept the background build building, or its mark was left"] * (build_verb("mine", change=9) != (3, False) or busy.exists())
+    graph_of("a.py")
+    bad += ["a build by hand took away the mark of the background build, or built twice"] * (build_verb("", change=1)[0] != 1 or not busy.exists())
+    graph_of("a.py", "c.py")
+    bad += ["a build whose mark another start had taken over built beside that start's build, or took its mark"] * (
+        build_verb("mine", mark="theirs") != (0, False) or marked(busy)[1] != "theirs")
+    (tmp / GRAPH).write_text("{not json", encoding="utf-8")
+    bad += ["a background build that failed left its mark, so no later start could build until it was found dead"] * (build_verb("mine")[0] != 0 or busy.exists())
+    graph_of("a.py")
+    old, young = tmp / (OUT + ".1-2.new"), tmp / (OUT + ".3-4.new")
+    for left in (old, old.with_name(old.name + "-journal"), young):
+        left.write_bytes(b"half a cards file")
+    for left in (old, old.with_name(old.name + "-journal")):
+        os.utime(left, (time.time() - STUCK - 60, time.time() - STUCK - 60))
+    build(tmp)
+    bad += ["a stopped build's old half-written cards file was left for ever"] * (old.exists() or old.with_name(old.name + "-journal").exists())
+    bad += ["a build swept away a cards file another build may still be writing"] * (not young.exists())
+    return bad
+
+
 def selftest() -> int:
     import tempfile
+    # The selftest answers from its own throwaway folders, never from the project of the session that runs it: the
+    # start hook asks CLAUDE_PROJECT_DIR before the folder its event names. upstreamGHM.selftest_of named the workspace
+    # there, so every start below read the workspace's cards and wrote its told file; and when the copy under test was
+    # not the one that built those cards, each began a rebuild of the whole workspace (brain on the PC, 2026-12-31:
+    # 89 s without the name, stopped after 78 minutes with it). test_autobuild.py runs this selftest with a project named.
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)
     bad, tmp = [], Path(tempfile.mkdtemp())
     nodes, links = [], []
     for d in range(30):                                      # 30 folders x 20 files x 3 symbols: forces groups
@@ -1572,6 +1922,7 @@ def selftest() -> int:
     bad += rank_selftest(Path(tempfile.mkdtemp()))
     bad += docstring_topic_selftest(Path(tempfile.mkdtemp()))
     bad += opening_selftest(Path(tempfile.mkdtemp()))
+    bad += one_build_selftest(Path(tempfile.mkdtemp()))
     bad += ["a tie to the next folder is missing"] * ("~ pkg08/\tcallsx" not in card(db, "pkg07/"))
     bad += ["open by a partial name fails"] * ("@ pkg07/mod03.py  file" not in card(db, "pkg07/mod03"))
     db.close()
@@ -1772,11 +2123,21 @@ def main(argv: list[str]) -> int:
               "so no card can have that name. Give it as UTF-8.", file=sys.stderr)
         return 2
     if verb == "build":
+        word = os.environ.pop(MARK, "")                      # set by start_rebuild: this is the build its mark names
         try:
+            if word and marked(Path(repo) / BUSY)[1] not in ("", word):   # two starts found one dead mark, and the other
+                return 0                                     # took it after this one: its build builds, this one ends
             info = built(repo)
+            for _ in range(2 if word else 0):                # a graph or note changed while this build read the old one,
+                if inputs_now(repo) == info["inputs_fingerprint"]:   # and the start that saw it was told a build is
+                    break                                    # under way: this one. Twice at most, then the next start's
+                info = built(repo)
         except (Exception, SystemExit) as error:             # the same one line and exit 2 as find, open and root
             print(explain(error), file=sys.stderr)
             return 2
+        finally:
+            if word:
+                release(repo, word)
         print(f"fractal: {info['cards']} cards over {info['files']} files in {info['seconds']} s -> {OUT}")
         for line in info["warnings"].splitlines():
             print(f"fractal: {line}", file=sys.stderr)

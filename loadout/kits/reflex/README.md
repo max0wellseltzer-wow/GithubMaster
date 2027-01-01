@@ -20,8 +20,10 @@ Glue serves reflexes, but it is not one: put it here and this folder means "ever
 | Piece | What it answers |
 |---|---|
 | `route/route.reflex` | an exact read-only phrase (`status`, `staged`, `unpushed`, `today`, ...; `shortcuts` lists them) with a command's output; the prompt never reaches the model. Table: `.claude/reflexes.json`. Start a prompt with `claude:` to send it to the model anyway. It also stops a prompt once, with a warning, when the session sat idle over 60 minutes on more than 150,000 tokens: the cache has likely expired, so `/compact` or `/clear` first is cheaper |
+| `route/route.near` | hears a request for a sleeping tool in words no row foresaw, by a word table kept in the repo; no model. Sure: the tool answers. Likely: the owner alone is told |
 | `route/route.hands` | the simple jobs a session does in many turns, each one command done by code: replace, move (with its imports and links), bump, tidy, tables, JSON values, data files, what changed, a commit message. A person types `do: replace old new src` (no model request); a session runs `python .claude/hooks/route_hands.py replace old new src` once; anywhere, `ghm hands ...`. It writes, so it checks first, writes all or nothing, and `undo` takes it back. `do: list` shows every chore. |
-| `moments/moments.base` | 46 plain questions with a tool's own output (`which files keep changing?`), and wakes 81 other pieces at their moment; one hook an event, 0 bytes at start. Table: `rows.jsonl` beside it |
+| `moments/moments.base` | 46 plain questions with a tool's own output (`which files keep changing?`), and wakes 82 other pieces at their moment; one hook an event, 0 bytes at start. Table: `rows.jsonl` beside it |
+| `wound/wound.wake` | nothing, until a session shows a failure one of 15 sleeping pieces stops (`wound_signs.py`); then that piece wakes in that project alone, and a coin says over the next sessions whether it helps. Comes with `moments.base` |
 
 Install one: `python loadout/kits/reflex/route/<piece>/install.py <repo>`.
 

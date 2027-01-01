@@ -84,6 +84,8 @@ def reply(ev: dict, env: dict | None = None) -> dict | None:
 
 
 def selftest() -> int:
+    # no project of the session's: with one named, the calls by hand below answer about that project
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)
     top = kit.sandbox()
     ev = {"hook_event_name": "Stop", "cwd": str(top), "session_id": "s"}
     bad = ["spoke with no diff"] * (reply(ev, {}) is not None)

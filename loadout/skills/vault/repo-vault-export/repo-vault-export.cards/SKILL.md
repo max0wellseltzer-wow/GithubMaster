@@ -1,6 +1,6 @@
 ---
 name: repo-vault-export-cards
-description: Export the repo's card index into an Obsidian vault folder as linked notes, one per folder and group card, so the repo can be walked as a graph in Obsidian. Use when the user wants to browse the repo in Obsidian, or asks to "export the cards" or "make the vault". Asks for the vault folder and writes only there, after a yes.
+description: Exports the repo's cards as linked Obsidian notes. Use when the user wants to browse the repo in Obsidian, or says "export the cards" or "make the vault". Writes after a yes.
 ---
 
 # Repo vault export (cards)
@@ -25,3 +25,7 @@ into a vault folder, and leaves everything else in the folder alone.
 - Write only into the vault folder named by the user. Never into the repo's own cards database by hand.
 - A depth above 3 gives many notes. Say how many before running it.
 - The `.obsidian` folder is the user's. Never edit it.
+
+## When
+
+Export the repo's card index into an Obsidian vault folder as linked notes, one per folder and group card, so the repo can be walked as a graph in Obsidian. Use when the user wants to browse the repo in Obsidian, or asks to "export the cards" or "make the vault". Asks for the vault folder and writes only there, after a yes.

@@ -45,13 +45,14 @@ def page(branch: str = "") -> str:
 def selftest() -> int:
     bad, now = [], page()
     bad += ["phone.html is stale: python loadout/skills/flow/flow-blocks/works/phone.py"] * (not PAGE.is_file() or PAGE.read_text(encoding="utf-8") != now)
-    bad += [f"{len(cards())} workflows on the page, not the 21 and the referee"] * (len(cards()) != 22)
+    bad += [f"{len(cards())} workflows on the page, not the 22 and the referee"] * (len(cards()) != 23)
     node = shutil.which("node")
     if node:
         asks = [x.split("\t")[0] for x in (HERE / "pick-cases.tsv").read_text(encoding="utf-8").splitlines() if x.strip() and not x.startswith("#")][:120]
         script = now[now.index("// chooser"):now.index("// end of chooser")]
-        run = subprocess.run([node, "-e", f"const D = {json.dumps({'cards': cards(), 'dull': sorted(choose.DULL)})};\n{script}\n"
-                              f"console.log(JSON.stringify({json.dumps(asks)}.map(a => nearest(a).map(x => x.name))))"], capture_output=True, text=True, encoding="utf-8")
+        # on stdin, not -e: Windows refuses a command line past 32,767 characters, and the cards outgrew it
+        run = subprocess.run([node, "-"], input=f"const D = {json.dumps({'cards': cards(), 'dull': sorted(choose.DULL)})};\n{script}\n"
+                              f"console.log(JSON.stringify({json.dumps(asks)}.map(a => nearest(a).map(x => x.name))))", capture_output=True, text=True, encoding="utf-8")
         if run.returncode:
             bad.append("the page's chooser does not run: " + run.stderr[-300:])
         else:
@@ -64,6 +65,9 @@ def selftest() -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["-h"], ["--help"]):
+        print(__doc__)
+        sys.exit(0)
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     given = sys.argv[2] if sys.argv[1:2] == ["--branch"] and sys.argv[2:] else ""

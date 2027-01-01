@@ -1,6 +1,6 @@
 ---
 name: lazy-folder-rules
-description: Write one path-scoped rule file per top folder of a repo, so each folder's fractal card loads only when a session first touches a file there. Use when a repo has fractal cards and every session pays for all of them, or when someone asks for folder context that loads on demand.
+description: Writes path-scoped rule files so a folder's card loads only when touched. Use when every session pays for all cards, or asked for "folder context that loads on demand".
 ---
 
 # Lazy folder rules
@@ -37,3 +37,7 @@ start:  nothing added at session start; each card loads on first touch
 - Never write the rule files without the owner's yes.
 - The rules are a copy of the cards. After the cards are rebuilt, run step 3 again.
 - Removing the folder is a file change: ask first.
+
+## When
+
+Write one path-scoped rule file per top folder of a repo, so each folder's fractal card loads only when a session first touches a file there. Use when a repo has fractal cards and every session pays for all of them, or when someone asks for folder context that loads on demand.

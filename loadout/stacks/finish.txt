@@ -11,3 +11,6 @@ kits/test/lift/lift.tests
 kits/test/lift/lift.todo
 guards/guard/guard.fence
 checks/guard/guard.canary
+# numbers in the last reply that nothing in the session shows; a diff packet for a second reader. keel wakes both by itself.
+kits/test/lift/lift.numbers
+kits/test/lift/lift.second

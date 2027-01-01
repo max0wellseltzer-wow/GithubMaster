@@ -1,6 +1,6 @@
 ---
 name: skill-lint-pack-run
-description: Check a draft answer, report or file against a saved shape spec - every label once and in order, no banned phrase, no over-long line - and name each failure. Use before sending a report that must follow a fixed shape, or when a saved output keeps breaking its format. Reads only; never rewrites the draft.
+description: Checks a draft against a saved shape spec and names each failure. Use before sending a report with a fixed shape, or when saved output keeps breaking format. Read only.
 ---
 
 # Lint pack (run)
@@ -30,3 +30,7 @@ RESULT: all PASS | <f> FAIL, not sent
 - The lint checks shape, not truth. A PASS does not mean the content is right.
 - Never add a forbidden word to a draft just to pass. Remove it, or say why it is needed.
 - If the spec is wrong for the draft, say so and ask; do not change the spec here.
+
+## When
+
+Check a draft answer, report or file against a saved shape spec - every label once and in order, no banned phrase, no over-long line - and name each failure. Use before sending a report that must follow a fixed shape, or when a saved output keeps breaking its format. Reads only; never rewrites the draft.
