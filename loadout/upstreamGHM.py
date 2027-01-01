@@ -2,7 +2,7 @@
 
     ghm upstream <ws>                  what a sync would do to each hook copy; changes nothing; exit 1 if any is not level
     ghm upstream <ws> --write          do it: the new copies are checked, and all are taken back when one fails a check;
-                                       one whose selftest does not end in its time is told (`SLOW`) and kept unchecked
+                                       a selftest that does not end in its time is told (`SLOW`) and is no failed check
     ghm upstream <ws> --write --all    the harmony check also runs SessionStart, Stop, SessionEnd and PreCompact hooks
     python loadout/upstreamGHM.py --selftest
 
@@ -56,23 +56,27 @@ A copy with uncommitted changes is never written: a sync has to be something `gi
                is no failed one: the same selftest ends later on a busier machine, and no limit tells the two apart
                (a PC beside other sessions, 2027-01-01: one that takes 33 s alone had not ended in 158 s). So one
                that does not end in 120 s before the write, or after it in 120 s (or in 4 times the seconds its old
-               one took here, when that is more), is stopped and is not checked: a `SLOW` line says so, and the
-               copy stays written. Stopped with it is what it started in its own process group (on Windows, its
+               one took here, when that is more), is stopped and is not checked: a `SLOW` line says so, and it
+               takes nothing back. Stopped with it is what it started in its own process group (on Windows, its
                process tree); a child it put in a session of its own runs on
-               A copy whose selftest fails, or whose hook does below, is told with the copy it imports that was
-               not written (refused, or left for a person), when there is one: the new copy ran beside that one
     harmony    every hook the settings run on PreToolUse, PostToolUse, UserPromptSubmit, Notification and
                SubagentStart (--all: every event) gets its harmless synthetic event before and after the write:
                one that exits non-zero, refuses or gives no answer in 60 s now, and did not before
+
+A `BROKE` line names a link when it finds one: a written copy that imports a copy which was not written (refused, or
+differing and left for a person), or a hook whose file was not written and imports a written copy. New and old then
+ran side by side, and the line of the copy that was not written says where to begin.
 """
 from __future__ import annotations
 
 import ast
+import contextlib
 import difflib
 import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -296,7 +300,7 @@ def plan(ws: Path, source_of, root: Path) -> list[dict]:
         why = f" ({kept[path.name][1]})" if kept.get(path.name, ("", ""))[1] else ""
         if mine == theirs:
             if path.name in kept:
-                row.update(kind="no ruling", note=gone.format(why, "as it is now"))
+                row.update(kind="no ruling", note=gone.format(why, "as it is now"), same=True)
             continue
         rel = below(root, source)
         older = [v for v in (versions(root, rel) if rel else []) if mark(v) != mark(theirs)]
@@ -352,11 +356,15 @@ def compiles(new: bytes, name: str) -> str:
     return ""
 
 
-def leans_on(new: bytes, held: set[str]) -> list[str]:
-    """The files among `held` that the copy `new` imports by name, anywhere in it; not those it reaches through another."""
+def leans_on(text: bytes, names: set[str]) -> list[str]:
+    """The files among `names` that the file `text` imports by name, anywhere in it; not those it reaches through
+    another file, nor one it loads by a call (importlib)."""
+    import warnings
     try:
-        tree = ast.parse(new.decode("utf-8"))
-    except (SyntaxError, ValueError):
+        with warnings.catch_warnings():                     # what the parse warns of is not this function's to say
+            warnings.simplefilter("ignore")
+            tree = ast.parse(text.decode("utf-8"))
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
         return []
     found = set()
     for node in ast.walk(tree):
@@ -364,7 +372,7 @@ def leans_on(new: bytes, held: set[str]) -> list[str]:
             found.update(alias.name.split(".")[0] for alias in node.names)
         elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
             found.add(node.module.split(".")[0])
-    return sorted(name for name in held if name[:-3] in found)
+    return sorted(name for name in names if name[:-3] in found)
 
 
 def beside(name: str, new: bytes, held: set[str]) -> str:
@@ -372,9 +380,23 @@ def beside(name: str, new: bytes, held: set[str]) -> str:
     copy then ran beside that file as it was, and the line above that says why it was left is the place to begin. In
     brain on a PC (2027-01-01) hookkit.py was refused for uncommitted changes and the new cut_ask.py, which calls
     hookkit.as_bash, was written: its selftest failed against the older hookkit.py, 14 copies were taken back, and no
-    line told that the two were linked. '' when it imports none: the fault is then the copy's own."""
+    line told that the two were linked. '' when it imports none by name."""
     met = ", ".join(leans_on(new, held))
     return f". It imports {met}, not written (above): the new {name} ran beside the {met} left as it was" if met else ""
+
+
+def under(name: str, old: bytes, written: set[str]) -> str:
+    """The same link from its other end: what a BROKE line about a hook adds when the hook's file `name` was not
+    written and imports copies that were. That file is as it was, so what changed for it is what it imports. '' when
+    it imports none by name."""
+    met = ", ".join(leans_on(old, written))
+    return f". {name} was not written (above) and imports {met}, written: it ran beside the new {met}" if met else ""
+
+
+def runs(command: str, name: str) -> bool:
+    """Whether a hook's command names the file `name`, as a whole file name: rule_guard.py and rule-guard.py are not
+    guard.py, and neither is the word guard among its arguments."""
+    return re.search(r"(?<![\w.-])" + re.escape(name) + r"(?![\w])", command) is not None
 
 
 def assay_home() -> Path | None:
@@ -505,7 +527,8 @@ def sync(ws: Path, source_of, root: Path, write: bool = False, every: bool = Fal
             refused.append(row)
             lines.append(f"REFUSED    {row['name']}: {why}. Left as it was")
     todo = [row for row in todo if row not in refused]
-    held = {row["name"] for row in refused} | {row["name"] for row in rows if row["kind"] in LEFT}    # differ, and stay so
+    # the copies that differ from GithubMaster's and stay so; one that kept-local.txt names yet is level in its bytes does not
+    held = {row["name"]: row for row in [*refused, *(row for row in rows if row["kind"] in LEFT and not row.get("same"))]}
     if todo and not tool:
         lines.append("not gated by Assay: no checkout (set ASSAY_SRC, or put `assay` beside GithubMaster)")
     place = ws / ".claude" / "hooks" / "kept-local.txt"
@@ -521,7 +544,7 @@ def sync(ws: Path, source_of, root: Path, write: bool = False, every: bool = Fal
     moved = {row["name"]: row["mark"] for row in todo if row["named"]}
     if moved:
         place.write_bytes(kept_text(old_kept.decode("utf-8", "replace"), moved).encode("utf-8"))
-    broke = []
+    broke = []                                              # (what did not work after, the copy it is about or None)
     for row in todo:
         _, passed, seconds = before[row["name"]]
         if passed:
@@ -532,17 +555,27 @@ def sync(ws: Path, source_of, root: Path, write: bool = False, every: bool = Fal
                 lines.append(f"SLOW       {row['name']}: its own selftest passed before in {seconds:.1f} s and did not end in "
                              f"{limit:g} s after the write, so it is not checked")
             elif not still:
-                broke.append(f"{row['name']}'s own selftest passed before and fails now" + beside(row["name"], row["new"], held))
+                broke.append((f"{row['name']}'s own selftest passed before and fails now", row))
     if todo and not broke:
-        broke = [f"{event} {tool + ' ' if tool else ''}hook `{command[-70:]}` now {wrong}"
-                 + next((beside(row["name"], row["new"], held) for row in todo if row["name"] in command), "")
+        broke = [(f"{event} {tool + ' ' if tool else ''}hook `{command[-70:]}` now {wrong}",
+                  next((row for row in [*todo, *held.values()] if runs(command, row["name"])), None))
                  for (event, tool, command), wrong in harmony(ws, every).items() if wrong and not asked.get((event, tool, command))]
     if broke:
         for row in todo:
             row["path"].write_bytes(before[row["name"]][0])
         if moved:
             place.write_bytes(old_kept)
-        lines += [f"BROKE      {line}" for line in broke]
+
+        def link(row: dict | None) -> str:                  # asked only now, with every file back as it was
+            if row is None:
+                return ""
+            if row["name"] not in held:
+                return beside(row["name"], row["new"], set(held))
+            try:
+                return under(row["name"], row["path"].read_bytes(), {one["name"] for one in todo})
+            except OSError:
+                return ""
+        lines += [f"BROKE      {text}{link(row)}" for text, row in broke]
         lines.append(f"UPSTREAM {ws.name}: TAKEN BACK. {len(todo)} copies were written, {len(broke)} thing(s) that worked "
                      "before did not after, and every file is as it was")
         return 1, lines
@@ -566,6 +599,19 @@ def shipped(path: Path) -> Path | None:
     return None if source and path.name in doctor.RENAMED and not doctor.ours(path, source) else source
 
 
+@contextlib.contextmanager
+def hushed(sign: Path):
+    """Around the selftest's folder: when the selftest fails, the children its stop cases made are told to end (each
+    looks for the file SIGN) before the folder is removed. Left running, such a child wrote into the folder for two
+    minutes more, and the last error printed was the folder's `Directory not empty`, not the assert's."""
+    try:
+        yield
+    except BaseException:
+        sign.write_bytes(b"")
+        time.sleep(0.3)
+        raise
+
+
 def selftest() -> int:
     """A made-up GithubMaster with three versions of each hook and a workspace holding every kind of copy."""
     # The made-up repos answer to no machine config (the bench's hostile machine signs, turns line ends, runs its hooks).
@@ -573,7 +619,7 @@ def selftest() -> int:
             "-c", "core.safecrlf=false", "-c", f"core.hooksPath={os.devnull}"]
     body = lambda *extra: "".join(f"{line}\n" for line in ("import sys", "def answer():", "    return 1", "x = 0",  # noqa: E731
                                                             "y = 0", "z = 0", *extra, "sys.exit(0)")).encode()
-    with tempfile.TemporaryDirectory(prefix="ghm-upstream-test-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ghm-upstream-test-") as tmp, hushed(Path(tmp) / "hush"):
         src, ws = Path(tmp) / "src", Path(tmp) / "ws"
         hooks = ws / ".claude" / "hooks"
         (src / "kit").mkdir(parents=True)
@@ -793,6 +839,7 @@ def selftest() -> int:
             code, lines = sync(lone, from_far, far, write=True, assay=None)
             assert code == 1 and "BROKE      Stop hook `python .claude/hooks/user.py` now no answer in time" in lines, lines
             assert "TAKEN BACK" in lines[-1] and (nook / "slowly.py").read_bytes() == passes, lines
+            globals()["room"] = given                     # the selftests from here on end: each gets its real time
 
             # a copy that is written beside one that is not, and imports it, meets the old file: the line says so. First
             # the copy it imports is refused for its uncommitted changes and a hook of the new copy starts to fail; then
@@ -813,6 +860,10 @@ def selftest() -> int:
             code, lines = sync(lone, from_far, far, write=True, assay=None)
             assert code == 1 and "REFUSED    helper.py: it has uncommitted changes: commit or stash them first. Left as it was" in lines, lines
             assert "BROKE      Stop hook `python .claude/hooks/user.py` now exit 3" + link in lines and "TAKEN BACK" in lines[-1], lines
+            told = iter(("", "exit 3"))                   # a hook whose file name only ends in user.py is another file: no link
+            globals()["harmony"] = lambda ws, every=False: {("Stop", "", "python .claude/hooks/end_user.py"): next(told)}
+            code, lines = sync(lone, from_far, far, write=True, assay=None)
+            assert code == 1 and "BROKE      Stop hook `python .claude/hooks/end_user.py` now exit 3" in lines, lines
             globals()["harmony"] = asks
             (nook / "user.py").write_bytes(passes)
             commit(lone, "user.py with a selftest, and helper.py as it is")
@@ -825,11 +876,35 @@ def selftest() -> int:
             code, lines = sync(lone, from_far, far, write=True, assay=None)
             assert code == 0 and "wrote 2 of 3 copies. Checked: each parses, no Assay, 1 selftest(s) still pass, 0 hook" in lines[-1], lines
             assert (nook / "helper.py").read_bytes() == h2 and (nook / "user.py").read_bytes() == u2, lines
+            # the link from its other end: the hook's file is the one left for a person, and it imports a written copy
+            commit(lone, "level")
+            (far / "kit" / "helper.py").write_bytes(b"# helper three\n")
+            (nook / "user.py").write_bytes(u2 + b"# mine\n")
+            told = iter(("", "exit 3"))
+            globals()["harmony"] = lambda ws, every=False: {("Stop", "", "python .claude/hooks/user.py"): next(told)}
+            code, lines = sync(lone, from_far, far, write=True, assay=None)
+            assert code == 1 and any(line.startswith("unruled    user.py") for line in lines) and ((
+                "BROKE      Stop hook `python .claude/hooks/user.py` now exit 3. user.py was not written (above) and imports "
+                "helper.py, written: it ran beside the new helper.py") in lines) and (nook / "helper.py").read_bytes() == h2, lines
+            globals()["harmony"] = asks
+            # and no link to a copy that kept-local.txt names yet is GithubMaster's own bytes as they are now: it is not
+            # written, and it is not old either
+            (far / "kit" / "helper.py").write_bytes(h2)
+            (far / "kit" / "user.py").write_bytes(u2.replace(b"sys.exit(0 if hasattr(helper, 'as_new') else 3)", b"sys.exit(3)"))
+            (nook / "user.py").write_bytes(u2)
+            (nook / "kept-local.txt").write_text(f"helper.py {mark(h1)} a ruling that is not there\n", encoding="utf-8", newline="\n")
+            code, lines = sync(lone, from_far, far, write=True, assay=None)
+            assert code == 1 and any(line.startswith("no ruling  helper.py") and "as it is now" in line for line in lines), lines
+            assert "BROKE      user.py's own selftest passed before and fails now" in lines and "TAKEN BACK" in lines[-1], lines
         finally:
             globals()["room"], globals()["harmony"] = given, asks
         assert leans_on(b"import a.b, c\nfrom d.e import f\nfrom . import g\ndef h():\n    import i\n",
                         {"a.py", "d.py", "g.py", "i.py", "z.py"}) == ["a.py", "d.py", "i.py"] and leans_on(b"def (:\n", {"a.py"}) == []
-        assert beside("user.py", u2, {"slowly.py"}) == "" and beside("user.py", u2, {"helper.py"}) == link
+        assert leans_on(b"x = __import__('a')\n# import a\n", {"a.py"}) == []
+        assert beside("user.py", u2, {"slowly.py"}) == "" and beside("user.py", u2, {"helper.py"}) == link and under("user.py", u2, {"slowly.py"}) == ""
+        asked_as = 'python "$CLAUDE_PROJECT_DIR/.claude/hooks/rule_guard.py" --as guard'
+        assert runs(asked_as, "rule_guard.py") and not runs(asked_as, "guard.py") and not runs(asked_as, "rule.py")
+        assert runs("python .claude\\hooks\\guard.py", "guard.py") and not runs("python .claude/hooks/rule-guard.py", "guard.py")
 
         # a copy's own selftest is never told that the workspace is the session's project, nor handed a git command's
         # repository, whoever started the sync; one that does not end is stopped at its limit and has not passed; and
@@ -857,7 +932,10 @@ def selftest() -> int:
         # one. So with a hook that gives no answer: under a shell, stopping the shell alone left the hook running
         import physiotherapistGHM as physio
         beat, still = Path(tmp) / "beat", "the {} was stopped at its limit and what it had started ran on"
-        pulse = f"import time\nfor n in range(2400):\n    open({str(beat)!r}, 'a').write('.')\n    time.sleep(0.05)\n"   # two minutes
+        told_to_end = f"os.path.exists({str(Path(tmp) / 'hush')!r})"       # hushed(): the selftest failed, end now
+        pulse = (f"import os, time\nfor n in range(2400):\n    if {told_to_end}:\n        break\n"       # two minutes
+                 f"    open({str(beat)!r}, 'a').write('.')\n    time.sleep(0.05)\n")
+        linger = f"for n in range(1800):\n    if {told_to_end}:\n        break\n    time.sleep(0.05)\n"     # 90 s
 
         def stopped(ask) -> bool:
             """Whether what ASK starts has stopped writing its beat when ASK is back, and ASK was back within 30 s of
@@ -876,15 +954,15 @@ def selftest() -> int:
                 if heard:
                     return beat.stat().st_size == heard
             return False
-        probe.write_text("import subprocess, sys, tempfile, time\n# --selftest\n"
-                         f"subprocess.Popen([sys.executable, '-c', {pulse!r}], cwd=tempfile.gettempdir())\ntime.sleep(90)\n", encoding="utf-8")
+        probe.write_text("import os, subprocess, sys, tempfile, time\n# --selftest\n"
+                         f"subprocess.Popen([sys.executable, '-c', {pulse!r}], cwd=tempfile.gettempdir())\n{linger}", encoding="utf-8")
         assert stopped(lambda times: selftest_of(ws, probe, times)), still.format("selftest")
         # so with a sync that a signal ends while it waits: the selftest it was running is stopped, and its children
-        import contextlib
         import signal
         import threading
         for name in ("SIGTERM",) if os.name != "nt" else ():        # SIGHUP takes the same way (heed)
-            script = (f"import sys\nsys.path.insert(0, {str(HERE)!r})\nfrom pathlib import Path\nimport upstreamGHM\nupstreamGHM.heed()\n"
+            script = (f"import signal, sys\nsys.path.insert(0, {str(HERE)!r})\nfrom pathlib import Path\nimport upstreamGHM\n"
+                      f"signal.signal(signal.{name}, signal.SIG_DFL)\nupstreamGHM.heed()\n"     # whoever started this selftest may ignore it
                       f"upstreamGHM.selftest_of(Path({str(ws)!r}), Path({str(probe)!r}), 90)\n")
             beat.unlink(missing_ok=True)
             job = subprocess.Popen([sys.executable, "-B", "-c", script], stdin=subprocess.DEVNULL)
@@ -912,14 +990,29 @@ def selftest() -> int:
             try:
                 with open(os.devnull, "w", encoding="utf-8") as nowhere, contextlib.redirect_stdout(nowhere):
                     assert main([str(ws), "--write"]) == 0
+                # one that was ignored at the start stays so (nohup), and after the first signal every later one is ignored: a
+                # second, raised inside the stop the first began, cut it short
+                assert len(seen) == len(ends) and all(one == was if was == signal.SIG_IGN else callable(one) and one != was
+                                                       for one, was in zip(seen, ends.values())), (seen, ends)
+                signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                heed()
+                assert signal.getsignal(signal.SIGTERM) == signal.SIG_IGN, "heed() took over a signal that was ignored"
+                signal.signal(signal.SIGTERM, signal.SIG_DFL)
+                heed()
+                try:
+                    signal.raise_signal(signal.SIGTERM)
+                    time.sleep(0.01)
+                    ended = None
+                except SystemExit as gone:
+                    ended = gone.code
+                assert ended == 128 + signal.SIGTERM and signal.getsignal(signal.SIGTERM) == signal.SIG_IGN, (ended, signal.getsignal(signal.SIGTERM))
             finally:
                 globals()["sync"] = real
                 for name, as_it_was in ends.items():
                     signal.signal(getattr(signal, name), as_it_was)
-            assert len(seen) == len(ends) and all(callable(one) and one not in ends.values() for one in seen), seen
         # and with an Assay call that does not end: it was stopped alone until 2027-01-01, and what it had started ran on
         gate_never = Path(tmp) / "assay" / "never.py"
-        gate_never.write_text(f"import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', {pulse!r}])\ntime.sleep(90)\n", encoding="utf-8")
+        gate_never.write_text(f"import os, subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', {pulse!r}])\n{linger}", encoding="utf-8")
         said_of = []
 
         def ask_assay(times: int) -> None:
@@ -1061,15 +1154,26 @@ def heed() -> None:
     by an exception: warmrun.limited then stops the selftest, hook or Assay call that is running, with its group.
     Each of those runs in a process group of its own (2027-01-01), so a signal sent to the sync's group (a terminal
     closed, a `timeout` around it) does not reach it, and by default such a signal ends the sync at once with nothing
-    stopped: the selftest then ran on with nobody waiting for it."""
+    stopped: the selftest then ran on with nobody waiting for it.
+    A signal that is ignored when the sync starts stays ignored: under `nohup` a hangup is there to be lived through.
+    And the first signal is the only one heeded: a closed terminal sends its hangup twice within a millisecond
+    (measured on Linux, 2027-01-01), and the second, raised inside the stop the first had begun, cut that stop short
+    before its kill.
+    Left as it was: Windows, which has no SIGHUP and where no other program can send a SIGTERM a handler sees; and a
+    signal that arrives while a selftest is being stopped at its limit, which cuts that stop short the same way
+    (warmrun.stop_tree sends its kill after a wait), so that the sync ends when that selftest does."""
     import signal
+    names = [name for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name)]
 
     def end(number, frame):
+        for name in names:
+            signal.signal(getattr(signal, name), signal.SIG_IGN)
         raise SystemExit(128 + number)
-    for name in ("SIGTERM", "SIGHUP"):
+    for name in names:
         try:
-            signal.signal(getattr(signal, name), end)
-        except (AttributeError, ValueError, OSError):       # no such signal here, or not the main thread: as it was
+            if signal.getsignal(getattr(signal, name)) != signal.SIG_IGN:
+                signal.signal(getattr(signal, name), end)
+        except (ValueError, OSError):                       # not the main thread: as it was
             pass
 
 
