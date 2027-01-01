@@ -153,14 +153,23 @@ VOID_SPANS = {   # (sheet label, first t, last t): rows of that sheet in that wi
 }
 
 
+VOID_QUESTIONS = {   # (sheet label, question): its key refuses a right answer, so its rows decide nothing for any arm, RIGHT ones too
+    ("caf8bb7bf7b4", "where-rule-names"):
+        "[void-4]: keel installs its own copy of that file (.claude/moments/rule_guard.py), and the key takes the original only (2027-01-01)",
+}
+
+
 def void_row(row: dict) -> str:
-    """Why one usage.txt row cannot decide anything, or "": its sheet is void, it lies in a void window, or the session
+    """Why one usage.txt row cannot decide anything, or "": its sheet or its question is void, it lies in a void window, or the session
     worked in the real checkout instead of its copy (`escaped`, benchGHM.escaped)."""
     sheet, t = str(row.get("sheet") or ""), str(row.get("t") or "")
     if row.get("escaped"):
         return f"[escaped]: {row['escaped']} tool calls named the real checkout"
     for (label, first, last), why in VOID_SPANS.items():
         if label in sheet and first <= t <= last:
+            return why
+    for (label, question), why in VOID_QUESTIONS.items():
+        if label in sheet and row.get("q") == question:
             return why
     return void_reason(sheet)
 
@@ -400,6 +409,9 @@ def selftest(bench) -> int:
           and result["tools.lean"]["named"] == [])
     check("a sheet TESTS.md voids is void; an ordinary one is not",
           bool(void_reason("wide-exam.toml b3d04fd9397b")) and not void_reason("wide-exam.toml c8fc1f123a30"))
+    check("a question whose key refuses a right answer is void for every arm, the sheet's others are not",
+          all(void_row({"sheet": "r.toml caf8bb7bf7b4", "q": "where-rule-names", "arm": a, "verdict": v}) for a, v in (("keel", "WRONG"), ("bare", "RIGHT")))
+          and not void_row({"sheet": "r.toml caf8bb7bf7b4", "q": "where-forms"}))
     check("a row is void by its sheet, its window or its escape; an ordinary row is not",
           bool(void_row({"sheet": "h.toml d0d6ea331103", "t": "2026-12-18T10:03:27"})) and bool(void_row({"escaped": 3}))
           and bool(void_row({"sheet": "wide-exam.toml b3d04fd9397b"})) and not void_row({"sheet": "h.toml d0d6ea331103", "t": "2026-12-18T10:36:13"}))

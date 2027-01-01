@@ -61,9 +61,8 @@ def keeps(path: str, code: bool) -> bool:
     return not code or (name.endswith(CODE) and name not in LOGS and not name.endswith(".jsonl"))
 
 
-def strays(repo: Path, base: str, under: str, skip: set, code: bool) -> list:
-    """[(date, branch, [paths])], newest branch first; a blob is given to the newest branch that carries it."""
-    held = held_ever(repo, base)
+def branches(repo: Path, base: str, under: str, skip: set) -> list:
+    """[(date, branch)] of every branch there is to look at, newest first."""
     refs = []
     for line in git(repo, "for-each-ref", "--sort=-committerdate", "--format=%(committerdate:short) %(refname:short)",
                     "refs/remotes/" + under if under else "refs/heads").splitlines():
@@ -71,6 +70,12 @@ def strays(repo: Path, base: str, under: str, skip: set, code: bool) -> list:
         name = ref[len(under):] if under and ref.startswith(under) else ref
         if ref != base and not ref.endswith("/HEAD") and name not in skip:
             refs.append((date, ref))
+    return refs
+
+
+def strays(repo: Path, base: str, under: str, skip: set, code: bool) -> list:
+    """[(date, branch, [paths])], newest branch first; a blob is given to the newest branch that carries it."""
+    held, refs = held_ever(repo, base), branches(repo, base, under, skip)
     seen, rows = set(), []
     for date, ref in refs:
         mine = []
@@ -126,6 +131,7 @@ def selftest() -> int:
             ("one blob on two branches is counted once", sum(p.endswith("never.py") for p in flat) == 1),
             ("--code drops a bench log", "usage.txt" in flat and all("usage.txt" not in paths for paths in coded.values())),
             ("--skip leaves a branch out", skipped == []),
+            ("the branches looked at are counted, with or without a stray", len(branches(repo, "master", "", set())) == 4),
         ]
     for what, ok in cases:
         print("ok  " if ok else "FAIL", what)
@@ -161,7 +167,7 @@ def main(argv: list) -> int:
         print(f"{len(new):5d} {total - len(new):5d}  {date}  {ref}  "
               f"{', '.join(p.rsplit('/', 1)[-1] for p in new[:4])}{' ...' if len(new) > 4 else ''}")
     print(f"{sum(len(n) for _, _, n, _ in table)} new files and {sum(t - len(n) for _, _, n, t in table)} edits "
-          f"master never held, on {len(rows)} branches (base {base})")
+          f"master never held, on {len(rows)} branches (base {base}; looked at {len(branches(repo, base, under, skip))} branches)")
     return 0
 
 

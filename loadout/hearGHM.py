@@ -205,8 +205,43 @@ def weighed(entry: dict) -> Counter:
     return counts
 
 
+def shelf_file() -> tuple[Path | None, list]:
+    """(where the read shelf is kept: this checkout's git folder, or None, what it was read from). Git writes its index
+    at every pull, checkout and add; a piece's own page edited since then is seen after the next `git add`."""
+    git = HERE.parent / ".git"
+    try:
+        if git.is_file():                                # a worktree: `gitdir: <its folder>`
+            git = HERE.parent / git.read_text(encoding="utf-8").partition("gitdir:")[2].strip()
+        read = [git / "index", HERE.parent / "CONTRACT.md", EXAM, *(HERE / name for name in ("hearGHM.py", "chainGHM.py", "ghmGHM.py"))]
+        return git / "ghm-shelf.json", [[each.stat().st_mtime_ns, each.stat().st_size] for each in read]
+    except OSError:
+        return None, []
+
+
 @functools.lru_cache(maxsize=1)
 def shelf() -> tuple[list[dict], list[Counter], Counter, float]:
+    """shelf_read(), kept in the git folder: reading every piece's page took 29 to 98 s on a crowded PC (2026-12-31)."""
+    kept, now = shelf_file()
+    try:
+        was = json.loads(kept.read_text(encoding="utf-8")) if kept else {}
+        if was and was["of"] == now:
+            entries = [{**entry, "phrases": [set(each) for each in entry["phrases"]]} for entry in was["entries"]]
+            return entries, [Counter(page) for page in was["pages"]], Counter(was["holds"]), was["usual"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    entries, pages, holds, usual = shelf_read()
+    if kept:
+        try:
+            draft = kept.with_name(f"{kept.name}.{os.getpid()}")
+            draft.write_text(json.dumps({"of": now, "entries": [{**entry, "phrases": [sorted(each) for each in entry["phrases"]]} for entry in entries],
+                                         "pages": pages, "holds": holds, "usual": usual}), encoding="utf-8")
+            draft.replace(kept)
+        except OSError:
+            pass                                         # a git folder that cannot be written: read again next time
+    return entries, pages, holds, usual
+
+
+def shelf_read() -> tuple[list[dict], list[Counter], Counter, float]:
     """Everything there is to be found, read once a run: the entries, their weighed words, how many hold each word, the usual length."""
     entries, said = typed_pages() + piece_pages(), {name: words for _, name, words in lines("say")}
     asked = [text for kind, text, _ in lines("real", "held")]          # some pages quote the owner's own words, which the
@@ -279,10 +314,10 @@ def find(question: str, shown: int = SHOWN) -> dict:
 
 def unsure(question: str) -> bool:
     """Whether word matching should not be trusted alone: nothing found, a weak or partial match, or two answers neck and
-    neck. On the 196 tune, fresh and real questions (2026-12-31), the 132 it calls sure have the right answer first
-    95% of the time, the 64 others 70%."""
+    neck. Of the exam's 266 questions it calls 111 sure, with the right answer first in 95%, against 63% of the others.
+    At a score of 8 in place of 12 it was sure of 159 and right in 87%, and wrong on a PC's first real one (2026-12-31)."""
     rows = ranked(question)
-    return not rows or rows[0][1] < 0.5 or rows[0][0] < 8 or (len(rows) > 1 and rows[1][0] > 0.9 * rows[0][0])
+    return not rows or rows[0][1] < 0.5 or rows[0][0] < 12 or (len(rows) > 1 and rows[1][0] > 0.9 * rows[0][0])
 
 
 JUDGE = """You match what a person says to the tools of GithubMaster (ghm), which sets up folders for Claude Code sessions.
@@ -354,10 +389,10 @@ def by_meaning(question: str, asking=None) -> list[dict] | None:
         if switch().is_file() or os.environ.get("GHM_HEAR") == "words" or os.environ.get("CLAUDECODE") \
                 or len(question.split()) < 2 or not shutil.which("claude"):
             return None
-        print("word search is unsure: asking Haiku (ghm haiku off: never ask)", file=sys.stderr, flush=True)
+        print("word search is unsure: asking Haiku, up to a minute (ghm haiku off: never ask)", file=sys.stderr, flush=True)
         sys.path.insert(0, str(HERE / "kits"))
         import hookkit
-        asking = lambda text: hookkit.ask(text, system=JUDGE, timeout=20)  # noqa: E731
+        asking = lambda text: hookkit.ask(text, system=JUDGE, timeout=60)  # noqa: E731
     told = asking(put(question))
     names = [re.sub(r"^[-*\d.)\s]+", "", line).strip(" `") for line in (told or "").splitlines() if line.strip()]
     listed = choices(question)
@@ -496,6 +531,8 @@ def selftest() -> int:
 
     import ghmGHM
     os.environ["GHM_HEAR"] = "words"            # no case here may start a real Claude call
+    os.environ["GHM_HOME"] = str(HERE.parent)   # the checkout under test, not the one ~/.githubmaster/home.txt names (2027-01-01:
+    # a worktree's gate read the main checkout's older CONTRACT.md and failed four cases)
     entries = shelf()[0]
     names = {entry["name"] for entry in entries} | {f"ghm {verb}" for row in ghmGHM.commands() for verb in ghmGHM.verbs_of(row)} | {"none", "ghm"}
     # a clinician is a command's part (`ghm clinic --only`), not a name of its own
@@ -534,6 +571,13 @@ def selftest() -> int:
                all(found_for(vague, lambda _, said=said: said) == {**find(vague), "by": "words"} for said in (None, "", "I think you should"))),
               ("`none` is an answer: nothing is claimed", not found_for(vague, lambda _: "none")["pieces"] and not found_for(vague, lambda _: "none")["commands"])]
     sure = "stop claude from pushing to main"
+    kept = shelf_file()[0]
+    if kept:
+        kept.unlink(missing_ok=True)
+        shelf.cache_clear()
+        fresh = shelf()
+        shelf.cache_clear()
+        cases += [("the kept shelf is the one that was read", kept.is_file() and shelf() == fresh == shelf_read())]
     cases += [("a clear question never reaches it", not unsure(sure) and found_for(sure, lambda _: "ghm doctor")["by"] == "words")]
     offered = choices("stop claude from pushing to main")
     cases += [("the second reader is shown every command and the pieces nearest by words",

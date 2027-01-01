@@ -259,40 +259,12 @@ def choose(repo: Path, extra: dict, without: list, ask) -> tuple[str, list] | No
     return (name, without + left) if yes else None
 
 
-def stop_tree(job: subprocess.Popen) -> None:
-    """Stop a program and every program it started. Stopping only the installer left graphify building a huge repo
-    in the background after apply had already said STOPPED (2026-12-11)."""
-    if job.poll() is not None:
-        return
-    if os.name == "nt":
-        subprocess.run(["taskkill", "/PID", str(job.pid), "/T", "/F"], capture_output=True, timeout=60)
-    else:
-        try:
-            os.killpg(job.pid, 9)
-        except ProcessLookupError:
-            pass
-    try:
-        job.wait(timeout=60)
-    except subprocess.TimeoutExpired:
-        job.kill()
-
-
 def run_installer(command: list[str], timeout: float | None = None) -> int:
     """Run one piece's installer in a process group of its own; past the time limit (or on Ctrl+C) the whole group
     is stopped, then subprocess.TimeoutExpired (or KeyboardInterrupt) is raised. Returns the exit code."""
-    limit = INSTALL_TIMEOUT if timeout is None else timeout
-    import warmrun      # a child forked from one warm interpreter where it can be (~60 ms less a piece), in a session
-    script = warmrun.usable(command, settings_merge.unsigned(), None)   # of its own all the same; else a fresh process
-    if script and os.name != "nt":
-        return warmrun.shared().run(command, env=settings_merge.unsigned(), stdin_null=True, new_session=True,
-                                    timeout=limit).returncode
-    group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
-    job = subprocess.Popen(command, stdin=subprocess.DEVNULL, env=settings_merge.unsigned(), **group)
-    try:
-        return job.wait(timeout=limit)
-    except BaseException:
-        stop_tree(job)
-        raise
+    import warmrun      # a child forked from one warm interpreter where it can be: ~60 ms less a piece
+    return warmrun.shared().run(command, env=settings_merge.unsigned(), stdin_null=True, new_session=True,
+                                timeout=INSTALL_TIMEOUT if timeout is None else timeout).returncode
 
 
 def main(argv: list | None = None, ask=None) -> int:
@@ -366,23 +338,24 @@ def main(argv: list | None = None, ask=None) -> int:
     waits = {}              # piece -> the program it cannot be installed without: said at the end, and the rest goes on
     if (repo / RECORD).is_file():
         remember(repo, recorded, had_extra, had_without)    # one note, and a true one, even if a piece stops below
-    for at, (piece, arguments, _) in enumerate(rows):
-        sys.stdout.flush()            # the plan above prints before the installer's own lines, piped or not (Windows)
-        try:                          # no installer asks anything: one that reads stdin, or never ends, stops here
-            code = run_installer([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments])
-        except subprocess.TimeoutExpired:
-            remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)
-            raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds, so it was stopped with "
-                             f"every program it started. {at} of {how_many(len(rows))} installed. Run its install.py "
-                             "yourself to see what it waits for.") from None
-        lacks = [name for name in ready.missing([piece])] if code else []
-        if lacks:                     # until 2026-12-26 one missing program left the other pieces of the stack out too
-            waits[piece.rsplit("/", 1)[-1]] = lacks[0]
-            continue
-        if code:
-            remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)    # so the doctor names what is missing
-            raise SystemExit(f"STOPPED at {piece}: {at} of {how_many(len(rows))} installed. Fix what it says and run "
-                             "this again; nothing is installed twice.")
+    with settings_merge.keeping(repo):
+        for at, (piece, arguments, _) in enumerate(rows):
+            sys.stdout.flush()            # the plan above prints before the installer's own lines, piped or not (Windows)
+            try:                          # no installer asks anything: one that reads stdin, or never ends, stops here
+                code = run_installer([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments])
+            except subprocess.TimeoutExpired:
+                remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)
+                raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds, so it was stopped with "
+                                 f"every program it started. {at} of {how_many(len(rows))} installed. Run its install.py "
+                                 "yourself to see what it waits for.") from None
+            lacks = [name for name in ready.missing([piece])] if code else []
+            if lacks:                     # until 2026-12-26 one missing program left the other pieces of the stack out too
+                waits[piece.rsplit("/", 1)[-1]] = lacks[0]
+                continue
+            if code:
+                remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)    # so the doctor names what is missing
+                raise SystemExit(f"STOPPED at {piece}: {at} of {how_many(len(rows))} installed. Fix what it says and run "
+                                 "this again; nothing is installed twice.")
     remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)
     settings_merge.name_in_readme(repo, RECORD, "applyGHM.py")
     if waits:
@@ -481,19 +454,9 @@ def selftest() -> int:
         except (OSError, ValueError):
             pid = 0
             problems.append("the test installer never started its own program")
-        if pid:
-            time.sleep(0.5)
-            if os.name == "nt":
-                alive = str(pid) in subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True,
-                                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
-            else:
-                try:
-                    os.kill(pid, 0)
-                    alive = not Path(f"/proc/{pid}/stat").is_file() or ") Z " not in Path(f"/proc/{pid}/stat").read_text()
-                except ProcessLookupError:
-                    alive = False
-            if alive:
-                problems.append("a program the installer started kept running after the installer was stopped")
+        import warmrun
+        if pid and warmrun.running(pid):
+            problems.append("a program the installer started kept running after the installer was stopped")
         if run_installer([sys.executable, "-c", "raise SystemExit(3)"]) != 3:
             problems.append("an installer's exit code was not returned")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, contextlib.redirect_stdout(said):
@@ -514,6 +477,15 @@ def selftest() -> int:
         main([str(bad), "safe", "--plan"]), main([str(bad), "safe"])
         if "STACK OK" not in said.getvalue() or "WARNING: settings.local.json sets disableAllHooks" not in said.getvalue():
             problems.append("a BOM + CRLF local file was refused, or disableAllHooks went unsaid")
+        hooks = bad / ".claude" / "hooks"
+        mine, theirs = [path for path in sorted(hooks.glob("*.py")) if path.name != "hookkit.py"][:2]
+        for path in (mine, theirs):
+            path.write_text("# the owner's\n", encoding="utf-8")
+        (hooks / "kept-local.txt").write_text(f"# mine\n{mine.name} 000000000000 plain words\n", encoding="utf-8")
+        said.seek(0), said.truncate()
+        main([str(bad)])
+        if mine.read_text(encoding="utf-8") != "# the owner's\n" or f"KEPT {mine.name}: " not in said.getvalue() or theirs.stat().st_size < 99:
+            problems.append("a hook copy kept-local.txt names was written over or kept without a word, or one it does not name was left")
         out.mkdir(), (Path(tmp) / "link").mkdir()
         try:
             (Path(tmp) / "link" / ".claude").symlink_to(out)

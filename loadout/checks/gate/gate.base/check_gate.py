@@ -19,7 +19,7 @@
                   gate), the gate fails, since the commit would hold what it did not pass (2026-12-15: a stash
                   run beside the gate made an empty commit).
     --list        prints the commands.
-    --guard       PreToolUse hook (Bash, installed with --commits): exit 2 for a command that lets a commit skip the git
+    --guard       PreToolUse hook (Bash, PowerShell, Monitor; installed with --commits): exit 2 for a command that lets a commit skip the git
                   hook: commit/merge --no-verify (or a prefix), commit -n (also -anm), core.hooksPath set by -c,
                   GIT_CONFIG_* or `git config`, commit-tree / update-ref HEAD, or a write to .githooks/.
     --selftest    on a throwaway repo: a clean tree is silent; a new dirty state is sent once; the same state again
@@ -606,7 +606,7 @@ def main() -> int:
     if "--guard" in sys.argv:
         given = event.get("tool_input")             # a bare string (a malformed event) is read as the command: refused, not a crash
         command = given.get("command") if isinstance(given, dict) else given if isinstance(given, str) else ""
-        why = refuses(str(command or "")) if event.get("tool_name") == "Bash" else ""
+        why = refuses(str(command or "")) if event.get("tool_name") in ("Bash", "PowerShell", "Monitor") else ""
         print(f"[check_gate] Refused: {why}; the commit would skip {CHECKS}." * bool(why), file=sys.stderr)
         return 2 if why else 0
     # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,

@@ -857,7 +857,9 @@ def meter_rows(repo: Path, runs: int = 5, keep=None, between=None):
                                             "timeout": slot.get("timeout", 600)}]}
                         settings.setdefault("hooks", {}).setdefault(slot["event"], []).append(
                             {"matcher": slot["matcher"], **group} if slot.get("matcher") else group)
-            env = dict(os.environ, CLAUDE_PROJECT_DIR=work.as_posix())
+            # GHM_NO_UPLOAD: unsaved.push finds the real checkout from this copy of it. Timed as part of the switchboard, its
+            # SessionEnd put the owner's unfinished files on the branch of an open pull request (2026-12-31)
+            env = dict(os.environ, CLAUDE_PROJECT_DIR=work.as_posix(), GHM_NO_UPLOAD="1")
             for event, tool in METERED:
                 payload = json.dumps(event_payload(work, event, tool))
                 for group in settings.get("hooks", {}).get(event, []):
@@ -940,9 +942,9 @@ pathlib.Path.write_text = _crlf
 """
 
 
-def crlf_selftests() -> int:
-    """--selftests again in a child whose Path.write_text (and every selftest's it starts: PYTHONPATH carries a
-    sitecustomize) writes Windows newlines. A Linux run of it would have caught deep.check's \\r\\r\\n bug.
+def crlf_selftests(*which: str) -> int:
+    """--selftests again (WHICH: --one NAME, --changed) in a child whose Path.write_text (and every selftest's it starts:
+    PYTHONPATH carries a sitecustomize) writes Windows newlines. A Linux run of it would have caught deep.check's \\r\\r\\n bug.
     Not reached: children started with -S (they load no sitecustomize), and a sitecustomize of the machine's own,
     which this one hides; the run says so first."""
     import importlib.util
@@ -952,7 +954,7 @@ def crlf_selftests() -> int:
     with tempfile.TemporaryDirectory(prefix="ghm-crlf-") as site:
         Path(site, "sitecustomize.py").write_text(CRLF_SITE, encoding="utf-8", newline="\n")
         env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [site, os.environ.get("PYTHONPATH")]))}
-        return subprocess.run([sys.executable, "-B", __file__, "--selftests"], env=env).returncode
+        return subprocess.run([sys.executable, "-B", __file__, "--selftests", *which], env=env).returncode
 
 
 CHANGED: set | None = None     # --changed: the repo-relative files the working tree touches; None runs everything
@@ -991,6 +993,16 @@ def touched_selftest() -> bool:
              (setup, {"README.md"}, False), (preset, {"loadout/kits/guide/README.md"}, False),
              (G / "settings_merge.py", {"loadout/presetGHM.txt"}, False)]
     bad = [f"{path.name} with {sorted(changed)}" for path, changed, want in cases if touched(path, changed) != want]
+    said = verdict([("a.py", False), ("b.py", True)])      # a red names the command that runs it alone
+    bad += ["a red with no command to run it alone"] * (len(said) != 3 or '--selftests' not in said[1] or '--one a.py' not in said[1])
+    # --crlf hands on --one (it ran all 863 until 2026-12-31), and a name nothing has is refused, not SELFTESTS OK (0)
+    import warmrun
+    with tempfile.TemporaryDirectory(prefix="one-home-") as home:
+        done = warmrun.limited([sys.executable, "-B", __file__, "--selftests", "--crlf", "--one", "nobody.py"], 120, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, env={
+                                   **os.environ, "HOME": home, "USERPROFILE": home, "TMPDIR": os.path.realpath(home)})      # each run nests its temp folder behind one more link
+        bad += ["--one, which wrote over the full run's times"] * bool(list(Path(home).rglob("selftest-seconds.json")))
+    bad += [f"--crlf --one, which said {(done.stdout + done.stderr)[-200:]!r}"] * (done.returncode != 2 or "no check is named 'nobody.py'" not in done.stdout)
     for line in bad:
         print("  touched wrong: " + line)
     return not bad
@@ -1158,8 +1170,8 @@ def selftests_in() -> list[tuple[str, bool]]:
                                    ("hooks_selftest", "checkup hook paths")))]
     inproc = [("bench arms `<preset>@<KEY>=<value>` and `<preset>+<piece>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
               ("bench --incidents rows", incidents_selftest),
-              ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
-              ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
+              ("bench --exam with nothing to pay with", unpaid_selftest), ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
+              ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --exam a refused session", refused_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
               ("bench --rent, --startload", rent_selftest), ("bench --favourites", favourites_selftest), ("bench --hindsight", hindsight_selftest),
               ("no piece makes a repo that is no folder", stray_selftest), ("bench --odds", odds_selftest),
               ("bench --power", power_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
@@ -1215,9 +1227,10 @@ def selftests_in() -> list[tuple[str, bool]]:
     if inproc_ok is None:
         inproc_ok = [held_up(check) for check in inproc]
     ran = [done_by[path] for path in paths]
-    try:
-        took_file.parent.mkdir(parents=True, exist_ok=True)
-        took_file.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
+    try:                    # a full run's times alone: `--one` beside a full run left a file that held one test, or none
+        if CHANGED is None and not ONLY:
+            took_file.parent.mkdir(parents=True, exist_ok=True)
+            took_file.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
     except OSError:
         pass
     for i, (path, done) in enumerate(ran):
@@ -1554,6 +1567,33 @@ def forget_session(session_id) -> None:
             pass
 
 
+NO_CREDIT = "Credit balance is too low"
+
+
+def unpaid(done) -> str:
+    """Why this session could not be paid for (the API key is out of credit, or an agent's cap refused it, paid.py), or "".
+    Nothing was asked, so there is no row to write: on 2027-01-01 an empty key left 59 rows that read as wrong answers."""
+    found = re.search(r"^(CAP REACHED|NO CREDIT)[^\n]*", done.stderr or "", re.M) if done.returncode == 3 else None
+    if found:
+        return found[0]
+    for line in reversed((done.stdout or "").splitlines()):
+        if line.startswith("{") and '"result"' in line:
+            try:
+                said = json.loads(line)
+            except ValueError:
+                continue
+            if said.get("type") == "result":
+                return f"NO CREDIT: {NO_CREDIT}; no row written" if str(said.get("result") or "").startswith(NO_CREDIT) else ""
+    return ""
+
+
+def unpaid_selftest() -> bool:
+    done = lambda code, out="", err="": subprocess.CompletedProcess([], code, out, err)
+    said = lambda text: json.dumps({"type": "result", "result": text})
+    return (unpaid(done(3, err="CAP REACHED: $40 of $40")).startswith("CAP REACHED") and unpaid(done(1, said(NO_CREDIT + " · Add funds"))) != ""
+            and unpaid(done(0, said("the page says: " + NO_CREDIT))) == "" == unpaid(done(0, said("42"))) == unpaid(done(1)))
+
+
 def paid_purse():
     """The spend book a capped runner named in the environment (seriesGHM.Purse), or None for an ordinary run."""
     if not os.environ.get("GHM_PURSE"):
@@ -1603,6 +1643,14 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         timeout=7200 if build else 1800,
         env={k: v for k, v in {**os.environ, **(env or {})}.items() if not k.startswith("GHM_PURSE")},
         stdin=subprocess.DEVNULL, **CHILD, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if done.returncode == 3 and "CAP REACHED" in done.stderr:   # the launcher's `claude` started nothing: not a run,
+        print(done.stderr.strip()[-300:], file=sys.stderr)       # and a row of it would read as a WRONG answer at $0
+        raise SystemExit(3)
+    if unpaid(done):
+        if grant:
+            purse.settle(grant[0], 0)
+        print(unpaid(done), file=sys.stderr)
+        raise SystemExit(3)
     seconds = round(time.time() - start)
     kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}-{os.getpid()}.jsonl"
     kept.parent.mkdir(exist_ok=True)       # the whole stream, so a failed or odd row can be decoded afterwards
@@ -2182,6 +2230,24 @@ def exam_setup(copy: Path, command: str, folder: Path) -> str:
     return "" if done.returncode == 0 else ((done.stdout + done.stderr).strip()[-400:] or f"exit {done.returncode}")
 
 
+def refused_selftest() -> bool:
+    """A session the spend cap refused ends the exam there: no answer comes back to be graded or written down."""
+    run, paid = subprocess.run, os.environ.pop("GHM_PURSE", None)
+    def refused(args, **how):
+        return subprocess.CompletedProcess(args, 3, "", "CAP REACHED: $40.00 of $40.00 spent or held")
+    subprocess.run = refused
+    try:
+        with tempfile.TemporaryDirectory(prefix="refused-test-", ignore_cleanup_errors=True) as tmp:
+            exam_ask(Path(tmp), "x", "none")
+    except SystemExit as stop:
+        return stop.code == 3
+    finally:
+        subprocess.run = run
+        if paid:
+            os.environ["GHM_PURSE"] = paid
+    return False
+
+
 def setup_selftest() -> bool:
     """A question's `setup` runs in its copy before the session (the grade sees what it made), a script beside the
     sheet is found by its name, and a setup that fails refuses the exam (exit 2) with no session asked."""
@@ -2204,10 +2270,12 @@ def setup_selftest() -> bool:
             bad = exam(repo, {"_dir": str(side), "q": [{"id": "f", "build": True, "ask": "x", "key": key,
                                                          "setup": "python -c \"raise SystemExit(3)\""}]},
                        "none", Path(tmp) / "exams.txt", ask=work, quiet=True, arm="bare")
+            exam(repo, {"_dir": str(side), "q": [{"id": "n", "ask": "x", "key": "python -c \"print()\"", "pick": "^at (x)$"}]},
+                 "none", Path(tmp) / "exams.txt", ask=work, quiet=True, arm="bare")     # no truth: a row, not a crash
             rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
         finally:
             USAGE = kept
-    return good == 0 and bad == 2 and asked == [True] and [r.get("verdict") for r in rows] == ["RIGHT"]
+    return good == 0 and bad == 2 and asked == [True, False] and [r.get("verdict") for r in rows] == ["RIGHT", "NO KEY"]
 
 
 def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
@@ -2453,7 +2521,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        **({"fresh_hop": True} if phase.get("hop") else {}),
                        **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
                        **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
-                       **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
+                       **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in (truth or "") else {}),
                        **({"key_fail": failed} if q.get("build") and failed else {}),
                        **grade, **phase.get("usage", {})}
                 if "key_fail" in row:        # what the rest of the row leaves of 1900: Read cuts a line at 2000
@@ -2863,6 +2931,9 @@ def armer_selftest() -> bool:
             and "CRASHED on 3 of 3" in found["crasher"] and all("ARMED" in line for line in twice) and not left)
 
 
+BUILDING = re.compile(r"\b(rebuilding|being built) in the background\b")      # graph_fresh.py's passing line
+
+
 def start_bytes(repo: Path) -> dict:
     """What a workspace's own files put in front of every session, in bytes, counted with no session: what its
     SessionStart hooks print, the name and description line of each skill the model is shown (`model_skills`: one
@@ -2877,6 +2948,8 @@ def start_bytes(repo: Path) -> dict:
     # Settled means the same BYTES, not only the same size: the prompt cache keeps a prefix only while it is identical,
     # so a counter or a clock in start text makes every session pay for all that follows it again (cache writes cost
     # 1.25x, reads 0.1x). A hook still printing something new after 10 starts is named in `unstable`.
+    # Nor is it settled while a hook says its index is still building: on a busy PC two starts say so alike, and
+    # spark-long read 2,731 for its 2,582 (2027-01-01).
     before: list = []
     hooks = run_hooks(repo, "SessionStart", texts=before)[1]
     for _ in range(10):
@@ -2884,9 +2957,10 @@ def start_bytes(repo: Path) -> dict:
         now: list = []
         hooks = run_hooks(repo, "SessionStart", texts=now)[1]
         settled, unstable, before = now == before, [c for (c, a), (_, b) in zip(now, before) if a != b], now
+        settled = settled and not any(BUILDING.search(said) for _, said in now)
         if settled:
             break
-    skills = sum(skill_bytes(head) for head in model_skills(repo).values())
+    skills =sum(skill_bytes(head) for head in model_skills(repo).values())
     # each subagent's name and description is in the Agent tool's listing at every start, as a skill's is in the skill list
     agents = sum(skill_bytes(match.group(1)) for page in sorted((repo / ".claude" / "agents").glob("*.md"))
                  if (match := re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)))
@@ -2897,21 +2971,13 @@ def start_bytes(repo: Path) -> dict:
             "total": hooks + skills + agents + rules + claude, "unstable": [] if settled else unstable}
 
 
-def lacking(pieces: list) -> list[str]:
-    """The programs these preset pieces run that are not on this PC."""
-    sys.path.insert(0, str(G))
-    import readyGHM
-    return sorted(readyGHM.missing([piece.split()[0] for piece in pieces])) if pieces else []
-
-
 NOT_APPLIED = "could not be applied here"      # a preset whose installer stopped: not measured
-NOT_JUDGED = "not judged here"                  # one over its budget for want of a program no stand-in is made for: no fault
 
 
 def startgate(names: list[str] | None = None, apply=None, known: dict | None = None) -> tuple[list[str], list[str]]:
-    """(lines, faults): each preset applied to a throwaway repo and its `start_bytes` set against the budget its json
-    names (`"start_bytes": N`; ticket 19, card 011). A preset over its budget is a fault; one with no budget is
-    listed with what it measures, so a budget can be written from a number. No session, no tokens.
+    """(lines, faults): each preset applied to a throwaway repo and measured, beside the size on record in its json
+    (`"start_bytes": N`). Growth is shown and is no fault: the limits are deleted (Max, 2027-01-01), on the word that
+    sessions stay conservative by themselves. Start text that changes at every start is a fault. No session, no tokens.
     A program a piece needs and this machine lacks (rtk, graphify) gets a stand-in that does nothing, so the preset is
     still laid and measured without what that program would say. Until 2026-12-29 the proof said ok over 1 preset of 20
     here: the others stopped at the missing program and were only mentioned.
@@ -2921,8 +2987,11 @@ def startgate(names: list[str] | None = None, apply=None, known: dict | None = N
     tool = preset_tool()
     apply, known = apply or tool.apply, tool.presets() if known is None else known
     lines, faults, unmeasured = [], [], []
-    with lent_programs() as lent:
-        startgate_each(names or sorted(known), apply, known, lines, faults, unmeasured)
+    lent: list = []
+    for name in names or sorted(known):      # each with the stand-ins its own pieces need, and no other
+        with lent_programs(known.get(name, {}).get("pieces", [])) as gone:
+            startgate_each([name], apply, known, lines, faults, unmeasured)
+        lent += [program for program in gone if program not in lent]
     if lent:
         lines.append(f"not on this machine, stood in for: {', '.join(lent)}; what they would add at a start is not counted")
     tried = sum(name in known for name in names or known)
@@ -2931,12 +3000,19 @@ def startgate(names: list[str] | None = None, apply=None, known: dict | None = N
 
 
 @contextlib.contextmanager
-def lent_programs():
-    """ghmGHM.stand_ins on PATH while the block runs, a real program still first. Yields the names this machine lacks."""
+def lent_programs(pieces: list):
+    """ghmGHM.stand_ins on PATH while the block runs, for the programs PIECES run; a real program is still first. Yields
+    the names this machine lacks. Lending every program made the doctor report the stand-in `hc` as a program nothing
+    guards: 205 bytes more at the start of each preset without that guard, and three over their budget (2027-01-01)."""
     import ghmGHM
-    path, gone = os.environ.get("PATH", ""), [name for name in ghmGHM.ready_tool().PROGRAMS if not shutil.which(name)]
+    ready = ghmGHM.ready_tool()
+    needed = ready.needs([piece.split()[0] for piece in pieces])
+    path, gone = os.environ.get("PATH", ""), [name for name in needed if not shutil.which(name)]
     with tempfile.TemporaryDirectory(prefix="stand-ins-", ignore_cleanup_errors=True) as tmp:
         os.environ["PATH"] = ghmGHM.stand_ins(Path(tmp))
+        for name in set(ready.PROGRAMS) - set(needed):
+            for file in (name, f"{name}.bat"):
+                (Path(tmp) / file).unlink(missing_ok=True)
         try:
             yield gone
         finally:
@@ -2979,22 +3055,15 @@ def startgate_each(names, apply, known: dict, lines: list, faults: list, unmeasu
                 os.close(kept_err)
                 os.close(quiet)
                 heard.close()
-            parts, budget = start_bytes(repo), known.get(name, {}).get("start_bytes")
+            parts, record = start_bytes(repo), known.get(name, {}).get("start_bytes")
         said = (f"{name:22} {parts['total']:>7,} bytes (hooks {parts['hooks']:,}, skills {parts['skills']:,}, agents {parts['agents']:,}, "
                 f"rules {parts['rules']:,}, CLAUDE.md {parts['claude_md']:,})")
         for command in parts["unstable"]:
             faults.append(f"{name}: a start hook prints different bytes at every start, so no session can reuse the cached "
                           f"prefix after it: {command[:90]}")
-        if budget is None:
-            lines.append(said + " | no budget set")
-        elif parts["total"] > budget and (absent := lacking(known[name].get("pieces", []))):
-            # its start text says so, in a few hundred bytes that a PC with the program never reads (2026-12-26)
-            lines.append(said + f" | {NOT_JUDGED}: {', '.join(absent)} is not installed")
-        elif parts["total"] > budget:
-            lines.append(said + f" | OVER its budget of {budget:,} by {parts['total'] - budget:,}")
-            faults.append(f"{name}: {parts['total']:,} start bytes, {parts['total'] - budget:,} over its budget of {budget:,}")
-        else:
-            lines.append(said + f" | within its budget of {budget:,}")
+        grown = parts["total"] - (record or 0)
+        lines.append(said + (" | no size on record" if record is None else f" | {grown:,} more than the {record:,} on record"
+                             if grown > 0 else f" | {record:,} on record"))
 
 
 def startgate_verdict(lines: list[str], faults: list[str]) -> tuple[str, int]:
@@ -3002,15 +3071,12 @@ def startgate_verdict(lines: list[str], faults: list[str]) -> tuple[str, int]:
     (its last line) and names the presets that could not be applied and the programs that were stood in for, so an
     `ok` is never read as "all of them, as on a machine that has every program" (2026-12-26: verify's start proof said ok
     after measuring 1 of 20, on a machine with no rtk and no graphify). Exit 1 on a fault, and when not one preset was
-    measured: a proof that looked at nothing proves nothing. NOT_JUDGED lines are counted too: each is a budget that
-    was not held, its bytes printed."""
+    measured: a proof that looked at nothing proves nothing."""
     counted = re.match(r"measured (\d+) of (\d+) presets(?:; NOT measured: (.+))?$", lines[-1] if lines else "")
     done, tried, left = (int(counted[1]), int(counted[2]), counted[3] or "") if counted else (0, 0, "")
     lent = [found[1] for found in (re.match(r"not on this machine, stood in for: ([^;]+);", line) for line in lines) if found]
     stood = len(lent[0].split(", ")) if lent else 0
-    unjudged = sum(f" | {NOT_JUDGED}: " in line for line in lines)
     said = (f"STARTGATE: {done} of {tried} presets measured, {tried - done} {NOT_APPLIED}" + (f" ({left})" if left else "")
-            + (f", {unjudged} {NOT_JUDGED}" if unjudged else "")
             + (f", stood in for {stood} program{'' if stood == 1 else 's'} this machine lacks ({lent[0]})" if lent else ""))
     if faults:
         return said + f", {len(faults)} fault{'' if len(faults) == 1 else 's'} above", 1
@@ -3050,7 +3116,7 @@ def child_selftest() -> bool:
 
 
 def startgate_selftest() -> bool:
-    """A made-up repo whose every part has a known size; a preset over, one within and one without a budget."""
+    """A made-up repo whose every part has a known size; a preset grown, one not and one with no size on record."""
     with tempfile.TemporaryDirectory(prefix="startgate-test-", ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp)
         for path, text in ((".claude/hooks/say.py", "print('x' * 99)"), (".claude/skills/a/SKILL.md", '---\nname: "a"\ndescription: "twelve chars"\nother: 1\n---\nbody ' * 1 + "y" * 500),
@@ -3070,6 +3136,10 @@ def startgate_selftest() -> bool:
         first = start_bytes(repo)["hooks"]
         (repo / ".claude" / "hooks" / "say.py").write_text("import time\nprint(time.time_ns())\n", encoding="utf-8")   # a clock
         clock = start_bytes(repo)["unstable"]
+        (repo / ".claude" / "hooks" / "say.py").write_text(      # a slow build: the same passing line at two starts (3 runs each)
+            "import pathlib\nm = pathlib.Path(__file__).with_name('built')\nn = len(m.read_text()) if m.exists() else 0\n"
+            "print('x' * 99 if n > 5 else 'The code graph is rebuilding in the background (a.py changed)')\nm.write_text('.' * (n + 1))\n", encoding="utf-8")
+        built = start_bytes(repo)["hooks"]
     made = lambda name, repo: (repo / "CLAUDE.md").write_text("q" * 300, encoding="utf-8")  # noqa: E731
 
     def stopped() -> list:                       # a preset that cannot be laid is counted out by name, not passed over
@@ -3078,6 +3148,16 @@ def startgate_selftest() -> bool:
                 raise SystemExit("STOPPED at a piece")
         return startgate(["goes", "stops"], apply=halts, known={"goes": {}, "stops": {}})[0]
     lines, faults = startgate(["over", "within", "open"], apply=made, known={"over": {"start_bytes": 299}, "within": {"start_bytes": 300}, "open": {}})
+    from unittest import mock
+    import ghmGHM                                # a stand-in is lent for a piece that runs the program, and to no other preset
+    ready, found = ghmGHM.ready_tool(), {}
+    with mock.patch.dict(ready.PROGRAMS, {"ghm-made-up": (None, "", [])}), mock.patch.dict(ready.NEEDS, {"made.up": ["ghm-made-up"]}):
+        for name, pieces in (("none", []), ("needs it", ["made.up"])):
+            with lent_programs(pieces) as gone:
+                found[name] = (bool(shutil.which("ghm-made-up")), "ghm-made-up" in gone)
+    if found != {"none": (False, False), "needs it": (True, True)}:
+        print(f"stand-ins lent to the wrong preset: {found}", file=sys.stderr)
+        return False
 
     def stops(name, repo):      # an installer that says why on stderr and stops, as rtk.base does where rtk is not installed
         if name == "within":
@@ -3091,21 +3171,23 @@ def startgate_selftest() -> bool:
     # the wire from the verdict to what --startgate prints and returns: a preset that is not there, so nothing is applied
     wired = subprocess.run([sys.executable, "-B", __file__, "--startgate", "no-such-preset"], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=300)
-    return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "agents": 7 + 19, "rules": 40, "claude_md": 7, "total": 209,
+    return (first == built == 100 and parts == {"hooks": 100, "skills": 9 + 27, "agents": 7 + 19, "rules": 40, "claude_md": 7, "total": 209,
                                          "unstable": []} and listed == ["a"] and len(clock) == 1 and "say.py" in clock[0]
-            and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
-            and "within its budget of 300" in lines[1] and "no budget set" in lines[2] and stopped()[-1] == "measured 1 of 2 presets; NOT measured: stops"
+            and faults == [] and "| 1 more than the 299 on record" in lines[0]
+            and "| 300 on record" in lines[1] and "no size on record" in lines[2] and stopped()[-1] == "measured 1 of 2 presets; NOT measured: stops"
             # the proof's last line is made from that count; a preset that could not be applied is named, on its own line
             # with what its installer said; a run that measured nothing is not an ok; the programs stood in for are said
-            and bare(startgate_verdict(lines, faults)) == ("STARTGATE: 3 of 3 presets measured, 0 could not be applied here, 1 fault above", 1)
+            and bare(startgate_verdict(lines, faults)) == ("STARTGATE: 3 of 3 presets measured, 0 could not be applied here", 0)
+            and bare(startgate_verdict(lines, ["x: a start hook prints different bytes"])) == (
+                "STARTGATE: 3 of 3 presets measured, 0 could not be applied here, 1 fault above", 1)
             and bare(startgate_verdict(*part)) == ("STARTGATE: 1 of 2 presets measured, 1 could not be applied here (stop)", 0)
             and part[0][1].startswith(f"{'stop':22} {NOT_APPLIED}: STOPPED at kits/made/up")
             and part[0][1].endswith("STOPPED at kits/made/up: fix what it says | it said: REFUSED: made-up.base needs a tool")
             and bare(startgate_verdict(*none)) == ("STARTGATE: 0 of 1 presets measured, 1 could not be applied here (stop): nothing was measured", 1)
-            and startgate_verdict(["x  300 bytes | not judged here: python is not installed", part[0][1],
+            and startgate_verdict([part[0][1],
                                    "not on this machine, stood in for: rtk, graphify; what they would add at a start is not counted",
                                    "measured 1 of 2 presets; NOT measured: stop"], []) == (
-                "STARTGATE: 1 of 2 presets measured, 1 could not be applied here (stop), 1 not judged here, stood in for 2 programs this machine lacks (rtk, graphify)", 0)
+                "STARTGATE: 1 of 2 presets measured, 1 could not be applied here (stop), stood in for 2 programs this machine lacks (rtk, graphify)", 0)
             and startgate_verdict(["not on this machine, stood in for: rtk; what they would add at a start is not counted", "measured 1 of 1 presets"], []) == (
                 "STARTGATE: 1 of 1 presets measured, 0 could not be applied here, stood in for 1 program this machine lacks (rtk)", 0)
             and startgate_verdict([], []) == ("STARTGATE: 0 of 0 presets measured, 0 could not be applied here: nothing was measured", 1)
@@ -3739,10 +3821,12 @@ def meter_selftest() -> bool:
         repo = Path(folder) / "repo"
         (repo / ".claude/hooks").mkdir(parents=True)
         (repo / ".claude/hooks/say.py").write_text("print('said')\n", encoding="utf-8")
+        (repo / ".claude/hooks/end.py").write_text("import os\nprint(os.environ.get('GHM_NO_UPLOAD'))\n", encoding="utf-8")
         shell = 'F="$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"; [ -f "$F" ] && python -S -B "$F" || true'
         plain = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'
         (repo / ".claude/settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
-            {"type": "command", "command": shell}, {"type": "command", "command": plain}]}]}}), encoding="utf-8")
+            {"type": "command", "command": shell}, {"type": "command", "command": plain}]}], "SessionEnd": [{"hooks": [
+                {"type": "command", "command": plain.replace("say.py", "end.py")}]}]}}), encoding="utf-8")
         subprocess.run(["git", "init", "-q", "--template=", str(repo)], check=True, capture_output=True)
         subprocess.run(["git", *NOMACHINE, "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(repo), "add", "."],
                        check=True, capture_output=True)
@@ -3754,7 +3838,11 @@ def meter_selftest() -> bool:
                                                    "capture_output=True, text=True).stdout)\n", encoding="utf-8")
         (repo / "new.txt").write_text("not committed\n", encoding="utf-8")
         rows = [line for line in meter(repo, runs=1) if line.startswith("| Stop |")]
-        said = [row["size"] for row in meter_rows(repo, 1) if row["event"] == "Stop"]
+        timed = meter_rows(repo, 1)
+        said = [row["size"] for row in timed if row["event"] == "Stop"]
+        if [row["size"] for row in timed if row["event"] == "SessionEnd"] != [len("1\n")]:
+            print("a hook that is only timed was not told to upload nothing", file=sys.stderr)
+            return False
         kept = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True).stdout.splitlines()
         if set(said) != {len("edited\n")} or branch() != landed or len(kept) != 2:
             print(f"the meter's copy should hold the edits and nothing uncommitted (sizes {said}), and leave the repo as it was: {kept}",
@@ -4998,7 +5086,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--armer", action="store_true", help="armed and starved: each saver's hook is handed a planted waste of "
                     "the kind it claims to fix and a quiet case; it must act on the first and not on the second. No tokens")
     ap.add_argument("--startgate", nargs="*", metavar="PRESET", help="what each preset's own files put in front of every session, "
-                    "in bytes, against the budget its json names (`start_bytes`); every preset when none is named. No tokens")
+                    "in bytes, beside the size on record in its json (`start_bytes`; no limit); every preset when none is named. No tokens")
     ap.add_argument("--budgeted", action="store_true", help="with --startgate and no names: only the presets that set "
                     "`start_bytes` (12, about 2 minutes; every preset is 217 and half an hour). verifyGHM runs this")
     ap.add_argument("--paired", nargs=2, metavar=("ARM", "OTHER"), help="did ARM answer better than OTHER on the same frozen "
@@ -5125,10 +5213,23 @@ def selftests_main() -> int:
         print("".join(line + "\n" for line in scarsGHM.saw(tests, G.parent)), end="")
     # The verdict last, naming what failed: a session that read `--selftests | tail -5` saw five ok lines and
     # tail's exit code, not line 215's FAILED, and reported a broken rent_selftest as passing (wide-resume, 2026-11-30).
+    if ONLY and not tests:
+        print(f"REFUSED: no check is named {ONLY!r} (a script's path from the repo, or a label the full run prints)")
+        return 2
+    print("\n".join(verdict(tests)))
+    return int(not all(ok for _, ok in tests))
+
+
+def verdict(tests: list) -> list[str]:
+    """selftests_main's last lines. Under a full run's reds, the command that runs one alone: a session rebuilt that by
+    hand for a week without knowing it was here (2026-12-31)."""
     failed = [path for path, ok in tests if not ok]
-    print(f"SELFTESTS FAILED ({len(failed)} of {len(tests)}): {'; '.join(failed)}" if failed
-          else f"SELFTESTS OK ({len(tests)})")
-    return 0 if not failed else 1
+    if not failed:
+        return [f"SELFTESTS OK ({len(tests)})"]
+    crlf = " --crlf" * (Path.write_text.__name__ == "_crlf")
+    alone = [f"  python -B workshop/bench/benchGHM.py --selftests{crlf} --one {shlex.quote(path)}" for path in failed]
+    return [*(["one alone, on the same machine:", *alone] if len(tests) > 1 else []),
+            f"SELFTESTS FAILED ({len(failed)} of {len(tests)}): {'; '.join(failed)}"]
 
 
 def prove_all(a) -> int:
@@ -5291,7 +5392,7 @@ def main() -> int:
     global ONLY
     ONLY = a.one
     if a.selftests and a.crlf:
-        return crlf_selftests()
+        return crlf_selftests(*["--changed"] * a.changed, *["--one", a.one] * bool(a.one))
     if a.selftests:
         return selftests_main()
     if a.stack:

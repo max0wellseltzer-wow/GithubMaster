@@ -121,7 +121,8 @@ def save_staged(top: str, push: bool = True) -> str:
 
 
 def where(top: str) -> str:
-    """At start: the autosaved work this checkout has on top, and what only origin/<branch> has."""
+    """At start: the autosaved work this checkout has on top, and what only origin/<branch> has. In words the owner can be
+    told as they are: a test session had to translate "WIP commit(s) on top of ... fold them" first (2026-12-24)."""
     branch = kit.git(top, "branch", "--show-current").strip()
     if not branch.startswith("claude/"):
         return ""
@@ -132,15 +133,16 @@ def where(top: str) -> str:
             break
         mine += 1
     if mine:
-        said.append(f"{mine} autosave WIP commit(s) on top of {branch}: keep them, or fold them into one real commit")
+        said.append(f"The newest work on {branch} was saved automatically, not committed by hand (automatic saves: {mine}). "
+                    "Keep those saves as they are, or join them into one commit with a proper message.")
     remote = f"origin/{branch}"
     if kit.git(top, "rev-parse", "-q", "--verify", f"refs/remotes/{remote}").strip():
         ahead = [x for x in kit.git(top, "log", "--format=%s", f"HEAD..{remote}").splitlines()]
         saved = [x for x in ahead if x.startswith("wip(autosave): ")]
         if saved:
-            said.append(f"{remote} holds {len(ahead)} commit(s) this checkout lacks, {len(saved)} of them autosaved "
-                        f"work from an earlier container: `git merge --ff-only {remote}` brings them back")
-    return "[savepoint.autosave] " + "; ".join(said) + "." if said else ""
+            said.append(f"Work from an earlier session is saved online ({remote}) and not in this folder: {len(ahead)} commit(s), "
+                        f"automatic saves among them: {len(saved)}. To bring it back: `git merge --ff-only {remote}`")
+    return "Autosave: " + " ".join(said) if said else ""
 
 
 def save(path: str, push: bool = True) -> str:
@@ -272,14 +274,15 @@ def stop_and_start_selftest() -> list:
     bad += ["a staged secret was committed"] * (save_staged(t, push=False) != "refused")
     kit.git(top, "reset", "-q", "id_rsa")
     said = str(reply({"hook_event_name": "SessionStart", "cwd": t}))
-    bad += [f"start did not count this branch's autosaves: {said}"] * ("1 autosave WIP commit" not in said)
+    bad += [f"start did not count this branch's autosaves: {said}"] * ("saved automatically" not in said or "automatic saves: 1)" not in said)
     # a reclaimed container: the remote branch holds autosaves this fresh checkout lacks
     tip = kit.git(top, "rev-parse", "HEAD").strip()
     kit.git(top, "update-ref", "refs/remotes/origin/claude/y", tip)
     kit.git(top, "reset", "-q", "--hard", "HEAD~1")
     said = where(t)
     bad += [f"start did not point at the remote's autosaved work: {said}"] * (
-        "origin/claude/y holds 1 commit" not in said or "merge --ff-only origin/claude/y" not in said)
+        "(origin/claude/y) and not in this folder: 1 commit(s), automatic saves among them: 1." not in said
+        or "`git merge --ff-only origin/claude/y`" not in said)
     return bad
 
 
