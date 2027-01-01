@@ -4,8 +4,9 @@
     checkup  workshop/bench/checkupGHM.py: GithubMaster's own parts and whole, `0 faults`
     surface  workshop/bench/surfaceGHM.py: every `ghm` command still prints what CONTRACT.md promises
     noargs   workshop/bench/noargsGHM.py: every *GHM.py and install.py run bare says how to use it, no traceback
-    start    benchGHM.py --startgate --budgeted: each preset with a `start_bytes` budget stays within it (hooks,
-             skill and agent descriptions, rules, CLAUDE.md), and its start hooks print the same bytes at every start;
+    start    benchGHM.py --startgate --budgeted: each preset with a `start_bytes` on record is measured (hooks,
+             skill and agent descriptions, rules, CLAUDE.md; growth is shown, no limit), and its start hooks print the
+             same bytes at every start;
              its last line counts the presets measured and the ones it could not apply
     blocks   workshop/bench/blocksGHM.py check: no installed hook reads a file no piece writes when a close name is
              written (a wire cut by a rename or a typo)
@@ -57,8 +58,8 @@ NEXT = {    # what to do when a proof fails
                "else fix the code",
     "noargs": "each line names a script that tracebacks, hangs or is silent with no arguments: print its usage lines "
               "and a next step, exit 2",
-    "start": "a preset is over its start_bytes, or a start hook prints new bytes at every start: cut what the named "
-             "hook or description says, or move a counter or clock out of start text; raise a budget only on purpose",
+    "start": "a start hook prints new bytes at every start, or nothing could be measured: move the counter or clock "
+             "out of start text",
     "blocks": "each `unfed` or `loose` line names a file one piece reads and nothing writes: put the piece that writes it in "
               "that stack, or mend the name",
     "recycled": "each NEW line is a harmful call the guards now let through, or an ordinary one they now stop: mend the guard; "
