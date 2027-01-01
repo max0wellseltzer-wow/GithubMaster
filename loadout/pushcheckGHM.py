@@ -42,8 +42,19 @@ def digest(address: str) -> str:
 
 
 def git(repo, *args, env=None) -> str:
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", env=env).stdout
+    """git's stdout. A git that fails refuses the push: a failed `git log` read as no commits to check, and a failed
+    `rev-list` as no merges, so both checks let the push through having looked at nothing (2026-12-26; a remote
+    branch whose commit this clone lacks is enough). A git call that fails is a fault, never a pass. Two exits are
+    answers, not failures: `cat-file` of a sha this clone lacks, and `merge-base` exit 1, no common commit in this copy
+    (a shallow copy may have cut it off: lossy() then says it cannot tell and lets the push go)."""
+    done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", env=env)
+    answer = args[0] == "cat-file" or (args[0] == "merge-base" and done.returncode == 1)
+    if done.returncode and not answer:
+        sys.exit(f"push refused: pushcheck could not run git {args[0]}, so the check is not complete: "
+                 + next((ln for ln in done.stderr.splitlines() if ln.startswith(("fatal", "error"))),
+                        f"exit {done.returncode}")[:300])
+    return done.stdout
 
 
 def carriers(repo, pushes: list[tuple[str, str]], retired=RETIRED) -> list[str]:
@@ -135,6 +146,28 @@ def lossy_selftest() -> bool:
         bad = git(repo, "rev-parse", "HEAD").strip()
         spans = lambda local, remote: [x for span in push_spans(repo, [(local, remote)]) for x in lossy(repo, span)]  # noqa: E731
         mine = spans(bad, f"{bad}~1") == [f"{bad[:7]}: a.py", f"{bad[:7]}: new.md"]      # my own lossy merge: refused
+        # The file run as .githooks/pre-push runs it. Until 2026-12-26 nothing ran main()'s reading of git's lines or
+        # the step that turns a finding into the exit code: either could be turned round and this stayed green.
+        def hook(*argv, lines=""):
+            done = subprocess.run([sys.executable, "-S", "-B", __file__, *argv], cwd=tmp, env=env, input=lines,
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace")
+            return done.returncode, done.stderr
+        sha = lambda rev: git(repo, "rev-parse", rev).strip()                             # noqa: E731
+        pushed = lambda new, old: hook("origin", "url", lines=f"refs/heads/feat {sha(new)} refs/heads/feat {old}\n")  # noqa: E731
+        if pushed(bad, sha(f"{bad}~1"))[0] != 1 or pushed(good, sha(f"{good}~1"))[0] != 0:
+            return False
+        # A git that fails refuses the push and says which: a range that names no commit, and a remote branch whose
+        # commit this clone lacks (`--not --remotes` then fails, which blinded both checks).
+        code, said = hook("--range", f"no-such-branch..{bad}")
+        if code != 1 or "could not run git rev-list" not in said:
+            return False
+        stray = repo / ".git" / "refs" / "remotes" / "origin" / "gone"
+        stray.parent.mkdir(parents=True, exist_ok=True)
+        stray.write_text("1" * 40 + "\n", encoding="utf-8")
+        code, said = pushed(good, "0" * 40)
+        stray.unlink()
+        if code != 1 or "could not run git log" not in said:
+            return False
         run("update-ref", "refs/remotes/origin/main", bad)                               # ...now published on a remote branch
         run("checkout", "-q", "-b", "other", f"{bad}~1"); write("c.py", "1\n"); run("add", "."); run("commit", "-q", "--no-verify", "-m", "c")
         other = git(repo, "rev-parse", "HEAD").strip()
@@ -174,13 +207,24 @@ def selftest() -> bool:
         clean = commit("new@example.com", "clean too")
         named = commit("new@example.com", "mentions Old@Example.com in passing")
         zero = "0" * 40
+        # main() as the hook runs it (git's lines on stdin, the exit code read), told a made-up retired address: the
+        # real one is here only as a hash. Until 2026-12-26 nothing ran the step that turns a carrier into exit 1:
+        # it could answer 0, the push went through under the words "push refused", and this stayed green.
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}   # a hook's lent index is not ours
+        as_hook = ("import importlib.util as u, sys; spec = u.spec_from_file_location('pushcheck_as_hook', sys.argv[1]); "
+                   "mod = u.module_from_spec(spec); spec.loader.exec_module(mod); sys.exit(mod.main(set(sys.argv[2:])))")
+        def hook(local, remote) -> int:
+            return subprocess.run([sys.executable, "-S", "-B", "-c", as_hook, __file__, *retired], cwd=tmp, env=env,
+                                  input=f"refs/heads/x {local} refs/heads/x {remote}\n", capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace").returncode
         return (carriers(repo, [(clean, base)], retired) == []                     # only base..clean is sent
                 and carriers(repo, [(old, zero)], retired) == [old[:7]]            # a new branch: all of it is new
                 and carriers(repo, [(named, clean)], retired) == [named[:7]]       # in the message, any case
-                and carriers(repo, [(zero, clean)], retired) == [])                # a delete sends nothing
+                and carriers(repo, [(zero, clean)], retired) == []                 # a delete sends nothing
+                and hook(old, zero) == 1 and hook(clean, base) == 0)               # and the hook's exit code says so
 
 
-def main() -> int:
+def main(retired=RETIRED) -> int:
     if "--selftest" in sys.argv:
         ok = selftest() and lossy_selftest()
         print("PUSHCHECK OK" if ok else "PUSHCHECK FAILED")
@@ -195,7 +239,7 @@ def main() -> int:
         parts = line.split()
         if len(parts) == 4:
             pushes.append((parts[1], parts[3]))
-    bad = carriers(".", pushes)
+    bad = carriers(".", pushes, retired)
     if bad:
         print("push refused: " + ", ".join(bad) + " carr" + ("ies" if len(bad) == 1 else "y")
               + " an email address retired from this repo's history on 2026-11-30 (old, pre-rewrite commits). "
