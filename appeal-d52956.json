@@ -1,7 +1,7 @@
 {
  "job": "appeal-d52956",
- "state": "waits",
- "since": 1798743344.0588,
+ "state": "taken",
+ "since": 1798829782.4055643,
  "due": 1799348144.0588,
  "baton": {
   "next": "you",
