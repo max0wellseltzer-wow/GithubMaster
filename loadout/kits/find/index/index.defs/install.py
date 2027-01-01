@@ -115,6 +115,13 @@ def selftest() -> int:
                              text=True, encoding="utf-8", input=json.dumps({"prompt": prompt, "cwd": str(fix)}))
         bad += [f"the hook answered {ran.stdout.strip()!r} to {prompt!r}, wanted {answer!r}"] * (
             ran.returncode != 0 or (answer not in ran.stdout if answer else ran.stdout.strip() != ""))
+    # a graph lists a helper nested in a function too: it is no definition of the file, with a graph or without one
+    (fix / "outer.py").write_text("def outer():\n    def nested_one():\n        pass\n", encoding="utf-8")
+    (fix / "graphify-out").mkdir()
+    (fix / "graphify-out" / "graph.json").write_text(json.dumps({"nodes": [
+        {"label": f"{name}()", "source_file": "outer.py", "file_type": "code"} for name in ("outer", "nested_one")]}), encoding="utf-8")
+    bad += ["with a graph, a nested helper was given as a definition"] * (
+        [defs_map.where(fix, name) for name in ("outer", "nested_one")] != [["outer.py"], []])
     # The checks that the piece's own doneCheck names, on this repo: forms is one live file, replay is silent.
     bad += ["--where forms is not loadout/settings_merge.py"] * (defs_map.where(G.parent, "forms") != ["loadout/settings_merge.py"])
     bad += ["--where replay answered on two live files"] * bool(defs_map.lone(G.parent, "replay"))
@@ -123,17 +130,6 @@ def selftest() -> int:
     full = defs_map.guard.index()
     same = [n for n in sorted(full)[::97] + ["forms", "replay", "no_such_name"] if set(full.get(n, ())) != defs_map.indexed(n)]
     bad += [f"indexed() differs from guard.index() on {same}"] * bool(same)
-    # and with a graph that names a helper nested in a function (graphify lists those): guard.index() takes only a
-    # Python file's top-level names, so indexed() must too (reflex.py's nested `def gone`, gate failed 2026-12-31)
-    (fix / "nested.py").write_text("def outer():\n    def nested_only():\n        pass\n", encoding="utf-8")
-    (fix / "graphify-out").mkdir()
-    (fix / "graphify-out" / "graph.json").write_text(json.dumps({"nodes": [
-        {"label": label, "source_file": "nested.py", "file_type": "code"} for label in ("outer()", "nested_only()")]}), encoding="utf-8")
-    defs_map.guard.ROOT = fix.resolve()
-    whole = defs_map.guard.index()
-    nested = [n for n in ("outer", "nested_only") if set(whole.get(n, ())) != defs_map.indexed(n)]
-    bad += [f"indexed() differs from guard.index() on a graph's nested helper: {nested}"] * bool(nested)
-    bad += ["guard.index() took a nested helper from the graph"] * bool(whole.get("nested_only"))
     rk = Path(tempfile.mkdtemp())
     (rk / "mod.py").write_text("def public_one():\n    pass\n\ndef _private_two():\n    pass\n\ndef public_three():\n    pass\n", encoding="utf-8")
     (rk / "notes.py").write_text("public_three is used here\n", encoding="utf-8")

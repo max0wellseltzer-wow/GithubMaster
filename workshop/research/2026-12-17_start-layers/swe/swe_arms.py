@@ -3,13 +3,14 @@ grader = the official swebench harness in Docker. Usage: swe_arms.py select | ru
 import json, os, random, subprocess, sys, time, shutil
 from pathlib import Path
 
-GHM = Path("/home/user/GithubMaster")
+GHM = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(GHM / "workshop" / "bench"))
 import benchGHM  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); import hybrids  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-CLONES, WORK = HERE / "clones", HERE / "work"
+AWAY = Path(os.environ.get("SWE_DIR") or HERE)                 # where the throwaway clones, worktrees and bin/ go
+CLONES, WORK = AWAY / "clones", AWAY / "work"
 PLAN = HERE / os.environ.get("SWE_PLAN", "plan.json")          # pre-registered instances + arm order, written before any run
 ROWS = HERE / "rows.jsonl"
 MODEL = os.environ.get("SWE_MODEL", "sonnet")
@@ -67,7 +68,7 @@ def patch_of(wt, base):
 
 def tester(wt, row):
     """swe-test: the current diff applied inside the instance's prepared image, then the given command."""
-    script = HERE / "bin" / f"swe-test-{row['instance_id']}"
+    script = AWAY / "bin" / f"swe-test-{row['instance_id']}"
     script.parent.mkdir(exist_ok=True)
     script.write_text(f"""#!/bin/bash
 # usage: {script} '<command>'   runs in /testbed with your current changes applied

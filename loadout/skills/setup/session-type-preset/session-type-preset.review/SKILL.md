@@ -1,6 +1,6 @@
 ---
 name: session-type-preset-review
-description: Set a repo up for a review session - checking or changing code that must land clean, with every guard and the gate on, using the ship-guarded preset. Use when someone reviews a change before it lands, or says "review session" or "make sure this lands clean". Changes the repo settings only after a yes.
+description: Sets a repo up with ship-guarded for reviews that must land clean. Use when reviewing before landing, or on "review session" or "make sure this lands clean". Asks first.
 ---
 
 # Session type preset (review)
@@ -35,3 +35,7 @@ The preset's limits and steps are what the session follows. The owner decides; t
 
 - Never apply without a yes in this conversation.
 - A change does not count as done until the gate passes. Show the gate result in the report.
+
+## When
+
+Set a repo up for a review session - checking or changing code that must land clean, with every guard and the gate on, using the ship-guarded preset. Use when someone reviews a change before it lands, or says "review session" or "make sure this lands clean". Changes the repo settings only after a yes.

@@ -10,7 +10,7 @@
   "trim.pointer",
   "compact.window",
   "keel.os",
-  "reads.changed"
+  "secrets.githook"
  ],
  "dropped": ["budget.tide+hold"],
  "env": {

@@ -1,6 +1,6 @@
 ---
 name: mutation-plants-run
-description: Run a project's planted-bug check, which breaks one known thing at a time in a copy of the code and requires the tests to go red for each. Use when asked whether the tests really catch bugs, before trusting a green suite, or after a test change. Needs tests/plants.py in the repo.
+description: Breaks one thing at a time and requires tests to go red. Use when asked "do the tests really catch bugs", before trusting a green suite, or after a test change. Needs tests/plants.py.
 ---
 
 # Mutation plants (run)
@@ -14,7 +14,7 @@ time into a copy of the code and checks that the tests fail. A plant the tests m
    first (`mutation-plants-grow`).
 2. Run the plants, in an isolated mode, with no file in the repo changed:
    ```bash
-   python3 -I -B tests/plants.py
+   python3 -I -B <repo>/tests/plants.py
    ```
 3. Read each line:
    - `caught <name>`: the tests went red. Good.
@@ -39,3 +39,7 @@ RESULT:   PLANTS PASS | PLANTS FAIL
 
 - Never edit the code to make a plant pass. The plant is the bug.
 - A plant is only proof if its bug could really ship. Say what the bug is in plain words.
+
+## When
+
+Run a project's planted-bug check, which breaks one known thing at a time in a copy of the code and requires the tests to go red for each. Use when asked whether the tests really catch bugs, before trusting a green suite, or after a test change. Needs tests/plants.py in the repo.

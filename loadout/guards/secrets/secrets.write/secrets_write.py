@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
 import re
 import sys
 from pathlib import Path
@@ -38,9 +39,9 @@ KINDS = [("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|PuTTY-U
          ("Google API key", r"AIza[0-9A-Za-z_-]{35}"),
          ("Stripe live key", r"(?:sk|rk)_live_[0-9A-Za-z]{24,}"),
          ("JSON web token", r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{16,}"),   # header.payload.signature
-         ("password in a URL", r"\b[a-z][a-z0-9+.-]{1,15}://([^\s:/@'\"]+):"      # user:pw@, unless pw is the user,
+         ("password in a URL", r"\b[a-z][a-z0-9+.-]{1,15}://(?!\[[^\s@]*(?:\]@|@\]))([^\s:/@'\"]+):"      # user:pw@, unless [user:pw] is a form to fill in, pw is the user,
                                r"(?!\1@)(?![A-Z0-9_-]+@)"                              # an ALL_CAPS placeholder,
-                               r"(?!(?i:pass(?:word)?|secret|changeme|hunter2|x+|\*+)@)"  # a well-known stand-in,
+                               r"(?!(?i:pass(?:wor)?d?|pwd|secret|changeme|hunter2|x+|\*+)@)"  # a well-known stand-in,
                                r"(?![^\s@]*(?i:example|dummy|fake|test))"               # or says it is not real
                                r"[^\s:/@'\"$<{%]{4,}@")]
 
@@ -102,12 +103,24 @@ def reply(ev: dict) -> dict | None:
         found = kind("\n".join(parts)) or kind("".join(parts))
     if not found:
         return None
+    rest = parts
+    for word in re.findall(r"[^\s'\"`,;<>]{12,}", kit.said_by_person(kit.transcript(ev))):
+        rest = [part.replace(word, "") for part in rest] if kind(word) else rest
+    if not (kind("\n".join(rest)) or kind("".join(rest))):       # every key in it is one the owner typed himself: his to decide
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason":
+                f"This puts the {found} you gave into a file or a command as it is: whoever can read that can use it. Allow it only if you meant exactly that."}}
     return kit.deny(f"[secrets.write] This edit or command holds a secret ({found}). Put it in an env var or a git-ignored "
                     "file and write only the variable's name here.")
 
 
 def selftest() -> int:
     bad = []
+    top, key = kit.sandbox(), "ghp_" + "q7Rk2ZtB9wLxC4mN" + "8vYpD1sHf5JgT3aE6uKo"
+    log = top / "said.jsonl"
+    for said_first, want in ((f"write {key} straight into config.py", "ask"), ("write the token into config.py", "deny")):
+        log.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": said_first}}) + "\n", encoding="utf-8")
+        got = (reply({"transcript_path": str(log), "tool_input": {"content": f"T = '{key}'"}}) or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+        bad += [f"after {said_first[:20]!r}: {got}, not {want}"] * (got != want)
     cases = {"private key": "-----BEGIN RSA " + "PRIVATE KEY-----\nx", "AWS access key": "AKIA" + "ABCDEFGHIJKLMNOP",
              "GitHub token": "ghp_" + "a" * 36, "Slack token": "xoxb-" + "1234567890-abc",
              "Anthropic key": "sk-ant-" + "api03-abcdefgh", "OpenAI-style key": "sk-" + "A1" * 20,
@@ -123,7 +136,7 @@ def selftest() -> int:
             bad += [f"echoed {want}"] * (text in why)
     for tool in ({"edits": [{"new_string": "AKIAABCDEF"}, {"new_string": "GHIJKLMNOP"}]},
                  {"command": 'echo AKIA"ABCDEFGHIJ"KLMNOP'}):
-        bad += ["missed split"] * (reply({"tool_input": tool}) is None)
+        bad += ["missed split"] * (reply({"tool_input": tool}) is None or "you gave" in str(reply({"tool_input": tool})))      # nobody gave it (2026-12-31)
     for hole in ("sk-proj-" + "Ab1_" * 15, "ghs_" + "a" * 36, "ghu_" + "a" * 36, "ASIA" + "ABCDEFGHIJKLMNOP", "-----BEGIN PGP " + "PRIVATE KEY BLOCK-----",
                  "https://hooks.slack.com/services/T01234567/B01234567/" + "a" * 24, "glpat-" + "a" * 20, "xapp-" + "1-A0123456789-abc", "PuTTY-User-Key-" + "File-3: ssh-rsa",
                  "aws_secret_access_key = " + "q7Rk2ZtB9wLxC4mN" + "8vYpD1sHf5JgT3aE6uKo/x+Z", "npm_" + "a" * 36):
@@ -153,7 +166,7 @@ def selftest() -> int:
     for ok in ("disk-image-with-a-very-long-name-for-backups", "sk-proj-short", "ghost_" + "a" * 30, "ASIA" + "IOSFODNN7EXAMPLE", "API_KEY = os.environ['KEY']", "sk-short", "ask-ant", "aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY", "aws_secret_access_key = os.environ['X']", "AKIA123", "AKIA" + "IOSFODNN7EXAMPLE",
                "postgres://user:password@localhost/db", "postgres://u:${PGPASS}@h/db", "redis://:<pw>@h:6379",
                "https://example.com:8080/x", "postgresql://postgres:postgres@localhost/t",
-               "http://brd-customer-C-zone-Z:PASSWORD@x", "https://user:hunter2@h", "mysql://u:testpw99@h", "see http://a.b/c?x=1:2@3", "git@github.com:o/r.git"):
+               "http://brd-customer-C-zone-Z:PASSWORD@x", "https://user:hunter2@h", "npm config set proxy http://[user:pwd]@domain.tld:port", "scheme://[user:passwd@]proxy.server:port", "http://user:pwd@h", "mysql://u:testpw99@h", "see http://a.b/c?x=1:2@3", "git@github.com:o/r.git"):
         bad += [f"flagged {ok}"] * (reply({"tool_input": {"content": ok}}) is not None)
     bad += ["spoke on no input"] * (reply({}) is not None)
     return kit.report("SECRETS.WRITE", bad)

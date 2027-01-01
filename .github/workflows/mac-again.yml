@@ -1,0 +1,35 @@
+# GitHub often has no Mac to give: of 77 finished ci runs up to 2026-12-31, 50 had a macOS job that was cancelled before any
+# machine took it, and the run went red over it. This asks again, at most twice, and only when that is all that went wrong.
+name: mac-again
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  again:
+    # "failure", never "cancelled": a run a newer push replaced ends cancelled, and running it again would stop the newer one
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: only macOS jobs that never got a machine are run again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          here="repos/$GITHUB_REPOSITORY"
+          red=$(gh api "$here/actions/runs/$RUN/jobs?per_page=100" --jq '
+            [.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")]
+            | if length == 0 then "nothing" elif all(.conclusion == "cancelled" and (.runner_name // "") == "" and (.name | contains("macos")))
+              then "no-mac" else "real" end')
+          if [ "$red" != no-mac ]; then echo "$red: left as it is"; exit 0; fi
+          if [ "$BRANCH" != master ] && [ "$(gh api "$here/git/ref/heads/$BRANCH" --jq .object.sha 2>/dev/null)" != "$SHA" ]; then echo "the branch has moved on: left as it is"; exit 0; fi
+          gh api -X POST "$here/actions/runs/$RUN/rerun-failed-jobs" && echo "asked again"

@@ -152,10 +152,8 @@ def _labels(nodes: list) -> dict:
 
 
 def _defines(path) -> set:
-    """The names guard.index() may take from the graph for one file (its own_names() rule: a Python file's top-level
-    ones, any other's every one), made once per file date (indexed() asked defined() once per label). Every name
-    defined_names() finds let a helper nested in a function in: reflex.py's selftest `def gone` was indexed here and
-    not by guard.index(), and the gate failed wherever a graph had been built (2026-12-31)."""
+    """guard.own_names() of one file, made once per file date: of a Python file only the names at a line's start. With
+    every name, a helper nested in a function was found wherever a graph had been built, and by guard.index() nowhere."""
     held = _stamped(path)
     if held is None:
         return set()

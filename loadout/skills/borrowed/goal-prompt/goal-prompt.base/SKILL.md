@@ -1,6 +1,6 @@
 ---
 name: goal-prompt
-description: "Drafts copy-paste-ready /goal commands for goal mode in Claude Code and Codex. Use when the user asks to create, write, rewrite, improve, compress, clean up, or prepare a goal prompt, goal condition, /goal command, goal-mode objective, or copy-ready long-running task objective."
+description: Drafts copy-paste-ready /goal commands for Claude Code and Codex. Use when the user asks to create, rewrite or clean up a "goal prompt", goal condition, "/goal" command or long-running task objective.
 license: CC-BY-SA-4.0
 ---
 
@@ -81,3 +81,7 @@ Missing:
 - measurable end state — which metric and threshold count as "faster"
 - verification — the benchmark or command that proves it
 - stop bound — e.g. "or stop after 20 turns"
+
+## When
+
+Drafts copy-paste-ready /goal commands for goal mode in Claude Code and Codex. Use when the user asks to create, write, rewrite, improve, compress, clean up, or prepare a goal prompt, goal condition, /goal command, goal-mode objective, or copy-ready long-running task objective.

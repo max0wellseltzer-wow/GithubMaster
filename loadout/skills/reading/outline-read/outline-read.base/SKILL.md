@@ -1,6 +1,6 @@
 ---
 name: outline-read
-description: Read a big file by its outline first (every class, function and heading with its line range), then read only the line range that answers the question. Use before reading a long source file, log, doc or notes file in full, or when asked what is in a big file.
+description: Reads a big file by outline, then only the needed line range. Use before reading a long source, log or doc file in full, or on "what is in this big file".
 ---
 
 # Outline read
@@ -36,3 +36,7 @@ answer:  <what the lines say>
 
 - One outline, then ranges. Never a second whole read of a file already read.
 - Quote the line numbers you read from. A claim about a part you did not read is a guess: say so.
+
+## When
+
+Read a big file by its outline first (every class, function and heading with its line range), then read only the line range that answers the question. Use before reading a long source file, log, doc or notes file in full, or when asked what is in a big file.

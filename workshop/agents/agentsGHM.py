@@ -59,6 +59,8 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import paid  # noqa: E402          the `claude` an agent's session finds: one spend book for all it buys
 ROOT = HERE.parents[1]
 DATA = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster") / "agents"
 CARD_MARK = "<!-- ghm-agent:pr-lander -->"      # a PR card's first line; a PR with one is decided
@@ -524,6 +526,34 @@ def receipt_of(name: str, root: Path = ROOT) -> dict:
     return {}
 
 
+def earlier(name: str, root: Path = ROOT) -> str:
+    """What earlier runs left, put under an agent's first message so that no work is done twice: its own last report,
+    the pages of the others, and every agents/ branch whose work never reached master. On 2026-12-31 three agents'
+    work was refused at the last commit and kept nowhere the next run looked."""
+    git(root, "fetch", "-q", "origin", "+refs/heads/agents/*:refs/remotes/origin/agents/*")
+    lines, home = [], root / "workshop/agents/reports"
+    pages = sorted(p.stem for p in home.glob("*.md") if p.name != "README.md")
+    if name in pages:
+        old = receipt_of(name, root)
+        lines.append(f"- Your last run ended {old.get('status', '?')} ({str(old.get('ended', '?'))[:10]}): read workshop/agents/reports/{name}.md "
+                     "first. It is newer than \"What I already found\" above: what it calls finished, tried without gain or left on "
+                     "purpose stays so.")
+    if pages and pages != [name]:
+        lines.append("- Other agents' reports, in the same folder: " + ", ".join(p for p in pages if p != name)
+                     + ". Look for your subject there before you start on it.")
+    for ref in git(root, "for-each-ref", "--format=%(refname:short)", "--no-merged", "origin/master", "refs/remotes/origin/agents/").splitlines():
+        whose = re.sub(r"-\d{8}$", "", ref.split("agents/", 1)[1])
+        refused = f"workshop/agents/reports/{whose}-refused.diff"
+        kept = bool(git(root, "ls-tree", "--name-only", ref, refused))
+        if whose != name:
+            lines.append(f"- {ref}: {whose}'s work, not in master yet. Do not make it again; `git diff --stat origin/master...{ref}` shows what it holds.")
+            continue
+        lines.append(f"- {ref} holds your own work that never reached master. Take it up before anything else: "
+                     + (f"`git show {ref}:{refused} | git apply --3way`, then mend what the gate refused (the report on that branch, or the gate, says what)."
+                        if kept else f"`git diff --binary origin/master...{ref} | git apply --3way`."))
+    return "\n\nEarlier work. Read it before you start; never do any of it again:\n" + "\n".join(lines) + "\n" if lines else ""
+
+
 # ---------------------------------------------------------------- the policy hook (what no agent may do)
 
 def rel_to(path: str, cwd: Path) -> str:
@@ -535,8 +565,14 @@ def rel_to(path: str, cwd: Path) -> str:
         return p.as_posix()
 
 
-def bench_spent(cwd: Path, since: str) -> float:
-    """Dollars of bench rows written since the launch, read from the bench's own log (workshop/bench/usage.d)."""
+def book_of(name: str, since: str) -> Path:
+    """The spend book of one launch (paid.py): every paid session the agent started, its share and what it cost."""
+    return DATA / "books" / f"{name}-{re.sub(r'[^0-9T]', '', since)[:15]}.jsonl"
+
+
+def bench_spent(cwd: Path, since: str, name: str = "") -> float:
+    """Dollars of paid runs since the launch: what the launch's spend book holds, or the rows of the bench's own log
+    (workshop/bench/usage.d) where they say more."""
     total = 0.0
     for f in (cwd / "workshop/bench/usage.d").glob("*.txt"):
         for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -547,6 +583,8 @@ def bench_spent(cwd: Path, since: str) -> float:
                     continue
                 if since and str(row.get("t", "")) >= since:
                     total += float(row.get("cost_list_usd") or sum((row.get("models") or {}).values()) or 0)
+    if name and since and book_of(name, since).is_file():
+        total = max(total, paid.purse({paid.BOOK: str(book_of(name, since)), paid.CAP: "0"}).total())
     return total
 
 
@@ -584,7 +622,7 @@ def policy(cfg: dict, tool: str, args: dict, cwd: Path, since: str = "") -> tupl
         cap = float(cfg.get("bench_usd", 0))
         if cap <= 0:
             return False, f"REFUSED by agentsGHM: {cfg['name']} has no bench budget; the bench-buyer buys runs"
-        spent = bench_spent(cwd, since)
+        spent = bench_spent(cwd, since, cfg["name"])
         if spent >= cap:
             return False, f"REFUSED by agentsGHM: bench cap reached (${spent:.2f} of ${cap:.2f}); stop and report"
     return True, ""
@@ -692,7 +730,9 @@ async def session(cfg: dict, system: str, first: str, cwd: Path, resume_id: str,
         mcp_servers={"ghm": {"type": "stdio", "command": sys.executable, "args": ["-B", str(cwd / "apps/mcp/ghm_mcp.py")]}},
         hooks={"PreToolUse": [HookMatcher(matcher=None, hooks=[guard])]},
         resume=resume_id or None,
-        env={"GHM_AGENT": cfg["name"], "GHM_AGENT_SINCE": since, "GHM_HOME": str(cwd)},
+        env={"GHM_AGENT": cfg["name"], "GHM_AGENT_SINCE": since, "GHM_HOME": str(cwd),
+             # any `claude` it starts is paid.py, which holds the bench cap over every run, wherever its rows go
+             **paid.gate(DATA / "gate", book_of(cfg["name"], since), float(cfg.get("bench_usd", 0)))},
     )
     out = {"status": "FAILED", "cost": None, "turns": None, "session_id": resume_id, "result": "", "stop": ""}
     began = time.monotonic()
@@ -872,14 +912,14 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
     since = dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
     wt, branch = (ROOT, "(dry run: no worktree)") if dry_run else worktree(cfg, resume or bool(again), bool(again))
     caps = f"{cfg['max_turns']} turns, ${cfg['max_usd']:.0f} for this session, {cfg['max_minutes']} minutes"
-    caps += (f", ${cfg['bench_usd']:.0f} of bench runs (enforced from usage.d rows)" if cfg.get("bench_usd") else ", no bench runs")
+    caps += (f", ${cfg['bench_usd']:.0f} of bench runs (every paid run it starts, one spend book)" if cfg.get("bench_usd") else ", no bench runs")
     values = {"NAME": name, "GOAL": cfg["goal"], "BRANCH": branch, "WORKTREE": wt, "GHM": wt,
               "DATE": dt.date.today().isoformat(), "BEFORE": board_text(before, targets),
               "TARGETS": "\n".join(f"- {k} {op} {v}" for k, (op, v) in targets.items()), "CAPS": caps,
               "REPORT": f"workshop/agents/reports/{name}.md", "PUSH": ", ".join(cfg.get("push_prefixes", [f"agents/{name}"])),
               "BENCH": f"{cfg.get('bench_usd', 0):.0f}"}
     system = fill((HERE / "RULES.md").read_text(encoding="utf-8") + "\n\n" + (cfg["dir"] / "system.md").read_text(encoding="utf-8"), values)
-    first = fill((cfg["dir"] / "first.md").read_text(encoding="utf-8"), values)
+    first = fill((cfg["dir"] / "first.md").read_text(encoding="utf-8"), values) + earlier(name)
     if plain:
         return write_brief(cfg, wt, branch, system, first, before)
     if dry_run:
@@ -916,7 +956,7 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
     else:
         status = {"ENDED": "STOPPED"}.get(result.get("status"), result.get("status", "FAILED"))
     rec = {"status": status, "branch": branch, "worktree": str(wt), "model": cfg["model"], "started": started.isoformat(),
-           "cost_usd": result.get("cost"), "turns": result.get("turns"), "bench_usd": round(bench_spent(wt, since), 4),
+           "cost_usd": result.get("cost"), "turns": result.get("turns"), "bench_usd": round(bench_spent(wt, since, name), 4),
            "session_id": result.get("session_id"), "stop": result.get("stop"), "targets": cfg["targets"],
            "before": before, "after": after, "met": met, "again": again, "log": str(log), "report": values["REPORT"],
            "last_words": (result.get("result") or "")[-1500:]}
@@ -1072,6 +1112,7 @@ def github_falls_back_to_gh() -> bool:
 
 
 def selftest() -> int:
+    global DATA
     problems = []
 
     def check(ok, what):
@@ -1140,6 +1181,37 @@ def selftest() -> int:
         stray.mkdir()
         check(empty and work and not own_checkout(stray),
               "a failed launch's receipt is no work; a real file is; a folder without its .git is no worktree")
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+
+        def step(*args: str) -> None:
+            done = subprocess.run(["git", "-C", tmp, "-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false",
+                                   "-c", "core.hooksPath=off", *args], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            check(done.returncode == 0, f"git {args[0]}: {done.stderr.strip()[-200:]}")
+
+        def branch(ref: str, **files: str) -> None:
+            step("checkout", "-q", "-B", "b", "start")
+            for file, text in files.items():
+                (t / "workshop/agents/reports").mkdir(parents=True, exist_ok=True)
+                (t / "workshop/agents/reports" / file.replace("__", "-").replace("_md", ".md").replace("_diff", ".diff")).write_text(text, encoding="utf-8")
+            step("add", "-A")
+            step("commit", "-qm", ref)
+            step("update-ref", f"refs/remotes/origin/{ref}", "HEAD")
+        step("init", "-q")
+        step("commit", "-q", "--allow-empty", "-m", "start")
+        step("branch", "start")
+        step("update-ref", "refs/remotes/origin/master", "HEAD")
+        check(earlier("wake", t) == "", "with no earlier work the first message stays as it is")
+        branch("agents/wake-20260101", wake__refused_diff="x")
+        branch("agents/loom-20260101", loom_md="x")
+        branch("agents/done-20260101", done_md="x", wake_md="x")
+        step("update-ref", "refs/remotes/origin/master", "HEAD")          # done's work is merged, and wake has a page on master
+        told = earlier("wake", t)
+        check("reports/wake.md first" in told and "folder: done." in told, "an agent is sent to its own last report and the others'")
+        check("wake-refused.diff | git apply" in told and "origin/agents/wake-20260101 holds your own" in told,
+              "an agent's own refused work is named with the command that takes it up")
+        check("loom's work, not in master yet" in told and "agents/done" not in told, "another agent's unmerged branch is named, a merged one is not")
+        check("git diff --binary origin/master...origin/agents/loom-20260101 | git apply" in earlier("loom", t), "own unmerged work without a refusal is applied from its branch")
     check(next_agent([("a", "DONE"), ("b", ""), ("c", "")])[0] == "b" and next_agent([("a", "CAPPED"), ("b", "")])[0] == ""
           and next_agent([("a", "NOTHING TO DO")])[1].startswith("ALL DONE"), "next: launch order, a stopped agent waits")
     with tempfile.TemporaryDirectory() as tmp:
@@ -1187,6 +1259,15 @@ def selftest() -> int:
         check(abs(bench_spent(t, "2030-01-01T00:00:00") - 3.5) < 1e-9, "bench spend counts only rows since launch")
         check(not policy(buyer, "Bash", exam, t, "2030-01-01T00:00:00")[0], "bench cap reached")
         check(policy({**buyer, "bench_usd": 10}, "Bash", exam, t, "2030-01-01T00:00:00")[0], "bench under cap")
+        # runs whose rows go anywhere else count too: the book holds them (a SWE run's rows are no usage.d rows)
+        real_data, DATA = DATA, t / "data"
+        try:
+            paid.purse({paid.BOOK: str(book_of("bench-buyer", "2030-01-01T00:00:00")), paid.CAP: "20"}).write(
+                {"id": "swe", "what": "a paid run", "usd": 11, "state": "paid"})
+            check(bench_spent(t, "2030-01-01T00:00:00", "bench-buyer") == 11, "the book's runs are not counted")
+            check(not policy({**buyer, "bench_usd": 10}, "Bash", exam, t, "2030-01-01T00:00:00")[0], "the book's cap reached")
+        finally:
+            DATA = real_data
     names = set()
     for cfg in agents():
         names.add(cfg["name"])
@@ -1210,7 +1291,6 @@ def selftest() -> int:
     for need in ("wake", "loom"):
         check(need in names, f"no {need} agent (one gets more of GHM working, one builds the glue)")
     check((HERE / "RULES.md").is_file(), "no RULES.md")
-    global DATA
     keep = DATA
     with tempfile.TemporaryDirectory() as tmp:
         DATA = Path(tmp)

@@ -1,6 +1,6 @@
 ---
 name: preset-compare
-description: Compare two workflow presets side by side - their pieces, limits, settings, steps and what each leaves out, with the measured result of each. Use when someone asks "what is the difference between these two presets" or wants to choose between two setups. Reads only and changes nothing.
+description: Compares two workflow presets side by side with measured results. Use on "what is the difference between these two presets" or to choose between two setups. Read only.
 ---
 
 # Preset compare
@@ -41,3 +41,7 @@ owner can see what the choice changes.
 - Read only.
 - Quote the measured lines exactly. Where a result is not measured, say "not measured".
 - Do not say which one is better unless the owner's situation is given. Say which fits which situation.
+
+## When
+
+Compare two workflow presets side by side - their pieces, limits, settings, steps and what each leaves out, with the measured result of each. Use when someone asks "what is the difference between these two presets" or wants to choose between two setups. Reads only and changes nothing.
