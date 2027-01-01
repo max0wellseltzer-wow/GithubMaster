@@ -531,6 +531,8 @@ def selftest() -> int:
 
     import ghmGHM
     os.environ["GHM_HEAR"] = "words"            # no case here may start a real Claude call
+    os.environ["GHM_HOME"] = str(HERE.parent)   # the checkout under test, not the one ~/.githubmaster/home.txt names (2027-01-01:
+    # a worktree's gate read the main checkout's older CONTRACT.md and failed four cases)
     entries = shelf()[0]
     names = {entry["name"] for entry in entries} | {f"ghm {verb}" for row in ghmGHM.commands() for verb in ghmGHM.verbs_of(row)} | {"none", "ghm"}
     # a clinician is a command's part (`ghm clinic --only`), not a name of its own
