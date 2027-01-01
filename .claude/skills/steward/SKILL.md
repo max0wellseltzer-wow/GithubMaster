@@ -1,6 +1,6 @@
 ---
 name: steward
-description: "Driving a PR to green in this repo: green is the local gate (verifyGHM; no GitHub Actions), and ci_triage.py sorts any red check another service posts, then fix, or say once why it is not this PR's."
+description: "Driving a PR to green in this repo: green is the local gate (verifyGHM; no GitHub Actions). Merge the base in, prove, push; a red check another service posts is fixed, or said once to be not this PR's."
 ---
 
 How a session carries its own PR in GithubMaster or brain from push to merge, learned on #220, #226 and brain#33
@@ -8,26 +8,27 @@ How a session carries its own PR in GithubMaster or brain from push to merge, le
 
 GitHub Actions starts no job on Max's account (2026-12-31): a PR of this repo shows no check runs, and green means the
 local gate. Merge the base in, run `python -B workshop/bench/verifyGHM.py` (VERIFY OK records the files it proved;
-.githooks/pre-push and the merge queue read that record), push. `ci_triage.py` below is for the checks other services
-still post (Vercel in brain), and for an older PR that still has Actions runs.
+.githooks/pre-push and the merge queue read that record), push. Nothing here reads, re-runs or waits for GitHub
+Actions (the old `ci_triage.py` did; it went with them, 2027-01-01).
 
 ## On every wake (a check from another service, conflict, check-in)
 
-1. `python .claude/skills/steward/ci_triage.py OWNER/REPO#N`. It reads only, and prints one line per check that is
-   not green, with its class and the next step.
-2. Act by class:
+1. `gh pr checks N` names any check another service still posts (Vercel in brain); this repo's own proof is the
+   local gate, not a check.
+2. Act by what it is:
    - **CONFLICT**: `git fetch origin master && git merge origin/master`. Never rebase a pushed branch. If master
      already holds the same fix (another session landed it), take master's side of that file
      (`git checkout --theirs FILE`), then run the full gate before pushing.
-   - **NEVER RAN**: an Actions job: Actions starts none now (billing). Do not rerun it; prove the PR locally instead.
+   - **AN ACTIONS JOB** (an older PR): Actions starts none now. Do not re-run it; prove the PR locally instead.
    - **RED ON BASE / EXTERNAL**: one PR comment saying what fails and why it is not this PR's, naming what the diff
      does touch. Then silence on that check. In brain, Vercel (`assets`) fails on every commit; the owner set it aside.
-   - **MACOS ONLY**: reproduce on Linux before guessing. `TMPDIR=$(mktemp -d)/via` with `via` a symlink to a real
-     folder runs the test the way macOS hands out `/var` as `/private/var`. The bench's scratch does this for every
-     selftest since #226.
-   - **WINDOWS ONLY**: a path Windows cannot check out (checkupGHM's windows check names it), CRLF, or a timing
-     line under load. The bench reruns a pool failure alone; a pass alone means load-sensitive, not broken.
-   - **RED**: read the log line the tool prints. "Flake" is not a cause.
+   - **MACOS ONLY** (pocketmacGHM.py): reproduce on Linux before guessing. `TMPDIR=$(mktemp -d)/via` with `via` a
+     symlink to a real folder runs the test the way macOS hands out `/var` as `/private/var`. The bench's scratch does
+     this for every selftest since #226.
+   - **WINDOWS ONLY** (`verifyGHM.py --full` on the PC): a path Windows cannot check out (checkupGHM's windows check
+     names it), CRLF, or a timing line under load. The bench reruns a pool failure alone; a pass alone means
+     load-sensitive, not broken.
+   - **RED**: read the failing line itself. "Flake" is not a cause.
 3. Before any push: `git commit` runs the gate, about a minute (use a 400 s timeout on the command), and the push
    needs verifyGHM's VERIFY OK on exactly those files. Run the failing check itself first and show it pass.
 

@@ -4,7 +4,7 @@ description: "Before fixing a bug or file someone else may also be on: already.p
 ---
 
 Run it before the first edit of a fix, and again before pushing if the work took long. It costs one `git fetch`
-and a few `gh api` reads. Finding the same fix after the gate, the push and the CI costs about ten minutes and a
+and a few `gh api` reads. Finding the same fix after the gate, the proof and the push costs about ten minutes and a
 merge conflict.
 
 ```

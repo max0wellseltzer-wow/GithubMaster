@@ -1085,7 +1085,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     machine["TMPDIR"] = tempfile.mkdtemp(prefix="tmp dir ")
     plugins += sorted((G.parent / "cloud-environment").glob("*.py"))     # record.py: the cloud records' one tool
     # and this repo's own hooks and skill scripts (.claude/hooks, .claude/skills/<skill>/): they run in every session
-    # here, and nothing tested them before 2026-12-04 (skill_cue.py, ci_triage.py, hot.py, already.py were added then)
+    # here, and nothing tested them before 2026-12-04 (skill_cue.py, hot.py, already.py were added then)
     plugins += sorted([*(G.parent / ".claude" / "hooks").glob("*.py"), *(G.parent / ".claude" / "skills").glob("*/*.py")])
     # Every other selftest too: until 2026-12-24 the skills' scripts, the bench's and the build's own tools were asked by
     # nothing, 100 of them; on the machine above 9 were red the first time anybody ran them. So the rule is turned round:

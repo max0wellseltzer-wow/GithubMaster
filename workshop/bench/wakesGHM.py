@@ -14,11 +14,11 @@ A moment is one of these, read from the code and never from a docstring, a comme
     row      a row of moments.base's rows.jsonl: by itself (auto) or when the owner asks (request); on in the default setup
     default  the preset every folder gets (everywhereGHM.DEFAULT) holds it
     fits     a stack that `ghm go` puts on a folder by itself (fitGHM.pick) holds it
-    here     GithubMaster's own settings, switchboard (slots that are on), git hooks, gate or CI run it
+    here     GithubMaster's own settings, switchboard (slots that are on), git hooks or gate run it
     started  the code of something awake, or a `ghm` command, runs its script or its installer
 Being in a stack or a preset that someone must know by name is no moment: that is how 160 good pieces went unused.
 
-What `check` refuses (moments.base's selftest runs it in the commit gate, the checkup in CI and at a GithubMaster session's start):
+What `check` refuses (moments.base's selftest runs it in the commit gate, the checkup in verifyGHM and at a GithubMaster session's start):
 a living piece with no moment that no row calls asleep; a NEW piece (not on master) that its row calls asleep or left out;
 a new auto row without an `example`, or one that waits for an event or a tool Claude Code does not have; a row for a piece that is gone. `prove` then installs the default moments in a
 throwaway repo, plays the example's events and wants the piece to answer the last one and to stay silent on ordinary work,
@@ -131,12 +131,13 @@ def picked(top: Path) -> set:
 
 
 def own(top: Path) -> str:
-    """What GithubMaster runs of its own: settings, switchboard slots that are on, git hooks, the gate's list, CI."""
+    """What GithubMaster runs of its own: settings, switchboard slots that are on, git hooks, the gate's list (no CI:
+    GitHub Actions runs nothing on this account since 2026-12-31, and the repo has no workflows)."""
     try:
         slots = [s for s in json.loads(read(top / ".claude/switchboard.json") or "{}").get("slots", []) if s.get("mode", "on") != "off"]
     except (ValueError, AttributeError):
         slots = []
-    pages = [top / ".claude/settings.json", top / "config/checks.txt", *(top / ".githooks").glob("*"), *(top / ".github/workflows").glob("*.yml")]
+    pages = [top / ".claude/settings.json", top / "config/checks.txt", *(top / ".githooks").glob("*")]
     return "\n".join([str(s.get("command")) for s in slots] + [running(p) for p in pages if p.is_file()])
 
 
@@ -171,7 +172,7 @@ def moments(top: Path = GM) -> dict:
     at_home = runs(here)
     for name in living:
         if name not in out and (name in at_home or name in settled and not scripts[name]):
-            out[name] = ("here", "GithubMaster's own sessions, gate or CI")
+            out[name] = ("here", "GithubMaster's own sessions or gate")
     of = lambda name: runs("\n".join(running(p) for p in living[name].glob("*.py"))) - {name}      # noqa: E731
     fresh = [(f"ghm ({p.name})", runs(running(p), asked=True)) for p in sorted((top / "loadout").glob("*.py")) if p.name not in JUDGES]
     fresh += [(name, of(name)) for name in list(out) if name not in JUDGES]

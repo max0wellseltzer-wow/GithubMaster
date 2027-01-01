@@ -628,7 +628,7 @@ Open: the bench round (job 1); graph.json (26.9 MB) is still the biggest thing t
 - Proven: `python -B loadout/plugins/native/parity.py --exe <ghm> --fuzz 40 --seed 1` ends `FUZZ OK`: 1,122 changed
   events over 27 hooks, 0 disagreements in answer, exit code or state; every hook both answered and kept silent
   (save_point, undo_edit never speak; loop_cycle, breaker_trip, watch_since answer at the end of a run). Seeds 2 to 11
-  also `FUZZ OK` run one at a time (in parallel, again's shared transcript folder collides). CI runs `--fuzz 20 --seed 1`.
+  also `FUZZ OK` run one at a time (in parallel, again's shared transcript folder collides). `verifyGHM.py --full` (its native job) runs `--fuzz 20 --seed 1`.
 - Found, against master's ghm (seed 1: 17 cases disagree), each fixed and kept as a parity case (red on master's ghm,
   green after): `GHM_WIP` and `GHM_BREAKER_AFTER` read as `int()` reads them (`1_0`, Arabic digits, not a number);
   a JSON `0`/`-0.0` is no text (`str(x or "")`: wip_cap, watch_mood, recent_files); `Path("")` is the working folder

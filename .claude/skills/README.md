@@ -33,7 +33,7 @@ Everything else stays in the brain repo (`skill-library/`, ~2,580 skills) and is
 | merge-queue | merging many sessions' PRs into master one at a time; `queue_status.py` says which PR is READY | this repo |
 | triangulate | what to build beside a thing: its opposite, adjacent, perpendicular, parallel, triangulated pieces. Typed only: /triangulate | this repo |
 | twenty-two | somebody wants a card trick, a whodunit, a word maze, a new game, a tune from a name, a dinner timetable, a fair split, a sundial and 14 more: one entry, 22 finished Node programs that check themselves; `twenty_two.py --selftest` runs them all. Any repo: `/plugin install twenty-two@githubmaster` | this repo |
-| steward | a PR of yours is red, conflicted or waiting: `ci_triage.py` sorts every check (never ran, red on base, external, macOS-only, Windows-only) with the next step | this repo |
+| steward | a PR of yours is red, conflicted or waiting: green is the local gate (verifyGHM), with the next step for a conflict or a check another service posts | this repo |
 | profile-first | a command is slow or "hangs": `hot.py` names where the time goes before anything is parallelized | this repo |
 | already-done | before a fix: `already.py FILE...` lists base commits and open PRs already touching those files | this repo |
 | rebuild-detector-quick | before writing a new function, class or script: names in the repo that already do the job (no graph needed); Max's "update the tool we have" rule. evals won 2 of 2 cases (TOO FEW for a verdict; the themes pooled: WIN, p<0.001) | loadout/skills (skillsGHM.py install) |
@@ -64,7 +64,7 @@ for each installed plugin skill (braid, receipt-cage, sutra, sutra-glyph, longru
 deck-hold-andon, gentle-self: words in its `PLUGINS`), when that plugin is on disk under `~/.claude/plugins`;
 a plugin installed later is cued on its own `/name`, `plugin:name` and quoted phrases. `skill_cue.py --plugins`
 lists how each installed plugin skill is cued; `--audit` counts, over past transcripts, cues given and cues used;
-`merge_queue_nudge.py` does the same for merge-queue. The bench's `--selftests` (the gate and CI) runs every
+`merge_queue_nudge.py` does the same for merge-queue. The bench's `--selftests` (the gate and verifyGHM) runs every
 `.claude/hooks/*.py` and `.claude/skills/*/*.py` selftest.
 
 Changed from the source copies: staged-secret-scan and hook-preflight examples run from here; `hook_preflight.py` runs a

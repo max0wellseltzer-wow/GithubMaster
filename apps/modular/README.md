@@ -67,7 +67,7 @@ node apps/modular/checks/all.js
 
 Ten checks need more than this repo builds (retired pieces, private repos' pieces, a personal skill library), so they are skipped by name in
 `checks/all.js`. `FULL=1` runs them too.
-GitHub runs the rest on every pull request that touches the toy or a piece (`.github/workflows/toy.yml`).
+`python -B workshop/bench/verifyGHM.py --full` runs the rest (its `toy` job: the page built, served on a free port, every check tried). GitHub Actions runs nothing on this account since 2026-12-31, so no run on GitHub does.
 
 Try the runner:
 

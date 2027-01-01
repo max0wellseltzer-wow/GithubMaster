@@ -342,6 +342,8 @@ loadout/checks/streak/streak.return -> (deleted)
 loadout/skills/guards/guards -> (deleted)
 # 2026-12-31, Max: "We can not rely on github actions fix or delete anything that does." (firesGHM only read Actions runs; factory.actions installed an Actions workflow)
 workshop/bench/firesGHM.py -> (deleted)
+# 2027-01-01, the same order of Max's (2026-12-31): ci_triage.py read Actions jobs and logs to sort a PR's checks
+.claude/skills/steward/ci_triage.py -> (deleted)
 loadout/kits/loom/factory/factory.actions -> (deleted)
 workshop/bench/speedGHM.py -> (deleted)
 workshop/bench/speed -> (deleted)

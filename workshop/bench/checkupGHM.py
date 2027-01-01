@@ -1423,7 +1423,7 @@ def build_map(always: bool = False) -> None:
 
 
 SLOW = ("win_order",)       # runs three generators over again: 5 of the 10 s a bare `ghm` took here (2026-12-26). A question about
-# this PC does not need it, and the gate, verifyGHM and CI run this file itself, where nothing is left out.
+# this PC does not need it, and the gate and verifyGHM run this file itself, where nothing is left out.
 
 
 def faults(parallel: bool = True, without: tuple = ()) -> list[str]:

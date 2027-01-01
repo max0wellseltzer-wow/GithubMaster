@@ -55,8 +55,8 @@ LINES = {
                      "timeout: `python .claude/skills/profile-first/hot.py -- SCRIPT` (or `--import MOD`); "
                      "steps in .claude/skills/profile-first/SKILL.md.",
     "steward": "steward: this is about a PR's checks or a conflict. No GitHub Actions: green is the local gate "
-               "(`python -B workshop/bench/verifyGHM.py` in GithubMaster); `python .claude/skills/steward/ci_triage.py "
-               "OWNER/REPO#N` sorts any other check; conventions in .claude/skills/steward/SKILL.md.",
+               "(`python -B workshop/bench/verifyGHM.py` in GithubMaster); conventions in "
+               ".claude/skills/steward/SKILL.md.",
     "flaky-test-verdict": "flaky-test-verdict: a test that passes on retry is not settled by one pass. Run it N times with "
                           "a count and decide by the rate; steps in .claude/skills/flaky-test-verdict/SKILL.md.",
     "staged-secret-scan": "staged-secret-scan: before pushing, scan what will leave: `python .claude/skills/staged-secret-scan/"
@@ -493,7 +493,7 @@ def selftest() -> int:
                 {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill",
                                                                 "input": {"skill": "braid:braid"}}]}},
                 {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {
-                    "command": "python .claude/skills/steward/ci_triage.py o/r#1"}}]}},
+                    "command": "python .claude/skills/steward/triage.py o/r#1"}}]}},
                 {"type": "attachment", "attachment": {"content": plugin_line("sutra")}},
                 {"type": "user", "message": {"content": "next thing"}},
                 {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill",
