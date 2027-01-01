@@ -226,7 +226,7 @@ def put_on(name: str, repo: Path, home: dict, loadout: Path = LOADOUT) -> str:
         if not needs:
             break
         put_on(needs[1].strip(".,`'"), repo, home, loadout)
-    return "" if not done.returncode else (said.strip().splitlines() or ["no output"])[-1][:160]
+    return "" if not done.returncode else (said.strip().splitlines() or ["no output"])[-1][:600]      # whole: the path in it is longer on some machines
 
 
 def measured(name: str) -> dict:

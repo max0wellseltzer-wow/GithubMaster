@@ -132,7 +132,8 @@ if __name__ == "__main__":
             print(f"{number}. {gap['gap']}" + (f" | test: {gap['test']}" if gap["test"] else "") + f" | falsifier: {gap['falsifier'] or 'NONE'}")
         sys.exit(0)
     try:
-        event = json.loads(sys.stdin.read() or "{}")
+        # the bytes, which json reads as UTF-8: read as text they go through the console's code page (install.py --selftest)
+        event = json.loads(sys.stdin.buffer.read() or b"{}")
         event = event if isinstance(event, dict) else {}
         answer = reply(event)
         if answer:
