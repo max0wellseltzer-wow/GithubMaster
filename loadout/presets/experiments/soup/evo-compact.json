@@ -12,7 +12,7 @@
     "graphify.base",
     "graphify.nomcp",
     "packet.state",
-    "plugins.lean",
+    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official",
     "rtk.base",
     "run.lean",
     "subagents.base",
