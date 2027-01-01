@@ -51,11 +51,14 @@ WHOLE = "(whole preset, against bare)"
 
 
 def retire_bench():
-    """benchGHM.py loaded by its path: its rent() is the one judge of cost."""
-    spec = importlib.util.spec_from_file_location("bench_for_retire", HERE / "benchGHM.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    """benchGHM.py loaded by its path: its rent() is the one judge of cost. Loaded once a process (LOADED): each load
+    of its lines took about 0.23 s, and `ghm tune` asked once an arm (2.3 s of ghmGHM's selftest, 2026-12-26)."""
+    if LOADED.get("bench") is None:
+        spec = importlib.util.spec_from_file_location("bench_for_retire", HERE / "benchGHM.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        LOADED["bench"] = module
+    return LOADED["bench"]
 
 
 def retire_rows(lines: list) -> list:
