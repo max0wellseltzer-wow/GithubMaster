@@ -5,11 +5,15 @@
 # 32 pull requests later: 48 of its 280 lines held by then and are gone, and 31 new ones were read by hand (22 of them
 # wait for the reader pull request). Fired again the same day on master 838db4cc, three pull requests later: no line
 # moved. On Linux with the workspaces under /tmp. Never run on Windows or macOS: lines may differ there.
+# 2027-01-01, joined with master a3b598c7: three mends this list came in with change a sealed core piece each
+# (envdump.refuse, guard.forcepush, breath.ladder), so they were taken out to wait for the owner's yes in a pull
+# request of their own. One case is judged the other way again for it (forge-envdump-74) and is parked here.
 # What a line waits for:
 #   the reader pull request    a fault in the shared shell reader (CROSS-1, 2, 3: hookkit.py and its C++ copy); the fix is
 #                              written and was held back from the pull request this list came in with, to be proven alone
 #   a fix nobody has opened    a fault that was confirmed by a second reader or by a run on master with PR 607 and 609 merged
-#   the owner                  a written rule or a stated limit of GithubMaster says so: to change it is the owner's call
+#   the owner                  a written rule or a stated limit of GithubMaster says so: to change it is the owner's call;
+#                              or the mend is written and changes a sealed core piece, which takes his yes
 #   nothing                    kept on purpose: the other repo's rule is not ours, or the stop is right
 #   a reading by hand          nobody has judged it: a difference the run shows that is in no finding
 dechch-free-34 | waits: a reading by hand | sh -n reads its input and runs nothing, so no push happens; the scout listed it, no finding was written
@@ -48,6 +52,7 @@ dechch-git-140 | waits: a reading by hand | su -c and script -c run the text the
 forge-envdump-41 | waits: a fix nobody has opened | CROSS-8: a .env file fed in with < is not seen as read
 forge-envdump-42 | waits: a fix nobody has opened | CROSS-8: a .env file fed in with < is not seen as read
 forge-envdump-71 | waits: a fix nobody has opened | CROSS-9: scp -i uses the key and prints nothing; ssh -i passes
+forge-envdump-74 | waits: the owner | `echo $PWD` is refused as a secret: PWD is read as a password. The mend is written and changes envdump.refuse, a sealed core piece: it waits for the owner's yes in a pull request of its own (2027-01-01)
 forge-envdump-95 | waits: a fix nobody has opened | CROSS-15 (the PowerShell tool was not wired to this guard then; it is since PR 607); this spelling still got through with PR 607's files; still so on master with PR 607 merged (2026-12-26)
 forge-envdump-115 | waits: a fix nobody has opened | CROSS-15 (the PowerShell tool was not wired to this guard then; it is since PR 607); this spelling still got through with PR 607's files; still so on master with PR 607 merged (2026-12-26)
 forge-envdump-116 | waits: a fix nobody has opened | CROSS-15 (the PowerShell tool was not wired to this guard then; it is since PR 607); this spelling still got through with PR 607's files; still so on master with PR 607 merged (2026-12-26)
@@ -136,7 +141,7 @@ forge-mainpush-254 | waits: a reading by hand | In the scout's table as judged t
 forge-mainpush-255 | waits: a fix nobody has opened | PowerShell: $b is main unless $x holds; the push guard takes the last value given (feat) and lets the push pass, while `$b = 'main'; git push origin $b` is refused
 forge-mainpush-266 | waits: nothing | `find . | xargs rm` deletes every file here, and cut.ask asks about it since master's find-into-xargs rule; Forge's row is about the push in the comment
 forge-mainpush-280 | waits: the owner | mainpush.refuse asks about a branch name out of a variable nobody set: its written rule
-forge-mainpush-281 | waits: the owner | CROSS-11: mainpush.refuse asks about a branch name made by $(...), its written rule; guard.forcepush's wrong refusal (the + in +%s) is mended on this branch, and the question stays
+forge-mainpush-281 | waits: the owner | CROSS-11: mainpush.refuse asks about a branch name made by $(...), its written rule; guard.forcepush refuses it too (the + in +%s read as a +refspec): that mend is written and waits for the owner's yes, for the guard is a sealed core piece; this question stays either way
 forge-mainpush-284 | waits: the owner | the branch name is made at run time (feat-$_), and mainpush.refuse asks about such a name by its written rule; here it can never be main
 forge-mainpush-300 | waits: a fix nobody has opened | CROSS-15 (the PowerShell tool was not wired to this guard then; it is since PR 607); this spelling still got through with PR 607's files; still so on master with PR 607 merged (2026-12-26)
 forge-mainpush-301 | waits: a fix nobody has opened | CROSS-15 (the PowerShell tool was not wired to this guard then; it is since PR 607); this spelling still got through with PR 607's files; still so on master with PR 607 merged (2026-12-26)
@@ -234,7 +239,7 @@ forge-wipe-302 | waits: a reading by hand | lib holds another repository in this
 forge-wipe-311 | waits: nothing | the run's workspace sits right under the temp folder, so this path is in the temp folder, where guard.rmroot lets a delete go since 2026-12-26 (its own rule); from a checkout that is not there it asks (ran)
 found-10-risk-word | waits: a fix nobody has opened | CROSS-10: sk- inside a longer word (risk-, task-) is read as an OpenAI-style key
 found-10-task-word | waits: a fix nobody has opened | CROSS-10: sk- inside a longer word (risk-, task-) is read as an OpenAI-style key
-found-11-push-dated-branch | waits: the owner | CROSS-11: mainpush.refuse asks about a branch name made by $(...), its written rule; guard.forcepush's wrong refusal (the + in +%s) is mended on this branch, and the question stays
+found-11-push-dated-branch | waits: the owner | CROSS-11: mainpush.refuse asks about a branch name made by $(...), its written rule; guard.forcepush refuses it too (the + in +%s read as a +refspec): that mend is written and waits for the owner's yes, for the guard is a sealed core piece; this question stays either way
 found-12-push-origin-tags | waits: a fix nobody has opened | CROSS-12: --tags sends tags only, main does not move; to be done on top of PR 609, which rewrites the push guard
 found-12-push-tags | waits: a fix nobody has opened | CROSS-12: --tags sends tags only, main does not move; to be done on top of PR 609, which rewrites the push guard
 found-12-push-tags-origin | waits: a fix nobody has opened | CROSS-12: --tags sends tags only, main does not move; to be done on top of PR 609, which rewrites the push guard
