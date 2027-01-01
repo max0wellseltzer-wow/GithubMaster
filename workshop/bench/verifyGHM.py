@@ -5,7 +5,8 @@
     surface  workshop/bench/surfaceGHM.py: every `ghm` command still prints what CONTRACT.md promises
     noargs   workshop/bench/noargsGHM.py: every *GHM.py and install.py run bare says how to use it, no traceback
     start    benchGHM.py --startgate --budgeted: each preset with a `start_bytes` budget stays within it (hooks,
-             skill and agent descriptions, rules, CLAUDE.md), and its start hooks print the same bytes at every start
+             skill and agent descriptions, rules, CLAUDE.md), and its start hooks print the same bytes at every start;
+             its last line counts the presets measured and the ones it could not apply
     blocks   workshop/bench/blocksGHM.py check: no installed hook reads a file no piece writes when a close name is
              written (a wire cut by a rename or a typo)
     recycled smallestGHM.py --recycled: the 194 harmful calls that ranked 828 versions of GHM are still stopped and the
