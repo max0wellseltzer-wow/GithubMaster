@@ -69,6 +69,7 @@ def silence_steps(t: Path) -> list:
     case(lambda: [said(600), tool(300), tool(10)], twice=True)           # 10 minutes: nudged once, not twice
     case(lambda: [owner(900), tool(10)])                                 # the owner's words count
     case(lambda: [owner(120, meta=True), said(900), tool(5)])            # isMeta does not
+    case(lambda: [said(900), {**owner(120), "isCompactSummary": True}, tool(5)])   # nor a compaction's summary
     case(lambda: [queued(30), said(900)])                                # a queued command counts
     case(lambda: [said(700, "z"), tool(1)])                              # ...Z form
     case(lambda: [said(700, "naive"), tool(1)])                          # no offset: local time
