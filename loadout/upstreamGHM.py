@@ -902,7 +902,7 @@ def selftest() -> int:
                         {"a.py", "d.py", "g.py", "i.py", "z.py"}) == ["a.py", "d.py", "i.py"] and leans_on(b"def (:\n", {"a.py"}) == []
         assert leans_on(b"x = __import__('a')\n# import a\n", {"a.py"}) == []
         assert beside("user.py", u2, {"slowly.py"}) == "" and beside("user.py", u2, {"helper.py"}) == link and under("user.py", u2, {"slowly.py"}) == ""
-        asked_as = 'python "$CLAUDE_PROJECT_DIR/.claude/hooks/rule_guard.py" --as guard'
+        asked_as = 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/rule_guard.py" --as guard'
         assert runs(asked_as, "rule_guard.py") and not runs(asked_as, "guard.py") and not runs(asked_as, "rule.py")
         assert runs("python .claude\\hooks\\guard.py", "guard.py") and not runs("python .claude/hooks/rule-guard.py", "guard.py")
 
