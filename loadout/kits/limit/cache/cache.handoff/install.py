@@ -3,8 +3,10 @@
     python <GithubMaster>/loadout/kits/limit/cache/cache.handoff/install.py <repo> [--handoffs <folder>]
     python install.py --selftest
 
-Copies idle_handoff.py to .claude/hooks/ and adds it to Stop twice: once to run at once (the size check) and once
-as an async hook that may wake the idle session (the 50-minute timer). Its docstring says when it speaks, what it
+Copies idle_handoff.py to .claude/hooks/ and adds it to Stop: once to run at once (the size check), and, only where
+GHM_HANDOFF_WAKE=1 (the workspace's settings env or the installer's shell), once more as an async hook that may wake
+the idle session (the 50-minute timer). Without it the timer exits at once (off since 2026-12-19), so it is not wired,
+and an install takes out a timer an earlier install wired: one process started and ended at every stop for nothing. Its docstring says when it speaks, what it
 asks for and what was measured. --handoffs names the folder the handoffs go to, such as a folder of an Obsidian
 vault; without it the hook uses the repo's own handoff folder. It adds no tokens until it speaks; each stop starts
 one small process that sleeps. Seen live 2026-11-24, both: the size check held a headless session's stop and the
@@ -28,6 +30,28 @@ sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/idle_handoff.py"'
+WAIT = 'idle_handoff.py" --wait'          # the timer's line, as settings_merge.LONGER names it
+
+
+def shared_timer(repo: Path) -> bool:
+    """Whether the timer sits in one Stop group with another hook, as installs before 2026-12-31 wired it."""
+    import json
+    try:
+        stops = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8-sig"))["hooks"]["Stop"]
+        return any(len(g["hooks"]) > 1 and any(WAIT in h.get("command", "") for h in g["hooks"]) for g in stops)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
+def wake(repo: Path) -> bool:
+    """Whether the idle timer is on for this workspace: GHM_HANDOFF_WAKE=1 in its settings env, or in this shell."""
+    import json
+    try:
+        held = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8-sig")).get("env", {})
+    except (OSError, ValueError, AttributeError):
+        held = {}
+    import os
+    return str((held if isinstance(held, dict) else {}).get("GHM_HANDOFF_WAKE", os.environ.get("GHM_HANDOFF_WAKE", ""))) == "1"
 
 
 def install(repo: Path, handoffs: str = "") -> None:
@@ -37,9 +61,14 @@ def install(repo: Path, handoffs: str = "") -> None:
     shutil.copyfile(HERE / "idle_handoff.py", dest)
     shutil.copyfile(HERE / "card.py", dest.with_name("card.py"))   # by hand: a session's card or its handoff's three lines
     settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # its shell-write reader
-    settings_merge.merge(repo, {"Stop": [{"hooks": [
-        {"type": "command", "command": HOOK},
-        {"type": "command", "command": HOOK + " --wait", "async": True, "asyncRewake": True}]}]})   # an hour: settings_merge.LONGER
+    timer = {"type": "command", "command": HOOK + " --wait", "async": True, "asyncRewake": True}   # an hour: settings_merge.LONGER
+    on = wake(repo)
+    if not on or shared_timer(repo):         # its own hook only: the size check, once in the same group, stays
+        settings_merge.unhook_scripts(repo, WAIT)
+        if not on and (repo / ".claude" / "switchboard.json").is_file():
+            settings_merge.switchboard().unhook(repo, WAIT, None)
+    # two groups, so each is found again by itself (settings_merge.script) whether the timer is wired or not
+    settings_merge.merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": HOOK}]}] + ([{"hooks": [timer]}] if on else [])})
     if handoffs:
         settings_merge.env(repo, {"GHM_HANDOFF_DIR": Path(handoffs).as_posix()}, replace=True)
 
@@ -73,6 +102,30 @@ def selftest() -> int:
         install(repo)                            # again: same files, same settings, no second hook
         assert sorted(x.relative_to(repo).as_posix() for x in repo.rglob("*")) == before
         assert (settings.read_text(encoding="utf-8") if events else "") == text
+        timer_hook = lambda: {"type": "command", "command": HOOK + " --wait", "async": True, "asyncRewake": True}  # noqa: E731
+        timers = lambda: [h for g in json.loads(settings.read_text(encoding="utf-8"))["hooks"]["Stop"]  # noqa: E731
+                          for h in g["hooks"] if h["command"].endswith("--wait")]
+        assert not timers(), "the idle timer was wired with GHM_HANDOFF_WAKE off"
+        settings_merge.env(repo, {"GHM_HANDOFF_WAKE": "1"})
+        install(repo)
+        assert [t.get("timeout") for t in timers()] == [3600], timers()
+        conf = json.loads(settings.read_text(encoding="utf-8"))
+        conf["env"].pop("GHM_HANDOFF_WAKE")
+        settings.write_text(json.dumps(conf), encoding="utf-8")
+        install(repo)                            # the wake turned off: the timer goes, the size check stays, once
+        stops = [h["command"] for g in json.loads(settings.read_text(encoding="utf-8"))["hooks"]["Stop"] for h in g["hooks"]]
+        assert stops == [HOOK], stops
+        settings.write_text(text, encoding="utf-8")
+        both = {"hooks": [{"type": "command", "command": HOOK}, {**timer_hook(), "timeout": settings_merge.limit("Stop", timer_hook())}]}
+        settings.write_text(json.dumps({"hooks": {"Stop": [both]}}), encoding="utf-8")
+        install(repo)                            # an older install's one group, wake off: the timer goes, nothing doubles
+        stops = [h["command"] for g in json.loads(settings.read_text(encoding="utf-8"))["hooks"]["Stop"] for h in g["hooks"]]
+        assert stops == [HOOK], stops
+        settings.write_text(json.dumps({"env": {"GHM_HANDOFF_WAKE": "1"}, "hooks": {"Stop": [both]}}), encoding="utf-8")
+        install(repo)                            # wake on: still one size check and one timer
+        stops = [h["command"] for g in json.loads(settings.read_text(encoding="utf-8"))["hooks"]["Stop"] for h in g["hooks"]]
+        assert stops == [HOOK, HOOK + " --wait"], stops
+        settings.write_text(text, encoding="utf-8")
         ghost = repo / "no-such-folder"
         try:
             install(ghost)

@@ -1086,6 +1086,25 @@
    }
   },
   {
+   "piece": "cache.handoff",
+   "kind": "auto",
+   "moment": "a stop in a conversation of 290,000 tokens or more (GHM_HANDOFF_SIZE), and again each 100,000 further on; with GHM_HANDOFF_WAKE=1 also after 50 minutes idle",
+   "on": [
+    {
+     "event": "Stop"
+    }
+   ],
+   "does": "holds the stop once and has the session write its handoff note (the block by code started for it), then checks the note at the next stop",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/idle_handoff.py\""
+     }
+    ]
+   }
+  },
+  {
    "piece": "budget.price",
    "kind": "auto",
    "moment": "the first prompt of a session asks for what was dear in three earlier sessions",
@@ -3780,6 +3799,7 @@
   ".claude/hooks/cache_stub.py": "kits/limit/cache/cache.stub/cache_stub.py",
   ".claude/hooks/cache_twins.py": "kits/limit/cache/cache.twins/cache_twins.py",
   ".claude/hooks/canary.py": "checks/guard/guard.canary/canary.py",
+  ".claude/hooks/card.py": "kits/limit/cache/cache.handoff/card.py",
   ".claude/hooks/card_patch.py": "kits/find/route/route.card/card_patch.py",
   ".claude/hooks/chaos_env.py": "kits/test/chaos/chaos.env/chaos_env.py",
   ".claude/hooks/check_gate.py": "checks/gate/gate.base/check_gate.py",
@@ -3823,6 +3843,7 @@
   ".claude/hooks/guide_pc.py": "kits/guide/guide/guide.pc/guide_pc.py",
   ".claude/hooks/haiku_line.py": "kits/remember/compact/compact.haiku/haiku_line.py",
   ".claude/hooks/helpcost.py": "kits/find/route/route.helpcost/helpcost.py",
+  ".claude/hooks/idle_handoff.py": "kits/limit/cache/cache.handoff/idle_handoff.py",
   ".claude/hooks/index_design.py": "kits/find/index/index.design/index_design.py",
   ".claude/hooks/json_skeleton.py": "kits/shrink/json/json.skeleton/json_skeleton.py",
   ".claude/hooks/ledger.py": "kits/test/ledger/ledger.record/ledger.py",

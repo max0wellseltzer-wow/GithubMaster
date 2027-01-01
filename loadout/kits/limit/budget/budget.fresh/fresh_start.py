@@ -12,6 +12,8 @@ re-pricing, 2026-11-25); short sessions never told (0 of 6). Replayed again on 7
 Env (settings): GHM_FRESH_HANDOFF tokens a handoff carries (default 3000), GHM_FRESH_REREAD tokens a fresh session
 spends getting going again (default 15000). The line is a systemMessage: shown to the owner, not sent to the model
 (no tokens). It never blocks and exits 0 on every path.
+
+    python fresh_start.py --selftest      the rule on made-up sessions; prints FRESH START OK
 """
 from __future__ import annotations
 
@@ -94,7 +96,21 @@ def main(told: dict, env: dict) -> str | None:
     return line
 
 
+def selftest() -> int:
+    """The rule on made-up sessions, in this file alone (the install's selftest also runs the hook end to end): a
+    copy in a workspace's .claude/hooks can be checked where it lies, and says so in one line."""
+    grow = [40_000 + 2_000 * i for i in range(120)]           # a session growing 2k a turn
+    bad = ["a long growing session was not told"] * (not verdict(grow)[0])
+    bad += ["a short session was told"] * verdict(grow[:10])[0]
+    bad += ["a flat session was told"] * verdict([60_000] * 300)[0]
+    bad += ["rent did not restart after a /compact"] * verdict(grow[:60] + [45_000 + 1_000 * i for i in range(10)])[0]
+    print("\n".join(bad) if bad else "FRESH START OK")
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     try:
         told = json.load(sys.stdin) if not sys.stdin.isatty() else {}
         told = told if isinstance(told, dict) else {}

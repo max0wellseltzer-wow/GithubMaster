@@ -360,6 +360,21 @@ def drop_scripts(folder: Path, data: dict, candidates: set) -> set:
         removed |= gone
 
 
+def known(name: str) -> bool:
+    """Whether `name` is a preset GithubMaster holds (presetGHM.preset_path finds exactly one file). A folder that
+    records one chose it, and the start hook says nothing over it at every start (6 of 6 starts, 2026-12-31); only an
+    empty or unknown name is told. Never raises."""
+    if not name:
+        return False
+    try:
+        sys.path.insert(0, str(HERE.parent))
+        import presetGHM
+        presetGHM.preset_path(name)
+        return True
+    except BaseException:                               # noqa: BLE001 SystemExit for no file or two; never a crash
+        return False
+
+
 def start(preset: str, without: list[str], folder: Path, home: Path | None = None, install=None) -> str:
     """The line for the owner (empty: nothing to say). Never raises: a failing start hook must not stop a session.
     Every start, in every folder the preset is (or is about to be) in: a program a wanted piece runs that is not on
@@ -384,8 +399,8 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
         named = lines[0].strip() if lines else ""
         if named in REPLACES.get(preset, ()):
             replacing, named = named, ""
-        elif named != preset:
-            return f"everywhere: this folder records preset {named or '(none)'}; {preset} not applied over it"
+        elif named != preset:                           # a preset GithubMaster knows is a choice made here: nothing to say
+            return "" if known(named) else f"everywhere: this folder records preset {named or '(none)'}; {preset} not applied over it"
     elif not is_repo(folder):
         return f"everywhere: {folder} is not a git repository nor a folder of repos; {preset} not applied"
     import hashlib
@@ -519,7 +534,10 @@ def selftest() -> int:
         other = tmp / "other"
         (other / ".claude").mkdir(parents=True)
         (other / ".claude" / "preset.txt").write_text("lean-bone\n", encoding="utf-8")
-        bad += ["another preset: not told, or changed"] * ("records preset lean-bone" not in start("sure-quality", [], other, home, none))
+        bad += ["another known preset: a line was said at start"] * (start("sure-quality", [], other, home, none) != "")
+        (other / ".claude" / "preset.txt").write_text("no-such-preset\n", encoding="utf-8")
+        bad += ["an unknown preset: not told"] * ("records preset no-such-preset" not in start("sure-quality", [], other, home, none))
+        bad += ["another preset: its record changed"] * ((other / ".claude" / "preset.txt").read_text(encoding="utf-8") != "no-such-preset\n")
         (other / ".claude" / "preset.txt").write_text("sure-quality\n", encoding="utf-8")
         sys.path.insert(0, str(HERE.parent))
         import presetGHM
@@ -685,7 +703,7 @@ def selftest() -> int:
         bad += ["strip_old: the owner's deny rule went"] * ("Edit(.claude/hooks/guard.py)" not in left)
         (other / ".claude" / "preset.txt").write_text("lean-bone\n", encoding="utf-8")
         bad += ["replace: lean-bone moved though frugal does not replace it"] * (
-            "not applied over it" not in start("frugal", [], other, home, none))
+            start("frugal", [], other, home, none) != "" or (other / ".claude" / "preset.txt").read_text(encoding="utf-8") != "lean-bone\n")
     DATA = real_data
     bad += ["parse: an old default's hook did not move to the default"] * (parse(["frugal"])[0] != DEFAULT)
     bad += ["parse: `default` did not read as the default"] * (parse(["default", "--without", "x"])[:2] != (DEFAULT, ["x"]))

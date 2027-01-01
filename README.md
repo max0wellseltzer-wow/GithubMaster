@@ -355,7 +355,10 @@ A tool that somebody has to remember to run is a tool that is off. Each kit keep
 | `memory.graph` | ties every live memory note to the files it names: a path-scoped rule per file, loaded only when a session touches it, and the notes as nodes in the code graph (`graphify explain <file>` lists them) |
 | every stack and preset | `readyGHM.py --start`: a banner to the owner while a program a piece runs is missing |
 
-Every hook an installer writes is allowed 1800 seconds, three times Claude Code's own limit (`settings_merge.LIMIT`).
+Every hook an installer writes is allowed 1800 seconds, three times Claude Code's own limit (`settings_merge.LIMIT`),
+except a hook on one tool call (PreToolUse, PostToolUse, PostToolUseFailure): 120 seconds (`settings_merge.TOOL`), since those
+run in well under a second and a stuck one held the tool call for half an hour. The few that do slow work on purpose
+keep 600 (`settings_merge.LONGER`).
 
 ## Deeper sections (read only when it is your task)
 

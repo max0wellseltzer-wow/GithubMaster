@@ -9,7 +9,8 @@ another's entries.
                                    same script with other python flags is replaced where it stands, so
                                    a newer installer run on an old workspace updates the hook and never
                                    doubles it. That re-run is the whole migrate step. Each hook it
-                                   writes is given three times Claude Code's time limit (LIMIT).
+                                   writes is given three times Claude Code's time limit (LIMIT), and
+                                   one on a single tool call TOOL (LIMITS, LONGER)
     check(repo, commands)          config/checks.txt: commands that must pass before a session ends
                                    (checks/gate/gate.base runs them). The list is protected here: only
                                    an installer adds a line, and no session edits or removes one.
@@ -64,12 +65,25 @@ SCRIPT_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')      # "<any folde
 # A hook's `timeout`, in seconds. Claude Code gives a command hook 600, and 30 on UserPromptSubmit
 # (code.claude.com/docs/en/hooks, read 2026-11-17). Every hook an installer writes gets three times that;
 # a timeout already written on a hook is kept. Running an installer again stamps a workspace made before this.
-LIMIT, LIMITS = 1800, {"UserPromptSubmit": 90}
+# A hook on one tool call gets TOOL (2026-12-31): those hooks were measured at 15-122 ms, and a hook stuck on a git
+# index.lock or the network held its tool call for up to the whole 1800 s. The old stamp, LIMIT on such a hook, is
+# read as no choice and given TOOL (merge, limits); any other number written there is kept.
+TOOL = 120
+LIMIT, LIMITS = 1800, {"UserPromptSubmit": 90, "PreToolUse": TOOL, "PostToolUse": TOOL, "PostToolUseFailure": TOOL}
 # One hook is allowed longer: cache.handoff's idle timer waits 50 minutes before it may speak, so it gets an hour
 # (Max, 2026-11-24: "THe rule gets a exception for that hook."). Keyed by a part of the hook's command.
 LONGER = {'idle_handoff.py" --wait': 3600,
           # run.long's long: message runs a whole leanp job inside the hook (route job: minutes), so it too gets an hour
-          'long_mode.py"': 3600}
+          'long_mode.py"': 3600,
+          # per-tool hooks that do slow work on purpose keep Claude Code's own 600: the judge's model call (150 s a
+          # call), lift.reach's targeted pytest (120 s) and tests.autotest's run (GHM_TESTS_SECONDS)
+          'judge_check.py': 600, 'lift_reach.py': 600, 'tests_hook.py': 600}
+
+
+def restamp(event: str, hook: dict) -> bool:
+    """Whether a timeout already on the hook is the old blanket stamp (LIMIT) where its event now gets less: such a
+    number was never chosen for the hook, so it is replaced. Any other number someone wrote stays."""
+    return hook.get("timeout") == LIMIT and limit(event, hook) < LIMIT
 
 
 def limit(event: str, hook: dict) -> int:
@@ -240,6 +254,8 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
         for group in groups:
             for hook in group.get("hooks", []):          # Max, 2026-11-17: three times the time a hook is allowed
                 hook.setdefault("timeout", limit(event, hook))
+                if restamp(event, hook):
+                    hook["timeout"] = limit(event, hook)
             same = [i for i, old in enumerate(have) if script(old) == script(group)]
             if same and runs_where_it_lives(have[same[0]]) and not runs_where_it_lives(group):
                 continue                                      # it already runs where it lives: no copy beside it
@@ -248,7 +264,7 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
                 continue                                      # it already runs warm (hookd): kept as wired
             if same:
                 for new, old in zip(group.get("hooks", []), have[same[0]].get("hooks", [])):
-                    if "timeout" in old:
+                    if "timeout" in old and not restamp(event, old):
                         new["timeout"] = old["timeout"]       # a limit already written on the hook is kept
                 have[same[0]] = group
             else:
@@ -261,12 +277,13 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
 
 
 def limits(repo: Path) -> int:
-    """Give every hook already in the settings the time limit. For a workspace wired by hand, whose hooks
-    no installer writes (`python settings_merge.py --limits <repo>`). Returns how many hooks got one."""
+    """Give every hook already in the settings the time limit, and a per-tool hook still on the old stamp its own
+    (restamp). For a workspace wired by hand, whose hooks no installer writes (`python settings_merge.py --limits
+    <repo>`). Returns how many hooks got one."""
     target = repo_folder(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     bare = [(event, hook) for event, groups in settings.get("hooks", {}).items() for group in groups
-            for hook in group.get("hooks", []) if "timeout" not in hook]
+            for hook in group.get("hooks", []) if "timeout" not in hook or restamp(event, hook)]
     for event, hook in bare:
         hook["timeout"] = limit(event, hook)
     if bare:
@@ -1628,6 +1645,13 @@ def selftest() -> int:
         merge(repo, {"PreToolUse": [warm, b]})
         if merge(repo, {"PreToolUse": [json.loads(json.dumps(new))]})["hooks"]["PreToolUse"] != [warm, b]:
             problems.append("a hook wired warm (hookd) was doubled, moved or unwired by its plain form")
+        tool = lambda name, **more: {"matcher": "Read", "hooks": [{"type": "command", "command": f"python -B {name}.py", **more}]}  # noqa: E731
+        got = {g["hooks"][0]["command"]: g["hooks"][0].get("timeout") for g in merge(repo, {"PostToolUse": [
+            tool("fast"), tool("stamped", timeout=LIMIT), tool("tuned", timeout=45), tool("judge_check")]})["hooks"]["PostToolUse"]}
+        if list(got.values()) != [TOOL, TOOL, 45, 600]:
+            problems.append(f"per-tool limits: a new hook not TOOL, the old stamp kept, a tuned one changed or a slow one cut: {got}")
+        if [g["hooks"][0].get("timeout") for g in merge(repo, {"PostToolUse": [tool("stamped"), tool("tuned")]})["hooks"]["PostToolUse"]][1:3] != [TOOL, 45]:
+            problems.append("a re-install gave a per-tool hook the old stamp back, or dropped a tuned limit")
         check(repo, ["python t.py"], "kit")
         check(repo, ["python t.py", "python u.py"], "kit")
         listed = [line for line in (repo / CHECKS).read_text(encoding="utf-8").splitlines() if line[:1] not in "#"]
