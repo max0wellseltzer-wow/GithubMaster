@@ -29,11 +29,11 @@ Nothing here ran a paid session. "Replayed" means real history and no model; "te
 | `capsule.cue` | by itself when a cue comes up; a session adds one with `memory.py add ... --when CUE`, named in the start text | stack `keepers` |
 | `edit.near` | by itself, before an Edit that would fail | stack `quality` |
 | `callers.sig` | by itself, at a stop with a call left broken | stack `quality` |
-| `claims.tests`, `claims.files` | by themselves, at a stop | stacks `safe` and `orbit`; there they judge helpers too |
+| `claims.tests`, `claims.files` | by themselves, at a stop, a helper's too | stacks `safe` and `orbit` |
 | `switchboard.trial` | by command: `ghm context trial`, in `ghm help` | its installer, on `switchboard.base` |
 
-Judging a helper's report in GithubMaster itself needs one SubagentStop entry in `.claude/settings.json`, which sessions may
-not write: `switchboard.py adopt` does the rest once Max adds it.
+A helper's report is judged in GithubMaster itself since 2026-12-31: Max allowed the one `SubagentStop` entry in
+`.claude/settings.json`, and the two claims checks are slots of it.
 
 ## Memory, replayed
 

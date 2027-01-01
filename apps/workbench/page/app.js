@@ -5,7 +5,7 @@ if (inHash) { sessionStorage.setItem('key', inHash); history.replaceState(null, 
 const KEY = sessionStorage.getItem('key') || ''
 
 const S = { repo: null, parts: [], byPath: {}, tab: 'hunt', path: '', part: null, saved: '', pin: null, kind: 'all', find: '', sort: 'heat', out: null, info: null, dig: null,
-  rows: [], dug: null, tested: 0, shown: 40, showSaid: false, plan: { vary: 'dial', measure: 'test', times: 7, moments: 'practice' }, lab: null, result: null, lineText: '' }
+  rows: [], own: null, ownShown: 5, ownOpen: false, dug: null, tested: 0, shown: 40, showSaid: false, plan: { vary: 'dial', measure: 'test', times: 7, moments: 'practice' }, lab: null, result: null, lineText: '' }
 
 /* ---------- small helpers ---------- */
 function el(tag, props = {}, ...kids) {
@@ -111,7 +111,7 @@ const keepBox = guard(async () => {
 
 /* ---------- hunt ---------- */
 const TAGS = { broken: 'bad', failing: 'bad', bug: 'bad', flaky: 'maybe', blind: 'maybe', hides: 'maybe', windows: 'maybe' }
-async function loadFindings() { const got = await api('findings'); S.rows = got.rows; S.dug = got.dug; S.tested = got.tested }
+async function loadFindings() { const got = await api('findings'); S.rows = got.rows; S.dug = got.dug; S.tested = got.tested; S.own = await api('itself') }
 const quick = guard(async () => { await runHunt('quick', {}) })
 async function runHunt(name, given) {
   let last = 0
@@ -139,10 +139,25 @@ function drawHunt() {
       el('div', { class: 'row' }, el('div', { class: 'grow' }, el('b', {}, 'Dig'), el('div', { class: 'soft' }, 'Plants small bugs in a spare copy, one at a time, and lists the ones no test notices. Leave it running while you do something else.'),
         S.dug?.parts ? el('div', { class: 'soft small' }, `So far: ${S.dug.parts} of ${many(S.tested, 'part')} with a test dug, ${S.dug.caught} of ${many(S.dug.tried, 'planted bug')} caught.`) : ''),
         time, btn('Start digging', guard(() => runHunt('dig', { minutes: +time.value })), 'main', { disabled: busy }))),
-    el('div', { id: 'digging' }), el('div', { id: 'finds' })))
+    el('div', { id: 'digging' }), el('div', { id: 'own' }), el('div', { id: 'finds' })))
   drawDigging($('digging')); drawFinds()
 }
+/* the workbench on itself: what its own tests let through, said on its own front page */
+function drawOwn() {
+  const spot = $('own'), own = S.own; if (!spot || !own) return
+  const n = own.rows.length, days = own.days, minutes = () => +document.querySelector('select[aria-label="How long"]').value
+  const says = own.tried ? `${n ? n.toLocaleString() : 'None'} of ${many(own.tried, 'bug')} planted in it got past its own tests` : 'It has not dug in itself yet'
+  spot.replaceChildren(el('details', { class: 'panel', open: S.ownOpen, ontoggle: e => { S.ownOpen = e.target.open } },
+    el('summary', {}, el('b', {}, 'The workbench on itself'), el('span', { class: 'soft' }, `  ${says}.`)),
+    el('p', { class: 'soft' }, own.tried ? `The dig was turned on the workbench's own code, ${days ? many(days, 'day') + ' ago' : 'today'}. It has tried ${own.tried.toLocaleString()} of ${many(own.of, 'place')} so far. Each bug below could be in the workbench now and no test of its own would say so. Some may make no difference to anyone; only a person can tell.`
+      : 'It can hunt in its own code the way it hunts in yours.'),
+    own.here || S.byPath[own.own + '/workbench.py'] ? btn('Dig in the workbench itself', guard(() => runHunt('dig', { minutes: minutes(), path: own.own })), '', { disabled: !!S.dig })
+      : btn('Open the workbench in the workbench', () => openRepo(own.home)),
+    own.rows.slice(0, S.ownShown).map(f => findCard(f, own.here)),
+    n > S.ownShown ? btn(`Show more (${n - S.ownShown} left)`, () => { S.ownShown += 20; drawOwn() }) : ''))
+}
 function drawFinds() {
+  drawOwn()
   const spot = $('finds'); if (!spot) return
   const open = S.rows.filter(f => S.showSaid ? f.said : !f.said), kinds = [...new Map(open.map(f => [f.kind, f.label]))]
   if (S.kind !== 'all' && !kinds.some(k => k[0] === S.kind)) S.kind = 'all'
@@ -150,14 +165,14 @@ function drawFinds() {
   const chip = (id, says, n) => btn(`${says} ${n}`, () => { S.kind = id; S.shown = 40; drawFinds() }, '', { 'aria-pressed': String(S.kind === id) })
   spot.replaceChildren(el('div', { class: 'chips' }, chip('all', 'All', open.length), kinds.map(([k, l]) => chip(k, l, open.filter(f => f.kind === k).length)),
     said || S.showSaid ? btn(S.showSaid ? 'Back to open ones' : `Done or set aside ${said}`, () => { S.showSaid = !S.showSaid; drawFinds() }, 'text') : ''),
-    ...rows.slice(0, S.shown).map(findCard), rows.length > S.shown ? btn(`Show more (${rows.length - S.shown} left)`, () => { S.shown += 40; drawFinds() }) : '',
+    ...rows.slice(0, S.shown).map(f => findCard(f)), rows.length > S.shown ? btn(`Show more (${rows.length - S.shown} left)`, () => { S.shown += 40; drawFinds() }) : '',
     rows.length ? '' : el('p', { class: 'soft' }, S.showSaid ? 'Nothing here.' : 'Nothing open. Start a dig to look deeper.'))
 }
 const tag = f => el('span', { class: 'tag ' + (TAGS[f.kind] || '') }, f.label)
-function findCard(f) {
-  return el('article', { class: 'find' + (f.said ? ' closed' : '') }, el('div', { class: 'row' }, tag(f), el('span', { class: 'soft small' }, `${f.part}, line ${f.line}`), f.said ? el('span', { class: 'small' }, f.said) : ''),
+function findCard(f, act = true) {
+  return el('article', { class: 'find' + (f.said ? ' closed' : '') }, el('div', { class: 'row' }, f.label ? tag(f) : '', el('span', { class: 'soft small' }, `${f.part}, line ${f.line}`), f.said ? el('span', { class: 'small' }, f.said) : ''),
     el('div', { style: 'margin-top:5px' }, f.says), f.code && f.code !== f.path ? el('code', { class: 'code' }, f.code) : '', f.output ? el('details', {}, el('summary', {}, 'What it printed'), el('pre', {}, f.output)) : '',
-    el('div', { class: 'row', style: 'margin-top:6px' }, btn('Work on this', guard(() => workOn(f))), f.said ? btn('Open it again', guard(() => mark(f, '')), 'text') : btn('Not a problem', guard(() => mark(f, 'not a problem')), 'text')))
+    act !== true ? '' : el('div', { class: 'row', style: 'margin-top:6px' }, btn('Work on this', guard(() => workOn(f))), f.said ? btn('Open it again', guard(() => mark(f, '')), 'text') : btn('Not a problem', guard(() => mark(f, 'not a problem')), 'text')))
 }
 async function mark(f, word) { await api('mark', { id: f.id, word }); await loadFindings(); if (S.pin?.id === f.id) S.pin = null; S.tab === 'hunt' ? drawFinds() : draw() }
 async function workOn(f) { S.pin = f; S.out = null; go('change'); await showPart(f.path, f.line) }
