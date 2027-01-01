@@ -150,6 +150,8 @@ def selftest() -> int:
     said = b.expect("graders that cannot tell", deal, "refused", "cannot tell")
     b.check("a grader with no score got by", "prints no `SCORE" in said)
     b.job.save("BET.json", bet)
+    dice = lambda seed: random.Random(flow.sha(json.dumps(bet, sort_keys=True)) + seed)  # noqa: E731   the bet names this folder, so a fair deal puts all seven on one side in one run of 64
+    b.job.vars["seed"] = next(seed for seed in "abcdefghij" if len({rng.choice("AB") for rng in [dice(seed)] for _ in range(7)}) == 2)
     b.expect("a fair bet", deal, "done", "7 jobs")
     seal = json.loads(b.job.text("sealed/sides.json"))
     b.check("one side always gets the workflow", len(set(seal.values())) == 2)

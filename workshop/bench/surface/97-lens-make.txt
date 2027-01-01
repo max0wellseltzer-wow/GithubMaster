@@ -1,0 +1,3 @@
+# command: ghm lens make {new}/small nosuch
+REFUSED: nosuch: no preset, stack or piece of that name in {ghm}/loadout. Nothing was written.
+[exit 1]

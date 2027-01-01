@@ -203,6 +203,9 @@ def start_fix(repo: Path, found: list[str]) -> str:
     as before; one it could not mend in START_FIX seconds is left to the report, with its command."""
     repo = Path(repo)
     ghm = Path(__file__).resolve().parent / "ghmGHM.py"
+    if (G.parent / "lens.json").is_file():             # run from a small GithubMaster: the whole one repairs, while it is there
+        whole = Path(json.loads((G.parent / "lens.json").read_text(encoding="utf-8"))["source"]) / "loadout" / "ghmGHM.py"
+        ghm = whole if whole.is_file() else ghm
     if not any(remedy(line, repo)[0] for line in found) or not ghm.is_file() or not (
             (repo / "config" / "stack.txt").is_file() or (repo / ".claude" / "preset.txt").is_file()):
         return ""
@@ -1990,6 +1993,11 @@ if __name__ == "__main__":
                       for kind, what, ok, files in rows), end="")
         sys.exit(0 if all(ok for kind, _, ok, _ in rows if kind == "tool") else 1)   # a path may be optional
     if "--start" in sys.argv:
+        if (G.parent / "lens.json").is_file():      # a small GithubMaster: current, or the whole one answers (lensGHM.front)
+            import lensGHM
+            answered = lensGHM.front(__file__, sys.argv[1:])
+            if answered is not None:
+                sys.exit(answered)
         found, busy = [], ""
         try:
             event = {} if sys.stdin.isatty() else json.load(sys.stdin)
