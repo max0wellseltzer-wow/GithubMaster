@@ -10,6 +10,8 @@ Scenarios, by part (each named in a test below):
             An unknown kind, and a kind name that tries to leave the plug-in folder.
   probe     run: exit, out, ms, bytes, changed (made, edited, deleted), a command that does not exist, a timeout,
             output that is not UTF-8. claude: through benchGHM.replay (a stand-in bench here). Unknown kind.
+            failing: the named call fails and is counted, every other call reaches the real program, =0 answers
+            success, HOME is thrown away, a line never reached says so, a bad plan is an open line, Windows: not run.
   judge     exit N / not N / default; has; lacks; under (a number, a key not seen, a limit that is not a number);
             changed none / glob / glob with nothing changed; is; a bad regex; an unknown judge; times N (held k of N,
             a flaky line, a bad count)
@@ -110,7 +112,7 @@ def test_main_exit_codes_print_list_and_missing_file(tmp_path, capsys):
 
 def test_listing_names_every_plugin():
     text = labGHM.listing()
-    for name in ("repo", "stack", "claude", "run", "exit", "has", "lacks", "under", "changed", "is"):
+    for name in ("repo", "stack", "claude", "run", "failing", "exit", "has", "lacks", "under", "changed", "is"):
         assert f" {name} " in text
 
 
@@ -219,6 +221,54 @@ def test_claude_probe_goes_through_bench_replay(tmp_path):
         probe.BENCH = real
     assert oks(rows) == [True, True, True, False]
     assert rows[3]["results"][0][2] == "asked"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the failing probe does not run on Windows; the test after this one covers what it says there")
+def test_failing_probe_plants_a_failed_call(tmp_path):
+    import tempfile
+    repo, left = tiny_repo(tmp_path), set(Path(tempfile.gettempdir()).glob("lab-failing-*"))
+    rows, _ = run_lines(
+        tmp_path,
+        f"repo:{repo} | failing: git:fetch ; git fetch origin \\|\\| echo told | has told; has planted failure; is reached; exit 0 | the named call fails, with a line as git words one",
+        f"repo:{repo} | failing: git:fetch ; git status --short && echo fine | has fine; is not reached; has stand-in git:fetch: never called | every other call reaches the real git, and a failure never met is said",
+        f"repo:{repo} | failing: git:fetch git:log=0 ; git log; echo log=$?; git fetch; echo fetch=$? | has log=0; has fetch=128; lacks ^commit; has git:log: answered 1 call with exit 0; is reached | =0 answers success and runs nothing",
+        f"repo:{repo} | failing: git ; git status | exit 128; is reached; under reached 2 | no WORD: every call of the program fails",
+        f"repo:{repo} | failing: git:status ; git status; echo $HOME; git commit -q --allow-empty -m by-lab && git log -1 --format=%an | changed none; under reached 2; has lab-failing-.*/home$; has ^lab$ | the probe's own look at the files is no call of the command; HOME is thrown away; the author is lab",
+        f"repo:{repo} | failing: git:fetch ; git fetch | exit 0 | must be open: the fetch failed",
+        f"repo:{repo} | failing: git:fetch | exit 0 | no command",
+        f"repo:{repo} | failing: ; git fetch | exit 0 | nothing named",
+        f"repo:{repo} | failing: /bin/git ; git fetch | exit 0 | a path is not a program's name",
+        f"repo:{repo} | failing: git=0 ; git fetch | exit 0 | nothing is planted to fail")
+    assert oks(rows) == [True] * 5 + [False] * 5, [(r["line"], r["error"], r["results"]) for r in rows]
+    assert rows[5]["results"][0][2] == "exit 128" and not rows[5]["error"]
+    assert all("needs `NAME[:WORD] ... ; command`" in rows[i]["error"] for i in (6, 7, 9)) and "'/bin/git'" in rows[8]["error"]
+    assert set(Path(tempfile.gettempdir()).glob("lab-failing-*")) <= left                  # the stand-ins' folder is cleared
+
+
+def test_failing_probe_says_it_did_not_run_on_windows(tmp_path, monkeypatch):
+    """A stand-in on PATH is not found on Windows (CI, PR 193), so the real git would run. The line must be an open one
+    whose error says it did not run, and the command must not have started."""
+    repo, ran = tiny_repo(tmp_path), tmp_path / "ran.txt"
+    monkeypatch.setattr(labGHM.plugin("probes", "failing"), "WINDOWS", True)
+    made = "open(" + repr(ran.as_posix()) + ", " + repr("w") + ").close()"
+    rows, page = run_lines(tmp_path,
+                           f'repo:{repo} | failing: git:fetch ; {PY} -c "{made}" | exit 0 | on Windows',
+                           f"repo:{repo} | {py('pass')} | exit 0 | the line after it still runs")
+    assert oks(rows) == [False, True]
+    assert rows[0]["error"].startswith("NotRun: failing: not run on Windows") and "error: NotRun" in page
+    assert not ran.exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the failing probe does not run on Windows")
+def test_failing_probe_says_it_did_not_run_when_its_stand_in_cannot_run(tmp_path, monkeypatch):
+    """A temp folder mounted noexec: the shell passes a stand-in it cannot run and starts the real program. The line must
+    be an open one that says it did not run, and the command must not have started."""
+    repo, ran = tiny_repo(tmp_path), tmp_path / "ran.txt"
+    monkeypatch.setattr(Path, "chmod", lambda self, mode, **more: None)          # the stand-in never becomes a program
+    made = "open(" + repr(ran.as_posix()) + ", " + repr("w") + ").close()"
+    rows, _ = run_lines(tmp_path, f'repo:{repo} | failing: git:fetch ; {PY} -c "{made}"; git fetch origin \\|\\| echo told | has told | no stand-in')
+    assert oks(rows) == [False] and rows[0]["error"].startswith("NotRun: failing: not run: the stand-in for git cannot be run")
+    assert not ran.exists()
 
 
 # ------------------------------------------------------------------ judges

@@ -122,6 +122,8 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
 
 def selftest() -> int:
     import shutil
+    # no project of the session's: with one named, every answer below was about that project (reply() asks it first)
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)
     bad, root = [], Path(tempfile.mkdtemp())
     home, origin, work = root / "state", root / "origin.git", root / "work"
 

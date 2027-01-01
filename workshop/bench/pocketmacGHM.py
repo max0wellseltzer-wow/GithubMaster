@@ -41,7 +41,7 @@ FRAME = "/Library/Frameworks/Python.framework/Versions/{}/Resources/Python.app/C
 BSD = {   # each runs the real tool from $G after refusing or reshaping what a BSD one would
     "sed": '''n=$#; open=1; while [ $n -gt 0 ]; do a=$1; shift; n=$((n-1)); [ -z "$open" ] || case $a in
   -i|-[nEru]*i) [ "$a" = -i ] || set -- "$@" "${a%i}"; s=${1-}; case $s in ''|.*|-[eEnr]) shift; n=$((n-1)); a=-i$s;; *) echo "sed: 1: \\"$s\\": invalid command code" >&2; exit 1;; esac;;
-  -e|-f) set -- "$@" "$a"; a=$1; shift; n=$((n-1));; --*) echo "sed: illegal option -- -" >&2; exit 1;; -*) ;; *) open=;; esac; set -- "$@" "$a"; done; exec "$G/sed" "$@"''',
+  -e|-f) set -- "$@" "$a"; a=$1; shift; n=$((n-1));; -s|-z) echo "sed: illegal option -- ${a#-}" >&2; exit 1;; --*) echo "sed: illegal option -- -" >&2; exit 1;; -*) ;; *) open=;; esac; set -- "$@" "$a"; done; exec "$G/sed" "$@"''',
     "stat": '''f=; L=; c=--format; while :; do case ${1-} in -c*|--*) echo "stat: illegal option -- ${1#-}" >&2; exit 1;; -L) L=-L; shift;; -f|-Lf) [ $1 = -f ] || L=-L; f=$2; shift 2;; -f*) f=${1#-f}; shift;; -n) c=--printf; shift;; *) break;; esac; done; [ -n "$f" ] || exec "$G/stat" $L "$@"
   f=$(printf %s "$f" | "$G/sed" 's/%O\\?Lp/\\x01a/g; s/%Sp/\\x01A/g; s/%Su/\\x01U/g; s/%Sg/\\x01G/g; s/%HT/\\x01F/g; s/%z/\\x01s/g; s/%m/\\x01Y/g; s/%c/\\x01Z/g; s/%a/\\x01X/g; s/%N/\\x01n/g; s/%B/\\x01W/g; s/%A/\\x01a/g; s/%l/\\x01h/g; s/\\x01/%/g'); exec "$G/stat" $L "$c=$f" "$@"''',
     "date": '''u=; at=; v=; j=; while :; do case ${1-} in -d*|--*) echo "date: illegal option -- ${1#-}" >&2; exit 1;; -u) u=-u; export TZ=UTC0; shift;; -j) j=1; shift;; -r|-ur) [ $1 = -r ] || { u=-u; export TZ=UTC0; }; case $2 in *[!0-9]*) at=@$("$G/stat" -c %Y -- "$2") || exit 1;; *) at=@$2;; esac; shift 2;;
@@ -50,16 +50,25 @@ BSD = {   # each runs the real tool from $G after refusing or reshaping what a B
   case $j${1-} in 1[!+]*) echo "date: the pocket never sets a clock, and does not know -j $1" >&2; exit 1;; esac; exec "$G/date" $u ${at:+-d "$at"} "$@"''',
     "grep": '''for a in "$@"; do case $a in --) break;; --perl-regexp|-P*|-[a-zA-Z]P*|-[a-zA-Z][a-zA-Z]P*) echo "grep: invalid option -- P" >&2; exit 2;; -*) ;; *) break;; esac; done; exec "$G/grep" "$@"''',
     "find": '''p=; E=; while :; do case ${1-} in -[HLP]) p="$p $1"; shift;; -E) E=1; shift;; -LE) p=-L; E=1; shift;; -[sxdX]) shift;; -*) echo "find: illegal option -- ${1#-}" >&2; exit 1;; ''|'(') echo "usage: find [-H | -L | -P] [-EXdsx] [-f path] path ... [expression]" >&2; exit 1;; *) break;; esac; done
-  for a in "$@"; do case $a in -printf|-regextype|-executable|-readable|-writable) echo "find: $a: unknown primary or operator" >&2; exit 1;; esac; done
-  n=$#; was=; while [ $n -gt 0 ]; do a=$1; shift; n=$((n-1)); case $E$a in 1-*|'1('|'1!') set -- "$@" -regextype posix-extended; E=2;; esac; case $was$a in -perm+*) a=/${a#+};; esac; set -- "$@" "$a"; was=$a; done; exec "$G/find" $p "$@"''',
-    "head": '''case "${1-} ${2-}" in "-n -"*|-n-*|"-c -"*|-c-*|--lines=-*|--bytes=-*) echo "head: illegal line count -- ${2-}" >&2; exit 1;; --lines*|--bytes*) ;; --*) echo "head: illegal option -- -" >&2; exit 1;; esac; exec "$G/head" "$@"''',
+  for a in "$@"; do case $a in -printf|-regextype|-executable|-readable|-writable|-daystart|-xtype) echo "find: $a: unknown primary or operator" >&2; exit 1;; esac; done
+  n=$#; was=; while [ $n -gt 0 ]; do a=$1; shift; n=$((n-1)); case $E$a in 1-*|'1('|'1!') set -- "$@" -regextype posix-extended; E=2;; esac; case $was$a in -perm/*) echo "find: -perm: $a: illegal mode string" >&2; exit 1;; -perm+*) a=/${a#+};; esac; set -- "$@" "$a"; was=$a; done; exec "$G/find" $p "$@"''',
+    "head": '''case "${1-} ${2-}" in "-n -"*|-n-*|"-c -"*|-c-*|"-n 0"|-n0|"-c "*[kKmMbB]|-q*|--lines=-*|--bytes=-*) echo "head: illegal line count -- ${2-}" >&2; exit 1;; --lines*|--bytes*) ;; --*) echo "head: illegal option -- -" >&2; exit 1;; esac; exec "$G/head" "$@"''',
     "base64": '''w=0; d=; in=/dev/stdin; while [ $# -gt 0 ]; do case $1 in -w|-b) w=$2; shift 2;; -w*|-b*) w=${1#-?}; shift;; --wrap=*|--break=*) w=${1#*=}; shift;; -d|-D|--decode) d=-d; shift;; -i) in=$2; shift 2;; --input=*) in=${1#*=}; shift;; *) echo "base64: invalid argument $1" >&2; exit 64;; esac; done
   "$G/base64" -w "$w" $d < "$in" || exit; [ -n "$d" ] || [ "$w" != 0 ] || echo''',
-    "wc": '''"$G/wc" "$@" | "$G/awk" '{ out=""; for (i=1;i<=NF;i++) if ($i ~ /^[0-9]+$/ && !name) out=out sprintf("%8d",$i); else { out=out " " $i; name=1 } name=0; print out }\'''',
+    "wc": '''case ${1-} in --?*) echo "wc: illegal option -- -" >&2; exit 1;; esac; "$G/wc" "$@" | "$G/awk" '{ out=""; for (i=1;i<=NF;i++) if ($i ~ /^[0-9]+$/ && !name) out=out sprintf("%8d",$i); else { out=out " " $i; name=1 } name=0; print out }\'''',
     "ln": '''case ${1-} in --*|-*r*) echo "ln: illegal option -- r" >&2; exit 1;; esac; exec "$G/ln" "$@"''',
     "du": '''case ${1-} in -A*) a=${1#-A}; shift; set -- --apparent-size ${a:+"-$a"} "$@";; --*|-*b*) echo "du: illegal option -- b" >&2; exit 64;; esac; exec "$G/du" "$@"''',
     "mktemp": '''o=; t=; while :; do case ${1-} in --suffix*) echo "mktemp: unrecognized option \\`$1'" >&2; exit 1;; -t) t=$2; shift 2;; -dt) o=-d; t=$2; shift 2;; -[dqu]) o="$o $1"; shift;; *) break;; esac; done; exec "$G/mktemp" $o ${t:+"${TMPDIR%/}/$t.XXXXXXXXXX"} "$@"''',
 }
+
+# the options each BSD tool was seen to refuse (macOS 26.7, 2026-12-31), as the exit code it gave and `case` patterns. Only the words before
+# the first file are asked about, as BSD getopt does; a form not seen on a real Mac is not listed, so it raises no false alarm
+REFUSES = {"cp": (64, "--?*|-[!-]*[tu]*|-[tu]*"), "mv": (64, "-[!-]*[tT]*|-[tT]*"), "rm": (64, "--?*"), "mkdir": (64, "--?*"), "chmod": (1, "--?*"), "cat": (1, "--?*|-[!-]*A*|-A*"), "tee": (1, "--?*"), "tr": (1, "--?*"), "cut": (1, "--?*"),
+           "realpath": (1, "--?*|-m"), "readlink": (1, "-[em]"), "hostname": (1, "-I"), "ls": (1, "--group-directories-first|--time-style*"), "tar": (1, "--transform*|--wildcards"), "expr": (2, "length")}
+for _tool, (_code, _words) in REFUSES.items():
+    BSD[_tool] = f'''for a in "$@"; do case $a in --) break;; {_words}) echo "{_tool}: illegal option -- $a" >&2; exit {_code};; -*) ;; *) {':' if _tool == 'tar' else 'break'};; esac; done; exec "$G/{_tool}" "$@"'''
+BSD["xargs"] = '''case ${1-} in -d*|--version) echo "xargs: invalid option -- $1" >&2; exit 1;; esac; exec "$G/xargs" -r "$@"'''                 # with nothing to read, a Mac runs nothing
+BSD["touch"] = '''d=; for a in "$@"; do case $d$a in 1????-??-??[T\\ ]??:??:??*) d=;; 1*) echo "touch: out of range or illegal time specification: YYYY-MM-DDThh:mm:SS[.frac][tz]" >&2; exit 1;; --) break;; --?*) echo "touch: illegal option -- -" >&2; exit 1;; -d) d=1;; esac; done; exec "$G/touch" "$@"'''
 
 
 KEYWORDS = """%cpu %mem acflag acflg args blocked comm command cpu cputime etime f flags gid group inblk inblock jobc ktrace ktracep lim login logname
@@ -89,6 +98,7 @@ def ps(argv: list[str]) -> int:
                 elif c == "u" and spec == "x": print("ps: No user named 'x'", file=sys.stderr); return 1       # ps -aux
                 else: every = True
                 break
+            if c == "C": print(f"ps: illegal argument: {words[0] if words else ''}", file=sys.stderr); return 1
             if c in "Aaxe": every = True
             elif c in "fj": layout = c
     names = {"etime": "ELAPSED", "tt": "TT", "logname": "LOGIN"}
@@ -250,7 +260,15 @@ CLAIMS += [(cmd, IN_G + cmd, code, out) for cmd, code, out in (
     ("md5sum g", 0, "d93a8e472924b95f416914d2fe376747  g\n"), ("sha256sum g > S; sha256sum -c S", 0, "g: OK\n"),
     # what it refuses, seen on the same Mac
     ("sed --quiet p g", 1, None), ("stat --format=%s g", 1, None), ("date --iso-8601", 1, None), ("find -name g", 1, None), ("find . -printf x", 1, None), ("find . -executable", 1, None), ("head -n -1 g", 1, None), ("head --quiet g", 1, None),
-    ("base64 g", 64, None), ("ln -sr g h", 1, None), ("du -b g", 64, None), ("du --bytes g", 64, None), ("mktemp --suffix=.x", 1, None), ("ps --no-headers -p 1", 1, None))]
+    ("base64 g", 64, None), ("ln -sr g h", 1, None), ("du -b g", 64, None), ("du --bytes g", 64, None), ("mktemp --suffix=.x", 1, None), ("ps --no-headers -p 1", 1, None),
+    ("cp -t d g", 64, None), ("cp -u g h", 64, None), ("cp --preserve=mode g h", 64, None), ("mv -t d g", 64, None), ("mv -T g h", 64, None), ("rm --force nosuch", 64, None), ("mkdir --parents a/b", 64, None), ("chmod --reference=g d", 1, None),
+    ("cat -A g", 1, None), ("cat --number g", 1, None), ("tee --append h < g", 1, None), ("tr --delete a < g", 1, None), ("cut --delimiter=' ' -f1 g", 1, None), ("realpath -m nosuch", 1, None), ("realpath --relative-to=. g", 1, None), ("readlink -e g", 1, None),
+    ("touch -d '1 day ago' h", 1, None), ("touch -d 2020-01-01 h", 1, None), ("touch -d @0 h", 1, None), ("touch -d '2020-01-01 10:00' h", 1, None), ("touch --date=2020-01-01 h", 1, None), ("echo a | xargs -d '\\n' echo", 1, None),
+    ("ls --group-directories-first", 1, None), ("ls --time-style=full-iso g", 1, None), ("tar -cf x.tar --transform s/g/h/ g", 1, None), ("expr length abc", 2, None), ("wc --lines g", 1, None), ("hostname -I", 1, None), ("sed -s p g", 1, None), ("sed -z s/a/b/ g", 1, None),
+    ("find . -perm /111 -name d", 1, None), ("find . -xtype f", 1, None), ("find . -daystart -name g", 1, None), ("head -n 0 g", 1, None), ("head -q -n1 g g", 1, None), ("ps -C sh", 1, None),
+    # and the neighbours of those that it takes, so that a refusal above does not spread
+    ("cp -r d e; cp -a g h; cp -n g h; mv -f h i; ls", 0, "d\ne\ng\ni\n"), ("cp -- g h; mv -- h i; rm -f -- nosuch; cat -n g | wc -l", 0, "       1\n"), ("touch -d '2020-01-01 00:00:00' h; touch -d 2020-01-01T00:00:00Z h; touch -t 202001010000 h; ls", 0, "d\ng\nh\n"),
+    ("printf '' | xargs echo hi", 0, ""), ("echo a | xargs -I{} echo {}", 0, "a\n"), ("cut -d' ' -f1 g | tr -d e", 0, "on\n"), ("readlink -f g | grep -c /g", 0, "1\n"), ("ls --color=never g", 0, "g\n"), ("tar -cf x.tar --exclude=f g; tar -tf x.tar", 0, "g\n"), ("expr abc : 'a.*'", 0, "3\n"))]
 
 
 def selftest() -> int:

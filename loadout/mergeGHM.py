@@ -10,6 +10,7 @@ REFUSES (exit 1) while either folder holds work that its current branch's commit
     stash         a stash
     branch        another branch with commits the current one lacks
     worktree      a second worktree
+    unreadable    git could not say (a broken index, say): no answer is never read as nothing held
 The page:
     choose        the same path in both, different content: Max picks one. Each says why it differs:
                   installed (a GithubMaster installer wrote it: apply the stack again, do not choose),
@@ -53,8 +54,14 @@ DIRECTORY = guard.MACHINE_ALLOWED.parents[1] / "CLAUDE.md"      # the page every
 SHOWN = 40                         # names listed before the rest are counted
 
 
-def git(repo: Path, *args: str) -> str:
+def git(repo: Path, *args: str, failed: list | None = None) -> str:
+    """git's stdout, "" when the call fails. `failed`: a list that gets a row for a call that failed, for a caller
+    to whom no answer and an empty answer are not the same (held)."""
     done = subprocess.run(["git", "-C", str(repo), "-c", "color.ui=false", *args], capture_output=True)   # color.ui=always would paint file names (2026-12-04)
+    if done.returncode and failed is not None:
+        said = done.stderr.decode("utf-8", "replace").splitlines()
+        why = next((line for line in said if line.startswith(("fatal", "error"))), f"exit {done.returncode}")
+        failed.append(f"unreadable    git {args[0]} failed: {why[:200]}")
     return done.stdout.decode("utf-8", "replace").rstrip("\n")
 
 
@@ -63,12 +70,18 @@ def held(repo: Path) -> list[str]:
     if not git(repo, "rev-parse", "--git-dir"):      # another owner's folder, a broken .git: git answers nothing, which is not `clean`
         return [f"unreadable    git cannot read this folder: git -C \"{repo}\" status says why"]
     head = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
-    out = [f"uncommitted   {line[3:]}" for line in git(repo, "status", "--porcelain").splitlines()]
-    out += [f"stash         {line}" for line in git(repo, "stash", "list").splitlines()]
+    # Each of the five reads says when git failed: a failed `git status` (a broken index) read as nothing
+    # uncommitted, and the report was written where REFUSED was due (2026-12-26). The count of a branch's commits
+    # is one of them: a commit git cannot read was no commits. So the branches come from for-each-ref, not from
+    # `git branch`, which adds a made-up name for a detached HEAD or a rebase that no count can be made against.
+    bad: list[str] = []
+    out = [f"uncommitted   {line[3:]}" for line in git(repo, "status", "--porcelain", failed=bad).splitlines()]
+    out += [f"stash         {line}" for line in git(repo, "stash", "list", failed=bad).splitlines()]
     out += [f"branch        {name} has {count} commits that {head} lacks"
-            for name in git(repo, "branch", "--format=%(refname:short)").splitlines() if name != head
-            for count in [git(repo, "rev-list", "--count", f"{head}..{name}")] if count not in ("", "0")]
-    return out + [f"worktree      {line.split()[0]}" for line in git(repo, "worktree", "list").splitlines()[1:]]
+            for name in git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads", failed=bad).splitlines() if name != head
+            for count in [git(repo, "rev-list", "--count", f"{head}..{name}", failed=bad)] if count not in ("", "0")]
+    out += [f"worktree      {line.split()[0]}" for line in git(repo, "worktree", "list", failed=bad).splitlines()[1:]]
+    return list(dict.fromkeys(bad)) + out          # the same failure once, however many branches met it
 
 
 def tree(repo: Path) -> dict[str, tuple]:
@@ -327,6 +340,19 @@ def selftest() -> int:
         subprocess.run(["git", "-C", str(tmp / "wt"), *me, "commit", "-q", "--allow-empty", "-m", "z"], capture_output=True)
         cases.append(("another branch with its own commit, and a second worktree", first(keep), ["branch", "worktree"]))
         subprocess.run(["git", "-C", str(keep), *me, "worktree", "remove", "--force", str(tmp / "wt")], capture_output=True)
+        # git cannot read the index: said and refused, never the report (2026-12-26). The new file is still there.
+        subprocess.run(["git", "-C", str(other), *me, "stash", "drop", "-q"], capture_output=True)
+        (other / "new.txt").write_text("x", encoding="utf-8")
+        index = (other / ".git" / "index").read_bytes()
+        (other / ".git" / "index").write_bytes(b"junk")
+        cases += [("an index git cannot read", first(other), ["unreadable"]),
+                  ("so the report is refused, the failed call named", "beta: unreadable    git status failed: " in run(keep, other)[1], True)]
+        (other / ".git" / "index").write_bytes(index)
+        # git cannot count a branch's commits (one of them cannot be read): unreadable, never "nothing held". Moved
+        # away, not deleted: Windows refuses to delete git's read-only object files.
+        tip = git(keep, "rev-parse", "side")
+        (keep / ".git" / "objects" / tip[:2] / tip[2:]).rename(tmp / "gone")
+        cases.append(("a branch whose commits git cannot count", [line.split()[:3] for line in held(keep)], [["unreadable", "git", "rev-list"]]))
         problems = [f"{label}: wanted {want!r}, got {got!r}" for label, got, want in cases if got != want]
     for line in problems:
         print("  " + line, file=sys.stderr)
