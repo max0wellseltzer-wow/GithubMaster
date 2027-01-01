@@ -64,8 +64,8 @@ A copy with uncommitted changes is never written: a sync has to be something `gi
                one that exits non-zero, refuses or gives no answer in 60 s now, and did not before
 
 A `BROKE` line names a link when it finds one: a written copy that imports a copy which was not written (refused, or
-differing and left for a person), or a hook whose file was not written and imports a written copy. New and old then
-ran side by side, and the line of the copy that was not written says where to begin.
+differing and left for a person), or a hook whose own copy was not written for one of those reasons and imports a
+written copy. New and old then ran side by side, and the line of the copy that was not written says where to begin.
 """
 from __future__ import annotations
 
@@ -363,7 +363,7 @@ def leans_on(text: bytes, names: set[str]) -> list[str]:
     try:
         with warnings.catch_warnings():                     # what the parse warns of is not this function's to say
             warnings.simplefilter("ignore")
-            tree = ast.parse(text.decode("utf-8"))
+            tree = ast.parse(text)                          # the bytes: a BOM or a coding line is read as python reads it
     except (SyntaxError, ValueError, RecursionError, MemoryError):
         return []
     found = set()
@@ -544,7 +544,7 @@ def sync(ws: Path, source_of, root: Path, write: bool = False, every: bool = Fal
     moved = {row["name"]: row["mark"] for row in todo if row["named"]}
     if moved:
         place.write_bytes(kept_text(old_kept.decode("utf-8", "replace"), moved).encode("utf-8"))
-    broke = []                                              # (what did not work after, the copy it is about or None)
+    broke = []                                              # (what did not work after, the copies it is about)
     for row in todo:
         _, passed, seconds = before[row["name"]]
         if passed:
@@ -555,10 +555,10 @@ def sync(ws: Path, source_of, root: Path, write: bool = False, every: bool = Fal
                 lines.append(f"SLOW       {row['name']}: its own selftest passed before in {seconds:.1f} s and did not end in "
                              f"{limit:g} s after the write, so it is not checked")
             elif not still:
-                broke.append((f"{row['name']}'s own selftest passed before and fails now", row))
+                broke.append((f"{row['name']}'s own selftest passed before and fails now", [row]))
     if todo and not broke:
         broke = [(f"{event} {tool + ' ' if tool else ''}hook `{command[-70:]}` now {wrong}",
-                  next((row for row in [*todo, *held.values()] if runs(command, row["name"])), None))
+                  [row for row in [*todo, *held.values()] if runs(command, row["name"])])
                  for (event, tool, command), wrong in harmony(ws, every).items() if wrong and not asked.get((event, tool, command))]
     if broke:
         for row in todo:
@@ -566,16 +566,14 @@ def sync(ws: Path, source_of, root: Path, write: bool = False, every: bool = Fal
         if moved:
             place.write_bytes(old_kept)
 
-        def link(row: dict | None) -> str:                  # asked only now, with every file back as it was
-            if row is None:
-                return ""
+        def link(row: dict) -> str:                         # asked only now, with every file back as it was
             if row["name"] not in held:
                 return beside(row["name"], row["new"], set(held))
             try:
                 return under(row["name"], row["path"].read_bytes(), {one["name"] for one in todo})
             except OSError:
                 return ""
-        lines += [f"BROKE      {text}{link(row)}" for text, row in broke]
+        lines += [f"BROKE      {text}{next(filter(None, map(link, about)), '')}" for text, about in broke]   # the first copy with a link
         lines.append(f"UPSTREAM {ws.name}: TAKEN BACK. {len(todo)} copies were written, {len(broke)} thing(s) that worked "
                      "before did not after, and every file is as it was")
         return 1, lines
@@ -880,11 +878,11 @@ def selftest() -> int:
             commit(lone, "level")
             (far / "kit" / "helper.py").write_bytes(b"# helper three\n")
             (nook / "user.py").write_bytes(u2 + b"# mine\n")
-            told = iter(("", "exit 3"))
-            globals()["harmony"] = lambda ws, every=False: {("Stop", "", "python .claude/hooks/user.py"): next(told)}
+            told, both = iter(("", "exit 3")), "python .claude/hooks/helper.py && python .claude/hooks/user.py"
+            globals()["harmony"] = lambda ws, every=False: {("Stop", "", both): next(told)}     # each copy it names is asked
             code, lines = sync(lone, from_far, far, write=True, assay=None)
             assert code == 1 and any(line.startswith("unruled    user.py") for line in lines) and ((
-                "BROKE      Stop hook `python .claude/hooks/user.py` now exit 3. user.py was not written (above) and imports "
+                f"BROKE      Stop hook `{both}` now exit 3. user.py was not written (above) and imports "
                 "helper.py, written: it ran beside the new helper.py") in lines) and (nook / "helper.py").read_bytes() == h2, lines
             globals()["harmony"] = asks
             # and no link to a copy that kept-local.txt names yet is GithubMaster's own bytes as they are now: it is not
@@ -900,7 +898,11 @@ def selftest() -> int:
             globals()["room"], globals()["harmony"] = given, asks
         assert leans_on(b"import a.b, c\nfrom d.e import f\nfrom . import g\ndef h():\n    import i\n",
                         {"a.py", "d.py", "g.py", "i.py", "z.py"}) == ["a.py", "d.py", "i.py"] and leans_on(b"def (:\n", {"a.py"}) == []
-        assert leans_on(b"x = __import__('a')\n# import a\n", {"a.py"}) == []
+        assert leans_on(b"x = __import__('a')\n# import a\n", {"a.py"}) == [] and leans_on(b"\xef\xbb\xbfimport a\n", {"a.py"}) == ["a.py"]
+        import warnings
+        with warnings.catch_warnings():                      # what the parse warns of is neither printed nor raised
+            warnings.simplefilter("error")
+            assert leans_on(b"x = '\\d'\nimport a\n", {"a.py"}) == ["a.py"]
         assert beside("user.py", u2, {"slowly.py"}) == "" and beside("user.py", u2, {"helper.py"}) == link and under("user.py", u2, {"slowly.py"}) == ""
         asked_as = 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/rule_guard.py" --as guard'
         assert runs(asked_as, "rule_guard.py") and not runs(asked_as, "guard.py") and not runs(asked_as, "rule.py")
@@ -1159,9 +1161,10 @@ def heed() -> None:
     And the first signal is the only one heeded: a closed terminal sends its hangup twice within a millisecond
     (measured on Linux, 2027-01-01), and the second, raised inside the stop the first had begun, cut that stop short
     before its kill.
-    Left as it was: Windows, which has no SIGHUP and where no other program can send a SIGTERM a handler sees; and a
-    signal that arrives while a selftest is being stopped at its limit, which cuts that stop short the same way
-    (warmrun.stop_tree sends its kill after a wait), so that the sync ends when that selftest does."""
+    Left as it was: Windows, which has no SIGHUP and where no other program can send a SIGTERM a handler sees.
+    Not mended: a signal that arrives while a selftest is being stopped at its limit cuts that stop short the same
+    way (warmrun.stop_tree sends its kill after a wait). The sync then ends when that selftest does, and since later
+    signals are ignored, only Ctrl+C or SIGKILL ends it sooner."""
     import signal
     names = [name for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name)]
 
