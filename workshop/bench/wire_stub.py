@@ -232,14 +232,15 @@ def prepare_folder(target: str, folder: Path) -> str:
 
 
 def wire_capture(folder: Path, model: str | None = None, env: dict | None = None, prompt: str = "say ok",
-                 timeout: int = 90, claude: str = "claude") -> dict:
+                 timeout: int = 90, claude: str = "claude",
+                 sources: str = "project,local") -> dict:
     """One CLI run in the folder against the stub. Returns {'main': summary or None, 'others': [...], 'exit': code}."""
     server, url, seen = stub_server()
     try:
         near = ",".join(x for x in ["127.0.0.1", "localhost", os.environ.get("NO_PROXY", "")] if x)
         run_env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", "CLAUDECODE")}
         run_env.update({"ANTHROPIC_BASE_URL": url, "NO_PROXY": near, "no_proxy": near, **(env or {})})
-        command = [claude, "-p", prompt, "--setting-sources", "project,local", "--output-format", "json"]
+        command = [claude, "-p", prompt, "--setting-sources", sources, "--output-format", "json"]
         if model:
             command += ["--model", model]
         try:

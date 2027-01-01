@@ -4,7 +4,7 @@
   "for": "Answering a question about a large corpus (a brain, a library of notes) without editing it. Breadth first over cards, depth by helper.",
   "pieces": [
     "deny.base",
-    "plugins.lean",
+    "plugins.lean --off frontend-design@claude-plugins-official --fit",
     "graphify.base",
     "memory.base",
     "obsidian.base --templates docs/00-templates --new-notes docs/70-research/ideas",

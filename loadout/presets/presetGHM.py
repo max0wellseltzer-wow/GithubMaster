@@ -259,7 +259,10 @@ def forget(mine: dict, before: dict, now: dict, trimmed) -> list[str]:
     that apply wrote; a value the owner set by hand stays. Found 2026-11-24: lean-long dropped
     CAVEMAN_DEFAULT_MODE, and every re-apply kept it, because what was already there always won."""
     said = []
-    for table, old_kv, new_kv in (("env", before["env"], now["env"]), (None, before["other"], now["other"])):
+    plugins = "enabledPlugins"                            # one switch at a time, as env: the owner's own switch never holds ours back
+    rest = [{key: value for key, value in side["other"].items() if key != plugins} for side in (before, now)]
+    for table, old_kv, new_kv in (("env", before["env"], now["env"]), (None, *rest),
+                                  (plugins, before["other"].get(plugins) or {}, now["other"].get(plugins) or {})):
         have = mine.get(table, {}) if table else mine
         for key, old in old_kv.items():
             if key not in have or have[key] != old or new_kv.get(key) == old:
@@ -324,6 +327,8 @@ def merge_wanted(mine: dict, wanted: dict, trimmed) -> None:
                     have.extend(item for item in items if item not in have)
             elif key == "env":
                 mine["env"] = {**value, **mine.get("env", {})}
+            elif key == "enabledPlugins":
+                mine[key] = {**value, **mine.get(key, {})}
             elif key != "$schema":
                 mine.setdefault(key, value)
 
@@ -472,7 +477,12 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         stage = Path(tmp) / "stage"
         subprocess.run(["git", "init", "-q", "--template=", str(stage)], check=True)
-        said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
+        outer = os.environ.get("GHM_APPLY_FOR")
+        os.environ["GHM_APPLY_FOR"] = str(repo)           # for a piece that fits itself to the folder (plugins.lean --fit)
+        try:
+            said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
+        finally:
+            os.environ.pop("GHM_APPLY_FOR") if outer is None else os.environ.update(GHM_APPLY_FOR=outer)
         local = repo / ".claude" / "settings.local.json"
         mine = local_paths(json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}, repo, fixed=False)
         from doctorGHM import already_run, hook_keys, prune         # one key for a hook: event, matcher, script by name
