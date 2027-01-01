@@ -233,6 +233,9 @@ def report(results: list[dict]) -> str:
 
 
 def main() -> int:
+    if {"-h", "--help"} & set(sys.argv):    # asked how, not to spend: every other start is paid model runs
+        print(__doc__)
+        return 0
     if "--report" in sys.argv:
         root = Path(sys.argv[sys.argv.index("--report") + 1])
         print(report([rescore(p.parent) for p in sorted(root.glob("*/result.json"))]))

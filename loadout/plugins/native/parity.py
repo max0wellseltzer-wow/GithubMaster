@@ -271,7 +271,9 @@ CASES = {
     "wip_cap (the owner's loose files)": ("kits/limit/wip/wip.cap/wip_cap.py", [], dirty, lambda t: [
         write("fresh.txt", session_id="s1"), lambda: [(t / f"mine{n}.txt").write_text("x") for n in range(5)],
         write("fresh.txt", session_id="s1"), write("kept.txt", session_id="s1"), write("mine1.txt", session_id="s1"),
-        write("fresh.txt", session_id="s2"), write("fresh.txt")], {"GHM_WIP": "3"}),
+        write("fresh.txt", session_id="s2"), write("fresh.txt"), write("fresh.txt", session_id="s1"),       # s2 did not wipe s1's pile
+        {"hook_event_name": "PreToolUse", "tool_name": "NotebookEdit", "session_id": "s1", "tool_input": {"notebook_path": "n.ipynb", "new_source": "x"}},
+        *[write("fresh.txt", session_id=f"t{n}") for n in range(11)], write("fresh.txt", session_id="s1")], {"GHM_WIP": "3"}),      # ten sessions are kept
     "wip_cap (under)": ("kits/limit/wip/wip.cap/wip_cap.py", [], dirty, lambda t: [write("fresh.txt")], {}),
     # GHM_WIP as int() reads it (fuzz, 2026-12-13): not a number is a failure (silent), 1_0 is 10, an Arabic 5 is 5
     "wip_cap (cap not a number)": ("kits/limit/wip/wip.cap/wip_cap.py", [], dirty, lambda t: [write("f", "xx")],

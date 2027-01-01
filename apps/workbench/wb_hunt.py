@@ -17,6 +17,7 @@ import queue
 import random
 import re
 import sys
+import tempfile
 import threading
 import time
 from collections import Counter, defaultdict
@@ -36,7 +37,11 @@ AT_ONCE = 12           # planted bugs for a part in one round, then the next par
 
 
 def finding(kind: str, path: str, line: int, says: str, code: str = "", do: str = "", **more) -> dict:
-    mark = hashlib.sha256("|".join((kind, path, code.strip() or says, str(more.get("now", "")))).encode("utf-8", "replace")).hexdigest()[:12]
+    told = [kind, path, code.strip() or says, str(more.get("now", ""))]
+    twin = (more.get("nth", 1), more.get("turn", 0))
+    if twin != (1, 0):
+        told.append(str(twin))              # a second place on the line, or a second line that reads the same: a finding of its own
+    mark = hashlib.sha256("|".join(told).encode("utf-8", "replace")).hexdigest()[:12]
     return {"id": mark, "kind": kind, "path": path, "line": line, "says": says, "code": code.strip()[:300], "do": do, **more}
 
 
@@ -295,6 +300,12 @@ def sites(text: str) -> list[tuple]:
     return sorted(spots, key=lambda s: s[2] == "num")          # a number off by one is the least telling: those come last
 
 
+def places_before(text: str, spots: list, spot: tuple) -> int:
+    """How many places before this one, on its own line, would be changed to the same words."""
+    row = text.rfind("\n", 0, spot[0])
+    return sum(1 for s in spots if s[3] == spot[3] and row < s[0] and s[:2] < spot[:2])
+
+
 def plant(text: str, spot: tuple) -> str | None:
     start, end, _, now = spot
     made = text[:start] + now + text[end:]
@@ -305,27 +316,30 @@ def plant(text: str, spot: tuple) -> str | None:
     return made
 
 
-def run_its_test(repo: Repo, part: dict, folder, timeout: float, stop=None) -> dict:
+def run_its_test(repo: Repo, part: dict, folder, timeout: float, stop=None, scratch: str = "") -> dict:
     command, _ = test_of(repo, part)
     if not command:
         raise Refused(f"Nothing tests {part['name']} yet.")
-    return run(command, folder, repo.env(folder), timeout, stop=stop)
+    env = repo.env(folder)
+    if scratch:
+        env.update(TMPDIR=scratch, TEMP=scratch, TMP=scratch)
+    return run(command, folder, env, timeout, stop=stop)
 
 
 def tail(done: dict, most: int = 900) -> str:
     return (done["out"] + ("\n" if done["out"] and done["err"] else "") + done["err"]).strip()[-most:]
 
 
-def dig_part(repo: Repo, part: dict, lane, start: int, stop: threading.Event, most: int = AT_ONCE) -> dict:
+def dig_part(repo: Repo, part: dict, lane, start: int, stop: threading.Event, most: int = AT_ONCE, scratch: str = "") -> dict:
     """One part's turn: its test as it is (twice), then up to `most` planted bugs from number `start` on."""
     path = part["path"]
     file = lane / path
     text, newline = plain_text(file)
-    out, tried, caught = [], 0, 0
-    first = run_its_test(repo, part, lane, LONGEST * 3, stop)
+    out, tried, caught, seen = [], 0, 0, set()
+    first = run_its_test(repo, part, lane, LONGEST * 3, stop, scratch)
     if stop.is_set():
         return {"stopped": True}
-    second = run_its_test(repo, part, lane, LONGEST * 3, stop) if first["secs"] < LONGEST else first
+    second = run_its_test(repo, part, lane, LONGEST * 3, stop, scratch) if first["secs"] < LONGEST else first
     if stop.is_set():
         return {"stopped": True}
     ok = first["code"] == 0
@@ -347,45 +361,49 @@ def dig_part(repo: Repo, part: dict, lane, start: int, stop: threading.Event, mo
                 if made is None:
                     continue
                 file.write_bytes(made.replace("\n", newline).encode("utf-8"))
-                got = run_its_test(repo, part, lane, limit, stop)
+                got = run_its_test(repo, part, lane, limit, stop, scratch)
                 if stop.is_set():
                     at -= 1
                     break
                 tried += 1
-                if got["code"]:
-                    caught += 1
-                    continue
                 line = text.count("\n", 0, spot[0]) + 1
                 was = text[spot[0]:spot[1]]
-                out.append(finding("blind", path, line, in_words(spot[2], was, spot[3]), rows[line - 1], "Add a check to the test that fails when this is wrong, then press Check again.",
-                                   was=was, now=spot[3], bug=spot[2], nth=rows[:line].count(rows[line - 1]), col=spot[0] - (text.rfind("\n", 0, spot[0]) + 1)))
+                planted = finding("blind", path, line, in_words(spot[2], was, spot[3]), rows[line - 1], "Add a check to the test that fails when this is wrong, then press Check again.",
+                                   was=was, now=spot[3], bug=spot[2], nth=rows[:line].count(rows[line - 1]), turn=places_before(text, spots, spot), col=spot[0] - (text.rfind("\n", 0, spot[0]) + 1))
+                if got["code"]:
+                    caught += 1
+                    seen.add(planted["id"])
+                else:
+                    out.append(planted)
         finally:
             file.write_bytes(text.replace("\n", newline).encode("utf-8"))
-    return {"found": out, "tried": tried, "caught": caught, "next": at, "of": len(spots), "secs": first["secs"], "ok": ok,
+    return {"found": out, "seen": seen, "tried": tried, "caught": caught, "next": at, "of": len(spots), "secs": first["secs"], "ok": ok,
             "mark": hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:12]}
 
 
 def order(parts: dict, book: Book, only: str = "") -> list[dict]:
-    """Whose turn it is: least dug first, and among equals the ones that change, break and branch the most."""
+    """Whose turn it is: least dug first, and among equals the ones that change, break and branch the most.
+    `only`: one part, or every part in one folder."""
     fit = [p for p in parts.values() if p["test"] and p["kind"] == "python" and not p["is_test"] and not p["broken"] and p["path"].rsplit("/", 1)[-1] != "install.py"]
     if only:
-        return [p for p in fit if p["path"] == only]
+        fit = [p for p in fit if p["path"] == only or p["path"].startswith(only.rstrip("/") + "/")]
     return sorted(fit, key=lambda p: (book.dug.get(p["path"], {}).get("rounds", 0), -p["heat"]))
 
 
 def dig(repo: Repo, parts: dict, book: Book, minutes: float, stop: threading.Event, tell=lambda *_: None, only: str = "", most: int = AT_ONCE, hands: int = 0) -> dict:
-    """Work through the parts until the time is up or the person stops it. Everything found is saved as it is found."""
+    """Work through the parts, turn after turn, until the time is up, the person stops it, or no place is left to plant a bug.
+    Everything found is saved as it is found."""
     rows = order(parts, book, only)
     if only and not rows:
-        raise Refused("Nothing tests this part yet, so there is no test to check. Write a small one first.")
+        raise Refused("Nothing tests this yet, so there is no test to check. Write a small one first.")
     if not rows:
         raise Refused("No part of this repo has a test the workbench can run, so there is nothing to dig into. The quick look still works.")
-    hands = 1 if only else hands or max(1, min(6, (os.cpu_count() or 2) // 2))
+    hands = min(len(rows), hands or max(1, min(6, (os.cpu_count() or 2) // 2)))
     end, line, sums, lock = time.time() + minutes * 60, queue.SimpleQueue(), Counter(), threading.Lock()
     for part in rows:
         line.put(part)
     over = threading.Event()
-    faults: list = []
+    faults, turned = [], set()
 
     def clock() -> None:
         while not over.wait(0.5):
@@ -403,18 +421,29 @@ def dig(repo: Repo, parts: dict, book: Book, minutes: float, stop: threading.Eve
                 before = book.dug.get(part["path"], {})
                 text = plain_text(lane / part["path"])[0]
                 same = before.get("mark") == hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:12]
-                got = dig_part(repo, part, lane, before.get("next", 0) if same else 0, over, most)
+                # a test ended halfway leaves its temporary files behind: they go when the turn is over
+                with tempfile.TemporaryDirectory(prefix="wb-", ignore_cleanup_errors=True) as scratch:
+                    got = dig_part(repo, part, lane, before.get("next", 0) if same else 0, over, most, scratch)
                 if got.get("stopped"):
                     return
-                kept = [f for f in list(book.found.values()) if same and f["path"] == part["path"] and f["kind"] == "blind"]
-                book.sweep(("blind", "failing", "flaky"), [*kept, *got["found"]], part["path"])
+                kept = {f["id"]: f for f in list(book.found.values()) if same and f["path"] == part["path"] and f["kind"] == "blind"}
+                missed = {f["id"] for f in got["found"] if f["kind"] == "blind"}
+                book.sweep(("blind", "failing", "flaky"), [*(f for i, f in kept.items() if i not in got["seen"]), *got["found"]], part["path"])
+                tried, caught = got["tried"] + (before.get("tried", 0) if same else 0), got["caught"] + (before.get("caught", 0) if same else 0)
+                whole = same and before.get("whole", False)
+                if whole:                                # every place was tried before: this goes over them again, and counts none twice
+                    tried, caught = before["tried"], before["caught"] + len(got["seen"] & set(kept)) - len(missed - set(kept))
                 with lock:
                     book.dug[part["path"]] = {"mark": got["mark"], "next": got["next"], "of": got["of"], "secs": got["secs"], "ok": got["ok"], "when": time.time(),
-                                              "rounds": before.get("rounds", 0) + 1, "tried": got["tried"] + (before.get("tried", 0) if same else 0),
-                                              "caught": got["caught"] + (before.get("caught", 0) if same else 0)}
-                    sums.update(parts=1, tried=got["tried"], caught=got["caught"], found=len(got["found"]))
+                                              "rounds": before.get("rounds", 0) + 1, "tried": tried, "caught": caught,
+                                              "whole": whole or bool(got["of"]) and got["next"] >= got["of"]}
+                    turned.add(part["path"])
+                    sums["parts"] = len(turned)
+                    sums.update(tried=got["tried"], caught=got["caught"], found=len(got["found"]))
                     tell(sums["parts"], len(rows), f"{part['name']}: {got['caught']} of {got['tried']} planted bugs caught" if got["tried"] else f"{part['name']}: looked at",
                          dict(sums))
+                if got["tried"] and got["next"] < got["of"]:
+                    line.put(part)                       # more places left: it has another turn after the others
         except Exception as error:                      # one lane's fault must reach the person, not die in a thread
             faults.append(error)
             over.set()

@@ -70,6 +70,9 @@ def run(model: str) -> tuple[bool, str]:
 
 
 def main() -> int:
+    if {"-h", "--help"} & set(sys.argv[1:]):  # asking what it costs must not cost anything
+        print(__doc__)
+        return 0
     runs = int(sys.argv[sys.argv.index("--runs") + 1]) if "--runs" in sys.argv else 2
     model = sys.argv[sys.argv.index("--model") + 1] if "--model" in sys.argv else "sonnet"
     results = []
