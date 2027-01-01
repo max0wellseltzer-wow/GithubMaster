@@ -400,6 +400,8 @@ def wiped(argv: list) -> str:
         return "throws away every unstaged edit"
     if verb == "stash" and rest[:1] in (["clear"], ["drop"]):
         return "deletes stashed work"
+    if verb in ("filter-branch", "filter-repo") and not {"--help", "-h", "--analyze", "--dry-run"} & set(rest):     # 2027-01-01: gstack's incident S21 was let through
+        return "rewrites every commit it reaches"
     letters = "".join(a[1:] for a in short)                 # -D is --delete --force, and git takes -d -f, -df and -Dq as well
     if verb == "branch" and ("D" in letters or ("d" in letters or any(len(a) > 2 and "--delete".startswith(a) for a in rest))
                              and ("f" in letters or any(len(a) > 5 and "--force".startswith(a) for a in rest))):
@@ -813,6 +815,7 @@ def selftest() -> int:
     for c in ("rm -rf .", "rm -rf ./", "rm -rf \".\"", "rm -rf /*", "rm -rf $HOME/", "rm --recursive --force .",
               "rm -rf -- .", "rm -R .", "rm -r -f ~", "git reset --hard HEAD~3", "git -C /x reset --hard",
               "git clean -fdx", "git -C /x clean -fd", "git clean --force -d", "git clean -xf", "git checkout -f .",
+              "git filter-branch --tree-filter 'rm -rf x' -- --all", "git filter-repo --path secret --invert-paths",
               "git restore .", 'rm -rf "$PWD"', "rm -rf $(pwd)", "rm -rf ${PWD}/",
               "find . | xargs rm -rf", "find . -type f -print0 | xargs -0 rm", "find . -delete", "find . -type f -exec rm {} +", "find ~ -exec /bin/rm -f {} ;", "find -delete",
               # a find piped into xargs rm is held to the rules of one that deletes by itself: the project folder by
@@ -824,7 +827,7 @@ def selftest() -> int:
               f"cd {shlex.quote(str(top.parent))} && rm -rf ./{shlex.quote(top.name)}/"):
         bad += [f"wipe not asked: {c}"] * (decision(tool("Bash", command=c, sid="w1")) != "ask")
     for c in ("rm -rf build/tmp", "cd build && rm -rf *.o", "git checkout main",
-              "git branch -d old", "git stash pop", "git clean -n", "git clean -nd", "git reset --soft HEAD~1",
+              "git branch -d old", "git stash pop", "git clean -n", "git clean -nd", "git filter-repo --analyze", "git reset --soft HEAD~1",
               "echo rm -rf .", "git reset HEAD file.py", "git restore --staged .", "find . -name '*.pyc' -delete",
               "find build -delete", "find . -type d -empty -delete", "cd .. && rm -rf other-folder",
               f"rm -rf {shlex.quote(str(top / 'build'))}", "cd $SOMEWHERE && rm -rf x", "find . -type f -exec grep x {} +",

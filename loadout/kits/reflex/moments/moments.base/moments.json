@@ -546,6 +546,27 @@
    ]
   },
   {
+   "piece": "mirror.graft",
+   "kind": "request",
+   "moment": "the owner asks for the guards to hold for another coding agent too",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(codex|gemini|qwen|goose|opencode|aider|other (coding )?agents?)\\b[^.?!\\n]{0,60}\\b(guard(s|ed|rails?)?|protect(ed|ion)?|safety rules?|same rules)\\b|\\b(guard(s|rails?)?|protect(ion)?|safety rules?)\\b[^.?!\\n]{0,40}\\b(for|in|on|to) (codex|gemini|qwen|goose|opencode|aider|(my )?other (coding )?agents?)\\b"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/kits/mirror/mirror/mirror.graft/mirror_graft.py\" status",
+   "how": "answer",
+   "does": "says which other agents this repo is set up for, and the command that gives them the guards",
+   "words": [
+    "give codex the same guards",
+    "put the guardrails on my other agents",
+    "is gemini guarded here too"
+   ]
+  },
+  {
    "piece": "json.skeleton",
    "kind": "auto",
    "moment": "a shell command printed 8 KB or more of JSON",
@@ -2137,6 +2158,52 @@
      {
       "matcher": "Bash|PowerShell|Monitor",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_running.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.live",
+   "kind": "auto",
+   "moment": "a shell command destroys a cloud resource, a database, a volume or a disk",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "command": "(?i)\\b(terraform|tofu|terragrunt|pulumi|cdk|sst|serverless|sls|aws|gcloud|az|gsutil|kubectl|oc|helm|fly|flyctl|heroku|railway|vercel|netlify|firebase|supabase|docker|docker-compose|podman|prisma|alembic|rails|rake|manage\\.py|django-admin|artisan|drizzle-kit|sequelize|sequelize-cli|knex|flyway|dropdb|redis-cli|valkey-cli|mkfs|mke2fs|wipefs|blkdiscard|dd|shred|psql|mysql|mariadb|clickhouse|clickhouse-client|sqlcmd|cockroach|duckdb|bq|snowsql|pgcli|mycli|mongo|mongosh)\\b"
+     }
+    }
+   ],
+   "does": "puts it to the owner and says what would be lost: git cannot bring it back",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Monitor",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_live.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.compose",
+   "kind": "auto",
+   "moment": "docker compose starts an app whose file leaves ports open or prints passwords",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "(?i)\\bdocker(?:\\.exe)?[- ]compose\\b.*\\b(up|start|run)\\b"
+     }
+    }
+   ],
+   "does": "puts it to the owner once, with the line of each, and offers a file that shuts them",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_compose.py\" --hook"
      }
     ]
    }
@@ -3962,10 +4029,12 @@
   ".claude/hooks/graph_repos.py": "kits/find/graphify/graphify.base+repos/graph_repos.py",
   ".claude/hooks/graph_serve.py": "kits/find/graphify/graphify.base/graph_serve.py",
   ".claude/hooks/gravity_fanin.py": "kits/find/gravity/gravity.fanin/gravity_fanin.py",
+  ".claude/hooks/guard_compose.py": "guards/guard/guard.compose/guard_compose.py",
   ".claude/hooks/guard_curlpipe.py": "guards/guard/guard.curlpipe/guard_curlpipe.py",
   ".claude/hooks/guard_fence.py": "guards/guard/guard.fence/guard_fence.py",
   ".claude/hooks/guard_forcepush.py": "guards/guard/guard.forcepush/guard_forcepush.py",
   ".claude/hooks/guard_injection.py": "guards/guard/guard.injection/guard_injection.py",
+  ".claude/hooks/guard_live.py": "guards/guard/guard.live/guard_live.py",
   ".claude/hooks/guard_rmroot.py": "guards/guard/guard.rmroot/guard_rmroot.py",
   ".claude/hooks/guard_running.py": "guards/guard/guard.running/guard_running.py",
   ".claude/hooks/guard_shortcut.py": "guards/guard/guard.shortcut/guard_shortcut.py",

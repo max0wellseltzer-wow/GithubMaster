@@ -51,6 +51,8 @@ say | mainpush.refuse | commit straight to main, push to master, protect main br
 say | guard.forcepush | overwrite history on github, force push, lost commits on remote
 say | guard.rmroot | deleted my files, rm -rf, wipe the disk, erase home folder, outside the project
 say | guard.running | killed my server, stopped a running process, kill the wrong program
+say | guard.live | dropped the production database, terraform destroy, deleted the bucket, wiped the database, destroyed the cloud server
+say | guard.compose | the self-hosted app was open to the whole network, default password in docker compose, somebody logged in with the default password
 say | guard.worktree | lost work in a worktree
 say | guard.curlpipe | runs scripts from the internet, curl bash, untrusted download
 say | guard.injection | a web page told claude what to do, hidden instructions, prompt injection

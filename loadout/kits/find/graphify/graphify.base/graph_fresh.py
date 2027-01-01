@@ -141,10 +141,11 @@ def nodes() -> int:
         return 0
 
 
-def heavy_lock() -> Path | None:
-    """Deck's machine-wide heavy-job lock (deck/run/heavy.py), or None on a PC without Deck."""
+def heavy_lock() -> Path:
+    """Deck's machine-wide heavy-job lock (deck/run/heavy.py), or one of this file's own on a PC without Deck: with none at all,
+    27 new worktrees started 27 rebuilds at once and filled 15 GB (2027-01-01)."""
     home = Path(os.environ.get("DECK_HOME") or Path.home() / ".deck")
-    return home / "locks" / "heavy-job.lock" if home.is_dir() else None
+    return home / "locks" / "heavy-job.lock" if home.is_dir() else Path.home() / ".cache" / "ghm" / "heavy-job.lock"
 
 
 def running(pid: int) -> bool:
@@ -176,7 +177,7 @@ def running(pid: int) -> bool:
 
 
 def heavy_take(wait: float = 0) -> str:
-    """Take the heavy-job lock for this rebuild: '' when taken (or there is no Deck), else who held it all `wait`
+    """Take the heavy-job lock for this rebuild: '' when taken, else who held it all `wait`
     seconds. Waiting, this repo's LOCK is kept fresh, so it is never taken for a dead one (STUCK).
     A lock whose time ran out, or whose process is gone, is dead and taken over."""
     end = time.time() + wait
@@ -190,9 +191,10 @@ def heavy_take(wait: float = 0) -> str:
 
 def heavy_try() -> str:
     lock = heavy_lock()
-    if not lock:
-        return ""
-    lock.parent.mkdir(exist_ok=True)
+    try:
+        lock.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return ""                          # a home that cannot be written to: rebuild without the lock, as before
     for _ in range(2):
         try:
             handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
@@ -218,7 +220,7 @@ def heavy_try() -> str:
 def heavy_drop() -> None:
     lock = heavy_lock()
     try:
-        if lock and json.loads(lock.read_text(encoding="utf-8")).get("pid") == os.getpid():
+        if json.loads(lock.read_text(encoding="utf-8")).get("pid") == os.getpid():
             lock.unlink()
     except (OSError, ValueError, AttributeError):
         pass
@@ -608,6 +610,14 @@ def heavy_selftest(tempfile) -> list:
         bad += ["this rebuild's own lock does not name it"] * ("graph rebuild of heavy" not in lock.read_text(encoding="utf-8"))
         heavy_drop()
         bad += ["a rebuild's heavy-job lock was not freed"] * lock.exists()
+        deck, home = os.environ["DECK_HOME"], os.environ.get("HOME")
+        os.environ["DECK_HOME"], os.environ["HOME"] = str(at / "no-deck"), str(at / "home")
+        if os.name != "nt":                                     # Windows takes the home from elsewhere, and the PC's own must not be touched
+            bad += ["without Deck the first rebuild got no lock"] * (bool(heavy_try()) or not heavy_lock().is_file())
+            heavy_lock().write_text(json.dumps({"run": "graph of another copy", "until": time.time() + 600}), encoding="utf-8")
+            bad += ["without Deck two rebuilds ran at once"] * (heavy_try() != "graph of another copy")
+        os.environ["DECK_HOME"] = deck
+        os.environ.pop("HOME") if home is None else os.environ.__setitem__("HOME", home)
         hooks = at / git("rev-parse", "--git-path", "hooks")     # where git runs them (a PC may point it elsewhere)
         hooks.mkdir(parents=True, exist_ok=True)
         (hooks / "post-commit").write_text("#!/bin/sh\n# graphify-hook-start\necho rebuild\n", encoding="utf-8")
