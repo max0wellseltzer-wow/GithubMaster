@@ -24,6 +24,9 @@ drew 441 pieces when there were 351.
 | a file or definition that five or more others use is about to change | who uses it, and its tests |
 | a compaction dropped what was open | the files this session was changing |
 
+In a repo of fewer than 25 code files only a lost search and a change others depend on are answered: the rest is one search away, and would cost more than it
+saves (2026-12-31).
+
 They are one row of `moments.base`, so `keel` has them. Off: `ghm moments off maps.base`, or `GHM_MAPS=0` for a session.
 
 ## Which maps were worth joining
@@ -69,7 +72,7 @@ Each hook event of a fresh `keel` workspace, maps off and then on (`ms.py`, medi
 
 | Event | GithubMaster itself, 2,000 files | A repo of 5 files | Bytes to Claude, big / small |
 |---|---|---|---|
-| request that names something | 430 to 462 ms | 223 to 238 ms | 228 / 99 |
+| request that names something | 430 to 462 ms | 223 to 238 ms | 228 / 0 |
 | ordinary request | 405 to 440 ms | 219 to 236 ms | 0 / 0 |
 | search with a slip in the name | 81 to 124 ms | 80 to 122 ms | 299 / 0 |
 | search that finds | 78 to 112 ms | 78 to 115 ms | 0 / 0 |

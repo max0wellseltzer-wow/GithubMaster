@@ -762,6 +762,11 @@ class Session:
             kit.save(self.top, f"{STATE}/{self.sid}.json", self.held)
 
 
+def large(db) -> bool:
+    """Whether the repo is big enough for a map to save more than it costs."""
+    return db.execute("SELECT COUNT(*) FROM files WHERE code=1").fetchone()[0] >= SMALL
+
+
 def on_task(db, top: Path, me: Session, ev: dict) -> str:
     given = ev.get("prompt")
     if isinstance(given, str) and len(given) > 6_000:                     # a long paste: what is wanted stands before it or after it
@@ -770,9 +775,9 @@ def on_task(db, top: Path, me: Session, ev: dict) -> str:
     me.held.update({"asked": text[:600], "row": 0, "patterns": [], "tie": False})
     if len(text.split()) < 3 or text.startswith("/"):
         return ""
-    lines = [placed(db, name) for name in names_it_says(text)] if db else []
+    big = db and large(db)                                                # in a small one a name is one search away, and that search speaks if it fails
+    lines = [placed(db, name) for name in names_it_says(text)] if big else []
     lines = [line for line in lines if line and me.once("name", line.split(",")[0])][:4]
-    big = db and db.execute("SELECT COUNT(*) FROM files WHERE code=1").fetchone()[0] >= SMALL
     rows = ranked(db, PASTED.sub(" ", text)[:1500], 6) if big else []     # an error's own words say where it was met, not what is wanted
     fits = [row for row in answers(rows) if not any(row[3] in line for line in lines) and me.once("file", row[3])]
     if fits:
@@ -958,7 +963,7 @@ def on_touch(db, top: Path, me: Session, ev: dict) -> str:
 def on_back(db, top: Path, me: Session, ev: dict) -> str:
     files = me.held.get("files", [])[-12:]
     me.held.update({"told": [], "row": 0, "rows_told": 0})                # what was handed over is gone from the context too
-    if not db or len(files) < 2:
+    if not db or len(files) < 2 or not large(db):
         return ""
     lines = []
     for rel in reversed(files):
@@ -1008,7 +1013,7 @@ def fresh(top: Path) -> bool:
         import shutil
         if good and keeper and shutil.which("graphify"):
             db = connect(store(top))
-            enough = db.execute("SELECT COUNT(*) FROM files WHERE code=1").fetchone()[0] >= SMALL
+            enough = large(db)
             db.close()
             if enough:
                 kit.exclude(top, "graphify-out/")

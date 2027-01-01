@@ -324,8 +324,13 @@ def selftest() -> int:
     little = kit.scratch() / "little"
     fill(little, {"a_price.py": "def price_of_pear():\n    pass\n"})
     kit.git(little, "init", "-q")
-    got = words(maps.reply({"hook_event_name": "UserPromptSubmit", "prompt": "why is `price_of_pear` wrong", "session_id": "l", "cwd": str(little)}) or {})
-    says(f"a repo of a few files waits for its map: {got!r}", "a_price.py:1" in got)
+    near = lambda **ev: words(maps.reply({"session_id": "l", "cwd": str(little), **ev}) or {})  # noqa: E731
+    says("a request in a repo of a few files is answered: one search finds it", near(hook_event_name="UserPromptSubmit", prompt="why is `price_of_pear` wrong") == "")
+    got = near(hook_event_name="PostToolUse", tool_name="Grep", tool_input={"pattern": "priceOfPear"}, tool_response={"filenames": [], "numFiles": 0})
+    says(f"a repo of a few files has no map for a lost search: {got!r}", "a_price.py:1" in got)
+    for rel in ("a_price.py", "b_price.py"):
+        near(hook_event_name="PreToolUse", tool_name="Edit", tool_input={"file_path": str(little / rel), "old_string": "x", "new_string": "y"})
+    says("a repo of a few files gets its files back after a compaction", near(hook_event_name="SessionStart", source="compact") == "")
 
     # the tie-breaker: off by itself, never believed beyond its list
     options = ["shop/a.py: one", "shop/b.py: two"]
