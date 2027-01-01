@@ -104,6 +104,8 @@ STEPS = {
   4. python -B workshop/bench/benchGHM.py --map                    rebuilds workshop/maps/PIECES.md from your docstring (not committed)
   5. python -B workshop/bench/benchGHM.py --stack <piece> <a piece it will sit beside>     proves the pair
      If install.py needs arguments, add them to ARGS in workshop/bench/benchGHM.py.
+     Does its selftest say what it is for? A Claude that has not seen the piece can rebuild it from the test alone and part from it:
+     python -B workshop/bench/twinGHM.py brief <piece>             then judge, then keep (a kept twin guards the piece at every commit)
   6. Without a row: put it in a stack that `ghm go` picks, or have something awake start it. A stack someone must know
      by name is no moment (makeGHM.py steps stack).
   7. python -S -B loadout/checks/gate/gate.base/check_gate.py --run      the commit gate; then commit.""",

@@ -86,6 +86,9 @@ def informed(run=run) -> list[dict]:
 
 
 def main(argv: list[str], run=run) -> int:
+    if "--help" in argv or "-h" in argv:                # help only prints: the proofs take minutes
+        print(__doc__.strip())
+        return 0
     # yield the CPU, never skip: a commit's gate that a session waits on runs at full priority beside a verify (the two
     # slowed each other into a timeout on 2026-12-18); every proof still runs whole. GHM_VERIFY_NICE=0 turns it off
     if hasattr(os, "nice"):                             # no os.nice on Windows
@@ -139,6 +142,8 @@ def selftest() -> int:
     bad += ["a failed proof did not fail verify"] * (code != 1 or "VERIFY FAILED: gate" not in text or "0 to look at" not in text)
     code, text = told(["--json"], (0, [found]))
     bad += ["--json lacks the finding"] * (code != 0 or [x["lines"] for x in json.loads(text)["informs"]] != [[found]])
+    code, text = told(["--help"], (0, [found]), gate=1)
+    bad += ["--help ran the proofs"] * (code != 0 or text.strip() != __doc__.strip())
     for item in bad:
         print("  " + item)
     print("VERIFYGHM SELFTEST " + ("FAILED" if bad else "OK"))
