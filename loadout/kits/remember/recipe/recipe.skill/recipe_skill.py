@@ -131,6 +131,8 @@ def selftest() -> int:
     import json
     import os
     import subprocess
+    # no project of the session's: with one named, the draft by hand below was looked for in that project's transcripts
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)
     top = kit.sandbox()
     rows = [{"type": "user", "message": {"role": "user", "content": "Research the audience for a running band. Then plan."}},
             {"type": "user", "message": {"role": "user", "content": "<command-name>/clear</command-name>"}},
