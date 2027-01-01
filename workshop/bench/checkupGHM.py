@@ -554,10 +554,10 @@ def readme_selftest() -> bool:
         "loadout/no-such-thing.py")]
 
 
-# The README figures readmeGHM cannot pick rows for today, each (preset, figure): both are "sonnet edit" figures that
-# name no sheet, so the one set of rows that fits was found by elimination, not by name. Each entry excuses one such
+# The README figures readmeGHM cannot pick rows for, each (preset, figure). Until 2027-01-01 two "sonnet edit" figures that
+# named no sheet, so the one set of rows that fits was found by elimination, not by name; README names their task now. Each entry excuses one such
 # figure and no other: a figure changed by hand passed as a CANNOT when one naming word was dropped with it (2026-12-26).
-UNCHECKED = (("lean-skeleton", -56), ("lean-bone", -62))
+UNCHECKED: tuple = ()
 
 
 def figures(page: Path | None = None, usage: Path | None = None, unchecked: tuple = UNCHECKED) -> list:
