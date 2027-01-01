@@ -1,0 +1,25 @@
+# 2027-01-01 max-tune: spark-savers-max, tuned one change at a time, and tried on a second kind of work
+why: Max (2027-01-01): "test and improve and experiment with spark-savers-max". It won 2026-12-18_spark-savers (done/): 50/50 checks at $0.80 a run, spark-long 50/50 at $1.18. Its cost per exam row (usage.d): cache reads ~0.17M tokens, cache writes ~10K (1-hour writes, 2x input), output ~2.3K, thinking ~330.
+arms: improve (long-cloud, sonnet): spark-savers-max (its 5 runs from the last tournament count: --since 2026-12-18) against max-nogit (built-in git instructions out of the system prompt), max-lean-reads (file-read, shell and MCP output caps halved), max-effort-low (effort low; the aggressive one). Each is spark-savers-max with one change (loadout/presets/experiments/max/). test (headroom, sonnet): spark-savers-max against spark-long on a different task (six changes in a real repo), so the win is not one sheet's.
+score: checks right, then cost. A variant replaces spark-savers-max only if right as often and cheaper. On headroom, spark-savers-max holds its place only if right as often as spark-long there too.
+not bought yet: compact-exam-hard (~$3.70 a sonnet run; Max split the bench credit, 2026-12-19). It is the sheet that ranks memory across compactions; buy it next if headroom agrees.
+resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2027-01-01_max-tune.txt
+status only: add --status. Runs resume from exams.d; a worker restart costs only the run in flight.
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml --model sonnet --runs 5 --since 2026-12-18T00:00 --arm spark-savers-max --arm max-nogit --arm max-lean-reads --arm max-effort-low
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/headroom-task/headroom-exam.toml --model sonnet --runs 5 --since 2027-01-01T00:00 --arm spark-savers-max --arm spark-long
+verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
+
+<!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
+status at 2027-01-01T18:20Z
+long-cloud-exam.toml (sonnet, 5 runs an arm, since 2026-12-18T00:00):
+  spark-savers-max: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $0.97, $0.69, $0.90, $0.79, $0.66
+  max-nogit: 0/5 runs; checks -; cost -
+  max-lean-reads: 0/5 runs; checks -; cost -
+  max-effort-low: 0/5 runs; checks -; cost -
+  NO VERDICT YET: under 5 counted runs for max-nogit, max-lean-reads, max-effort-low (rule 2)
+headroom-exam.toml (sonnet, 5 runs an arm, since 2027-01-01T00:00):
+  spark-savers-max: 0/5 runs; checks -; cost -
+  spark-long: 0/5 runs; checks -; cost -
+  NO VERDICT YET: under 5 counted runs for spark-savers-max, spark-long (rule 2)
+OPEN: resume with python -B workshop/bench/seriesGHM.py --tournament <this file>
+<!-- /status -->
