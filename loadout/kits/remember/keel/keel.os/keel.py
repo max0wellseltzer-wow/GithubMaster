@@ -184,14 +184,17 @@ def register(recs: list, sid: str = "") -> str:
         return use
     lines = [use, ""]
     if earlier:
-        lines.append("OWNER'S WORDS from earlier sessions, oldest first. Where two differ, the LATER one wins:")
+        # the command once, here; each cut ask says `show N` only: the pointer is the hook's whole path where it is
+        # installed, and once per cut ask it put ~4,000 characters over the budget on a 120-character path (2027-01-01)
+        lines.append("OWNER'S WORDS from earlier sessions, oldest first. Where two differ, the LATER one wins. "
+                     f"A cut one whole: `{KEEL} show N`:")
         budget, shown = ASK_BUDGET, []
         for a in reversed(earlier):                                  # the newest words are kept whole first
             text = a["text"].strip()
             if budget <= 0:
-                text = f"[{len(a['text'])} chars; {KEEL} show {a['n']}]"
+                text = f"[{len(a['text'])} chars; show {a['n']}]"
             elif len(text) > max(budget, ASK_CAP):
-                text = text[:ASK_CAP] + f" ... [cut; whole: {KEEL} show {a['n']}]"
+                text = text[:ASK_CAP] + f" ... [cut; whole: show {a['n']}]"
             entry = f"#{a['n']} ({a['t'][:16]}, session {a.get('sid', '')[:6]}):\n{text}"
             budget -= len(entry)                                     # the header line counts too
             shown.append(entry)
@@ -511,10 +514,16 @@ def selftest() -> int:
         for i in range(30):
             fire(r, {"hook_event_name": "UserPromptSubmit", "session_id": "s4", "prompt": f"filler ask {i} " + "x" * 600})
         reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s5", "source": "startup"}))
-        # measured with the pointer's command as one word: installed under .claude/hooks it is the file's whole path,
-        # as long as the folder it is in, and a long one failed this at 13,001 (assay, 2026-12-31)
-        short = reg.replace(KEEL, "keel")
-        assert "show 1]" in reg and ("filler ask 29 " + "x" * 50) in reg and len(short) < ASK_BUDGET + 3000, (len(short), len(reg))
+        assert "show 1]" in reg and ("filler ask 29 " + "x" * 50) in reg and len(reg) < ASK_BUDGET + 3000, len(reg)
+        # and where it is installed: under .claude/hooks the pointer is the file's whole path, as long as the folder
+        # it is in (a 120-character one gave 16,001 characters, 2026-12-31)
+        held = globals()["KEEL"]
+        globals()["KEEL"] = 'python "C:/Users/' + "d" * 160 + '/.claude/hooks/keel.py"'
+        try:
+            reg = register(journal(r), "s5")
+            assert globals()["KEEL"] in reg and "show 1]" in reg and len(reg) < ASK_BUDGET + 3000, len(reg)
+        finally:
+            globals()["KEEL"] = held
         assert "decimal dot" in say(r, "show", "1") and "#1 ask" in say(r, "find", "decimal", "dot")
         assert append(r, kind="note", text="one\u2028two")["text"] == journal(r)[-1].get("text")      # a line break inside a text loses no row
         assert not subprocess.run(["git", "-C", str(r), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()

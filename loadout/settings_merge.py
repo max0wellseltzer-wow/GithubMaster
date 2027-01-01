@@ -133,6 +133,7 @@ def save(target: Path, settings: dict) -> None:
     slots = None
     if target.name == "settings.json" and board.is_file():    # a switchboard workspace: new hooks become its slots
         slots = json.loads(board.read_text(encoding="utf-8-sig"))
+        restamp_slots(slots)                                  # a slot on the old stamp: absorb keeps slots it has
         board_code = switchboard()                            # a start hook cache.startpack lists is not slotted twice
         settings = board_code.absorb(settings, slots, board_code.packed(target.parent.parent))
     text = jsontext(target, settings)
@@ -286,9 +287,21 @@ def limits(repo: Path) -> int:
             for hook in group.get("hooks", []) if "timeout" not in hook or restamp(event, hook)]
     for event, hook in bare:
         hook["timeout"] = limit(event, hook)
-    if bare:
+    board = target.with_name("switchboard.json")     # its slots are hooks too: save() restamps them and re-wires the
+    slotted = restamp_slots(json.loads(board.read_text(encoding="utf-8-sig"))) if board.is_file() else 0   # outer one
+    if bare or slotted:
         save(target, settings)
-    return len(bare)
+    return len(bare) + slotted
+
+
+def restamp_slots(board: dict) -> int:
+    """Give each switchboard slot still on the old stamp its event's limit (restamp), in place; how many. The switchboard
+    runs a slot with its own timeout and gives its outer hook the longest slot's plus 30 (switchboard.wire), so a
+    per-tool slot left at LIMIT held its tool call for the whole 1800 s however the outer hooks were stamped."""
+    slots = [s for s in board.get("slots", []) if isinstance(s, dict) and restamp(s.get("event", ""), s)]
+    for slot in slots:
+        slot["timeout"] = limit(slot["event"], slot)
+    return len(slots)
 
 
 LOADOUT = Path(__file__).resolve().parent
@@ -1875,6 +1888,13 @@ def selftest() -> int:
         if rewire(boarded("three", {"id": "PreToolUse:x_guard", "event": "PreToolUse", "matcher": "Edit|Bash", "command": line}),
                   line, {"PreToolUse": "Edit|Bash"}) != 0:
             problems.append("rewire took out a slot already on the matcher asked for")
+        four = boarded("four", {"id": "PreToolUse:x_guard", "event": "PreToolUse", "matcher": "Edit", "command": line, "timeout": LIMIT})
+        merge(four, {"PreToolUse": [{"matcher": "Edit", "hooks": [{"type": "command", "command": line}]}]})
+        limits(four)                                   # a slot on the old stamp: merge and limits both reach it
+        outer = [h.get("timeout") for g in json.loads((four / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+                 for h in g["hooks"] if "switchboard.py" in h.get("command", "")]
+        if [s["timeout"] for s in slots_of(four)] != [TOOL] or outer != [TOOL + 30]:
+            problems.append(f"a switchboard slot kept the old stamp, or its outer hook was not re-wired: {slots_of(four)}, {outer}")
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 

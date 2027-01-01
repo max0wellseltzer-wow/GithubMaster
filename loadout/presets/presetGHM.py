@@ -131,7 +131,10 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
         raise SystemExit("nothing was changed:\n  " + "\n  ".join(missing))
     said, held = [], kept_copies(repo)
     import warmrun      # each in a child forked from one warm interpreter: ~60 ms less a piece (warmrun.py)
-    with warmrun.Runner(settings_merge.unsigned()) as run:
+    # the preset's env is in each installer's shell: limits() writes it to settings.local.json only after them, and an
+    # installer that reads one (cache.handoff's GHM_HANDOFF_WAKE) saw it missing on a first apply
+    shell = {**os.environ, **{key: str(value) for key, value in preset.get("env", {}).items() if key not in os.environ}}
+    with warmrun.Runner(settings_merge.unsigned(shell)) as run:
         for folder, options in found:
             # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
             if run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options]):
@@ -207,28 +210,62 @@ def uncommitted(repo: Path) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
-def save_hint(name: str, repo: Path, dirty: str | None = "", before: str | None = "") -> list[str]:
+def save_hint(name: str, repo: Path, dirty: str | None = "", before: dict | None = None) -> list[str]:
     """The line that ends `apply` in a git repo whose files are not all committed: how to commit them. Left
     uncommitted, a preset's own files (29 files, 5,739 lines for spark-long) make the next session's start hook
     say the folder may hold another session's work, and breath.ladder ask for a save point on every prompt
     (measured 2026-12-18, workshop/research/2026-12-18_caveman-vs-raw: every reply of 10 sessions carried it).
     The paths are named, never `git add -A` (2026-12-31): that stages whatever else is in the folder, a person's
-    work and a stray secret with it. `before` is `git status --porcelain` from before the apply: what was not
-    committed then is not the apply's, so it is not named."""
-    was = set((before or "").splitlines())
-    paths = [shown(line) for line in (dirty or "").splitlines() if line.strip() and line not in was]
+    work and a stray secret with it. `before` is snapshot() from before the apply: a file not committed then and not
+    changed since is not the apply's, so it is not named; one the apply changed again (most often settings.json,
+    whose status line reads the same before and after) is named, and said to hold earlier changes too."""
+    before = before or {}
+    paths, earlier = [], []
+    for line in (dirty or "").splitlines():
+        if not line.strip():
+            continue
+        path = path_of(line)
+        if path in before:
+            if before[path] == digest(Path(repo) / path):
+                continue
+            earlier.append(shown(path))
+        paths.append(shown(path))
     if not paths:
         return []
-    other = " (changes that were here before the apply are not named)" if was - {""} else ""
+    other = (f" ({', '.join(earlier)} already held changes from before the apply: look before you commit them)" if earlier else "") + (
+        " (changes from before the apply that it left as they were are not named)" if len(before) > len(earlier) else "")
     return [f"next       commit what was installed, or the next session reads it as another session's unsaved work{other}: "
             f"`git add -- {' '.join(paths)} && git commit -m \"ghm preset {name}\"`"]
 
 
-def shown(line: str) -> str:
-    """The path of one `git status --porcelain` line, as a shell word: a rename's new name; git's own quotes kept;
-    a path with a space quoted."""
+def path_of(line: str) -> str:
+    """The path of one `git status --porcelain` line, as it is on disk: a rename's new name; git's quoted form
+    (a path with a quote, a backslash or a byte past ASCII) decoded."""
     path = line[3:].split(" -> ")[-1]
-    return path if path.startswith('"') or not re.search(r"[\s'$`&|;()<>*?]", path) else '"' + path + '"'
+    if len(path) > 1 and path.startswith('"') and path.endswith('"'):
+        import codecs
+        path = codecs.escape_decode(path[1:-1].encode("utf-8"))[0].decode("utf-8", errors="replace")
+    return path
+
+
+def digest(path: Path) -> str | None:
+    """A hash of the file's bytes; None where it is no file (gone, or a folder)."""
+    import hashlib
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    except OSError:
+        return None
+
+
+def snapshot(repo: Path, dirty: str | None) -> dict:
+    """{path: digest} of each file `git status --porcelain` listed: what was not committed before an apply."""
+    return {path_of(line): digest(Path(repo) / path_of(line)) for line in (dirty or "").splitlines() if line.strip()}
+
+
+def shown(path: str) -> str:
+    """A path as one shell word: as it is where it holds only plain characters, else in single quotes (a ' inside
+    written as '\\''), where neither bash nor sh expands $ or a backquote."""
+    return path if re.fullmatch(r"[\w./@%+=:,-]+", path) else "'" + path.replace("'", "'\\''") + "'"
 
 
 def kept_copies(repo: Path) -> dict:
@@ -341,11 +378,12 @@ def this_shell_only(mine: dict, windows: bool | None = None) -> list[str]:
     return [f"trimmed    {gone} PowerShell rules from settings.local.json (no PowerShell on this machine)"] if gone else []
 
 
-def retired_rules(mine: dict, root: Path = G) -> list[str]:
+def retired_rules(mine: dict, wrote: list | None, root: Path = G) -> list[str]:
     """Take out of settings.local.json the deny rules deny.base once wrote and has retired (its RETIRED, in every
     form). On settings.json its own install takes them out (settings_merge.unpermit); a local apply only merges, so
     `git restore .*` and `git checkout -- .*`, which refuse one file's restore (`git restore .github/x.yml`), stayed
-    in every local file written before 2026-12-24, and auto mode repeats each deny rule to the session."""
+    in every local file written before 2026-12-24, and auto mode repeats each deny rule to the session. Only a rule
+    the last apply's record says it wrote (`wrote`) is taken: the same rule an owner added by hand is theirs."""
     try:
         old = settings_merge.forms(settings_merge.piece(settings_merge.find_piece("deny.base", root) / "install.py").RETIRED)
     except (LookupError, OSError, AttributeError, SystemExit):     # a test's small root has no deny.base
@@ -353,7 +391,7 @@ def retired_rules(mine: dict, root: Path = G) -> list[str]:
     have = mine.get("permissions", {}).get("deny")
     if not isinstance(have, list):
         return []
-    kept = [rule for rule in have if rule not in old]
+    kept = [rule for rule in have if rule not in old or rule not in (wrote or ())]
     gone, have[:] = len(have) - len(kept), kept
     return [f"retired    {gone} deny rules deny.base no longer writes, from settings.local.json"] if gone else []
 
@@ -547,7 +585,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
             said += forget(mine, combined(before), combined(wanted), trimmed)
         merge_wanted(mine, wanted, trimmed)
         mine, _ = prune(mine, committed)                     # and a twin an older apply left here: it runs twice too
-        said += retired_rules(mine, root)
+        said += retired_rules(mine, combined(before)["permissions"].get("deny", []) if before is not None else [], root)
         said += this_shell_only(mine)
         record.parent.mkdir(parents=True, exist_ok=True)
         record.write_text(json.dumps(wanted, indent=1) + "\n", encoding="utf-8")
@@ -651,8 +689,10 @@ def selftest() -> int:
     told = this_shell_only(shells, windows=False)
     assert shells["permissions"] == {"deny": ["Bash(rm -rf*)", "Read(.env)"], "ask": []} and told, "PowerShell rules not trimmed off Windows"
     wide = {"permissions": {"deny": ["Bash(git restore .*)", "PowerShell(git -C * checkout -- .*)", "Bash(git restore .)", "x"]}}
-    told = retired_rules(wide)
+    told = retired_rules(wide, ["Bash(git restore .*)", "PowerShell(git -C * checkout -- .*)", "Bash(git restore .)"])
     assert wide["permissions"]["deny"] == ["Bash(git restore .)", "x"] and told, f"retired deny rules kept: {wide}"
+    hand = {"permissions": {"deny": ["Bash(git restore .*)", "x"]}}
+    assert not retired_rules(hand, []) and hand["permissions"]["deny"] == ["Bash(git restore .*)", "x"], f"a hand rule was retired: {hand}"
     import tempfile
     bad, tmp = local_paths_selftest(), Path(tempfile.mkdtemp())
     root, repo = tmp / "loadout", tmp / "repo"
@@ -690,10 +730,16 @@ def selftest() -> int:
     bad += ["a preset's files left uncommitted, and the person is not told how to commit them"] * (
         'git commit -m "ghm preset one"' not in "".join(save_hint("one", repo, "?? .claude/\n")))
     bad += ["a repo with nothing to commit was told to commit"] * bool(save_hint("one", repo, ""))
-    hint = "".join(save_hint("one", repo, "?? .claude/a.py\n M mine.txt\n?? b c.md\nR  x.py -> y.py\n", " M mine.txt\n"))
+    (repo / "mine.txt").write_text("mine\n", encoding="utf-8")
+    (repo / "set.json").write_text("{}\n", encoding="utf-8")
+    was = snapshot(repo, " M mine.txt\n M set.json\n")
+    (repo / "set.json").write_text('{"x": 1}\n', encoding="utf-8")         # the apply wrote a file already changed
+    hint = "".join(save_hint("one", repo, '?? .claude/a.py\n M mine.txt\n M set.json\n?? b c.md\n?? "q\\"$x"\nR  x.py -> y.py\n', was))
     bad += [f"the commit hint stages everything, or names the wrong files: {hint}"] * (
-        "-A" in hint or "--all" in hint or "git add -- .claude/a.py \"b c.md\" y.py &&" not in hint or "not named" not in hint)
-    bad += ["work that was uncommitted before the apply was named as the apply's"] * bool(save_hint("one", repo, " M mine.txt\n", " M mine.txt\n"))
+        "-A" in hint or "--all" in hint or """git add -- .claude/a.py set.json 'b c.md' 'q"$x' y.py &&""" not in hint
+        or "not named" not in hint or "set.json already held" not in hint)
+    bad += ["work that was uncommitted before the apply was named as the apply's"] * bool(save_hint("one", repo, " M mine.txt\n", was))
+    bad += [f"a path with a quote is not one single-quoted word: {shown(chr(39) + 'a b')}"] * (shown("'a b") != "''\\''a b'")
     local = lambda: json.loads((repo / ".claude" / "settings.local.json").read_text(encoding="utf-8"))  # noqa: E731
     bad += ["a preset's setting was not set, or one Max set was overwritten"] * (
         local().get("promptCacheTtl") != "1h" or local().get("model") != "mine")
@@ -1011,7 +1057,7 @@ if __name__ == "__main__":
             print("\n".join(ready.install(gaps)))
             gaps = ready.missing([piece.split()[0] for piece in presets()[args[1]]["pieces"]])
         ready.shout(gaps, Path(args[2]).resolve().as_posix())
-        was = uncommitted(Path(args[2]).resolve())
+        was = snapshot(Path(args[2]).resolve(), uncommitted(Path(args[2]).resolve()))
         print("\n".join(apply(args[1], Path(args[2])) + save_hint(args[1], Path(args[2]).resolve(), uncommitted(Path(args[2]).resolve()), was)))
     elif args[:1] == ["restore"] and len(args) == 2:
         print(restore(Path(args[1])) or "nothing to put back")

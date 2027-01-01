@@ -43,15 +43,26 @@ def shared_timer(repo: Path) -> bool:
         return False
 
 
-def wake(repo: Path) -> bool:
-    """Whether the idle timer is on for this workspace: GHM_HANDOFF_WAKE=1 in its settings env, or in this shell."""
+HOME: Path | None = None          # the user's home folder, where ~/.claude/settings.json is; the selftest sets its own
+
+
+def wake(repo: Path, home: Path | None = None) -> bool:
+    """Whether the idle timer is on for this workspace: GHM_HANDOFF_WAKE=1 in the env of the first settings file
+    that sets it, in the order Claude Code reads them (.claude/settings.local.json, .claude/settings.json, the
+    user's ~/.claude/settings.json), else in this shell. Claude Code hands the hook the env of all three, so one
+    read from settings.json alone took out a timer its owner had turned on in settings.local.json (2027-01-01);
+    presetGHM.apply runs this installer with the preset's env in its shell, as it is written after the installers."""
     import json
-    try:
-        held = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8-sig")).get("env", {})
-    except (OSError, ValueError, AttributeError):
-        held = {}
     import os
-    return str((held if isinstance(held, dict) else {}).get("GHM_HANDOFF_WAKE", os.environ.get("GHM_HANDOFF_WAKE", ""))) == "1"
+    home = home or HOME or Path.home()
+    for path in (repo / ".claude" / "settings.local.json", repo / ".claude" / "settings.json", home / ".claude" / "settings.json"):
+        try:
+            held = json.loads(path.read_text(encoding="utf-8-sig")).get("env", {})
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(held, dict) and "GHM_HANDOFF_WAKE" in held:
+            return str(held["GHM_HANDOFF_WAKE"]) == "1"
+    return os.environ.get("GHM_HANDOFF_WAKE", "") == "1"
 
 
 def install(repo: Path, handoffs: str = "") -> None:
@@ -80,7 +91,8 @@ def selftest() -> int:
     kits = settings_merge.LOADOUT / "kits"
     expect = ['card.py', 'idle_handoff.py', 'hookkit.py']
     events = {'Stop': 'idle_handoff.py'}
-    with tempfile.TemporaryDirectory() as t:
+    with tempfile.TemporaryDirectory() as t, tempfile.TemporaryDirectory() as home:
+        globals()["HOME"] = Path(home)           # the wake this PC's user settings hold is not the test's
         repo = Path(t)
         install(repo)
         hooks = repo / ".claude" / "hooks"
@@ -125,6 +137,20 @@ def selftest() -> int:
         install(repo)                            # wake on: still one size check and one timer
         stops = [h["command"] for g in json.loads(settings.read_text(encoding="utf-8"))["hooks"]["Stop"] for h in g["hooks"]]
         assert stops == [HOOK, HOOK + " --wait"], stops
+        local = repo / ".claude" / "settings.local.json"
+        local.write_text(json.dumps({"env": {"GHM_HANDOFF_WAKE": "1"}}), encoding="utf-8")
+        install(repo)                            # on in settings.local.json only: the timer is wired and stays
+        install(repo)
+        assert [t.get("timeout") for t in timers()] == [3600], timers()
+        local.unlink()
+        (Path(home) / ".claude").mkdir()
+        (Path(home) / ".claude" / "settings.json").write_text(json.dumps({"env": {"GHM_HANDOFF_WAKE": "1"}}), encoding="utf-8")
+        install(repo)                            # on in the user's settings only: wired
+        assert [t.get("timeout") for t in timers()] == [3600], timers()
+        settings_merge.env(repo, {"GHM_HANDOFF_WAKE": "0"}, replace=True)
+        install(repo)                            # off in the workspace: it wins over the user's, the timer goes
+        assert not timers(), timers()
+        (Path(home) / ".claude" / "settings.json").unlink()
         settings.write_text(text, encoding="utf-8")
         ghost = repo / "no-such-folder"
         try:

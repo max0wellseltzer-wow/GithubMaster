@@ -25,7 +25,9 @@ DENY = [
     "Bash(git push --force*)", "Bash(git push -f*)", "Bash(git push * --force*)", "Bash(git push * -f*)",
     "Bash(git push --delete*)", "Bash(git push * --delete*)", "Bash(git push --mirror*)",
     "Bash(git reset --hard*)", "Bash(git clean -f*)", "Bash(git checkout -- .)", "Bash(git checkout -- . *)",
-    "Bash(git checkout -- ./)", "Bash(git restore .)", "Bash(git restore . *)", "Bash(git restore ./)",
+    "Bash(git checkout -- ./)", "Bash(git checkout -- ./ *)", "Bash(git checkout -- ..)", "Bash(git checkout -- .. *)",
+    "Bash(git checkout -- ../)", "Bash(git restore .)", "Bash(git restore . *)", "Bash(git restore ./)",
+    "Bash(git restore ./ *)", "Bash(git restore ..)", "Bash(git restore .. *)", "Bash(git restore ../)",
     "Bash(git stash drop*)", "Bash(git stash clear*)", "Bash(git filter-branch*)", "Bash(git filter-repo*)",
     "Bash(gh repo delete*)",
     "Bash(rm -rf*)", "Bash(rmdir /s*)", "Bash(del /f*)",
@@ -34,7 +36,9 @@ DENY = [
 # what this piece is for, and the rule refused whole commands that were fine. Secrets are kept out by .gitignore and
 # the staged-secret-scan skill. RETIRED lists rules this piece once wrote, so a re-apply takes them out.
 # `git restore .*` and `git checkout -- .*` were meant for the whole folder and also refused one file (`git restore
-# ./docs/a.md`, `.gitignore`); since 2026-12-24 they name the whole folder only.
+# ./docs/a.md`, `.gitignore`); since 2026-12-24 they name the whole folder only: `.`, `./` and `..` (the folder above,
+# from a subfolder), alone or with more words after them (`git restore ./ --worktree`). A shell glob (`git restore ./*`)
+# is left: a rule's `*` matches any text, so no rule refuses `./*` and lets `./docs/a.md` through (2027-01-01).
 RETIRED = ["Bash(git add -A*)", "Bash(git add --all*)", "Bash(git checkout -- .*)", "Bash(git restore .*)"]
 # settings_merge writes every rule here in every form. `claude plugin` installs, removes and switches plugins
 # for the whole PC. Max, 2026-11-17, asked whether a session can do that without him. It could. Now it asks.
@@ -60,7 +64,7 @@ def selftest() -> int:
         bad += [f"a {kind} rule was written twice"] * (len(held) != len(set(held)))
     bad += [f"retired rule still denied: {r}" for r in settings_merge.forms(RETIRED) if r in rules.get("deny", [])]
     bad += ["the repo's own deny rule was lost"] * ("Read(**/.venv/**)" not in rules.get("deny", []))
-    bad += ["generated deny differs from the old literal list"] * (DENY[-2:] != ["Edit(data/records/**)", "Write(data/records/**)"] or len(DENY) != 32)
+    bad += ["generated deny differs from the old literal list"] * (DENY[-2:] != ["Edit(data/records/**)", "Write(data/records/**)"] or len(DENY) != 40)
     bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/.claude/settings.json
     for item in bad:
         print("  " + item)

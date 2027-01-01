@@ -191,7 +191,39 @@
       "Bash(git restore ./)",
       "PowerShell(git restore ./)",
       "Bash(git -C * restore ./)",
-      "PowerShell(git -C * restore ./)"
+      "PowerShell(git -C * restore ./)",
+      "Bash(git checkout -- ./ *)",
+      "PowerShell(git checkout -- ./ *)",
+      "Bash(git -C * checkout -- ./ *)",
+      "PowerShell(git -C * checkout -- ./ *)",
+      "Bash(git checkout -- ..)",
+      "PowerShell(git checkout -- ..)",
+      "Bash(git -C * checkout -- ..)",
+      "PowerShell(git -C * checkout -- ..)",
+      "Bash(git checkout -- .. *)",
+      "PowerShell(git checkout -- .. *)",
+      "Bash(git -C * checkout -- .. *)",
+      "PowerShell(git -C * checkout -- .. *)",
+      "Bash(git checkout -- ../)",
+      "PowerShell(git checkout -- ../)",
+      "Bash(git -C * checkout -- ../)",
+      "PowerShell(git -C * checkout -- ../)",
+      "Bash(git restore ./ *)",
+      "PowerShell(git restore ./ *)",
+      "Bash(git -C * restore ./ *)",
+      "PowerShell(git -C * restore ./ *)",
+      "Bash(git restore ..)",
+      "PowerShell(git restore ..)",
+      "Bash(git -C * restore ..)",
+      "PowerShell(git -C * restore ..)",
+      "Bash(git restore .. *)",
+      "PowerShell(git restore .. *)",
+      "Bash(git -C * restore .. *)",
+      "PowerShell(git -C * restore .. *)",
+      "Bash(git restore ../)",
+      "PowerShell(git restore ../)",
+      "Bash(git -C * restore ../)",
+      "PowerShell(git -C * restore ../)"
     ],
     "ask": [
       "Bash(claude plugin*)",
@@ -209,12 +241,12 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|Edit|Monitor|MultiEdit|NotebookEdit|PowerShell|Read|Write",
+        "matcher": "Bash|Edit|MultiEdit|NotebookEdit|PowerShell|Write",
         "hooks": [
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py\" run PreToolUse",
-            "timeout": 1830
+            "timeout": 150
           }
         ]
       }
@@ -248,7 +280,7 @@
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py\" run PostToolUse",
-            "timeout": 1830
+            "timeout": 150
           }
         ]
       }
