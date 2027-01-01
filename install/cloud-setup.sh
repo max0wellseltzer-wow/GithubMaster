@@ -37,7 +37,13 @@ ghm_shim() {
 if [ -n "${SHIM_ONLY:-}" ]; then ghm_shim "${SHIM_ONLY}"; exit $?; fi
 
 if [ -f "${INSTALLER}" ]; then GHM_SOURCE="$SOURCE" sh "${INSTALLER}" || echo "GithubMaster: install failed (above); sessions start without it"
-else curl -fsSL "${INSTALLER}" | GHM_SOURCE="$SOURCE" sh || echo "GithubMaster: install failed (above); sessions start without it"
+else
+  # Downloaded first, then run. In `curl | sh` the `||` saw only sh, and sh exits 0 on the nothing a failed download
+  # leaves: a failed download was never said (2026-12-26). </dev/null: this script itself is often read from a pipe,
+  # and a step of the installer that reads its input would eat the lines below.
+  tmp="$(mktemp)" && curl -fsSL "${INSTALLER}" -o "$tmp" && GHM_SOURCE="$SOURCE" sh "$tmp" </dev/null \
+    || echo "GithubMaster: install failed (above); sessions start without it"
+  [ -n "${tmp:-}" ] && rm -f "$tmp"
 fi
 # No ghm after the install (no network, a failed uv step): a shim to a GithubMaster clone here, so `ghm` is never
 # "command not found" in a cloud session. `sh cloud-setup.sh --shim <clone>` writes only the shim (cloudGHM.py can call it).

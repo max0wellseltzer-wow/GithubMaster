@@ -7,10 +7,13 @@ finished run; a run killed midway writes none) and runs the arm with the fewest,
 has --runs. Relaunching it after a restart is all a session has to do.
 
     python workshop/bench/seriesGHM.py --sheet <exam.toml> --arm A --arm B --runs 5 [--since 2026-12-02T04:50]
-        [--model sonnet] [-- more benchGHM --exam flags]
+        [--model sonnet] [-- more benchGHM --exam flags]      only runs of --model count toward --runs
     python workshop/bench/seriesGHM.py --grade --sheet <exam.toml> --arm A --arm B [--runs 5] [--since ...]
         [--min-compactions 1 --ceiling A]      the grade by code: per arm, runs counted, score, compactions a run,
-                                               and VERDICT or NO VERDICT YET (rule 2: five counted runs an arm)
+        [--model haiku]                        and VERDICT or NO VERDICT YET (rule 2: five counted runs an arm).
+                                               With --model, that model's runs only; with none, every model's runs
+                                               as one arm: the first line names the models read, and says MODELS
+                                               POOLED when there are two or more
     python workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/<file>.txt [--status] [--repo R] [-- flags]
                                                every `series:` line of a tournament file in turn, its status block
                                                rewritten after each run; --status only rewrites the block
@@ -21,7 +24,8 @@ has --runs. Relaunching it after a restart is all a session has to do.
                                                No key: refused before any run. A series line counts only its --model.
 
 In a cloud session, keep the session's turn busy while it runs, or the container is reclaimed: a scheduled check-in
-alone wakes a fresh container with the runner dead. The three calls that do it, with the same --sheet and --arm flags:
+alone wakes a fresh container with the runner dead. The three calls that do it, with the same --sheet, --arm and
+--model flags:
 
     seriesGHM.py ... --start          launch detached (a second --start while one runs does nothing)
     seriesGHM.py ... --wait 570       block until a run finishes, the runner dies, or 570 s pass; repeat it
@@ -322,6 +326,42 @@ def selftest() -> bool:
                     and run_price("m.toml", "opus", "k", exams) == 5.0 and run_price("m.toml", "opus", "new", exams) == 5.0
                     and run_price("m.toml", "haiku", "k", exams) == round(5 * 11 / 3, 4)
                     and run_price("none.toml", "opus", "k", exams) == FIRST_RUN)
+        # main() hands --model on. --grade reads only the --model typed; with none typed it reads every model and its first
+        # line says they are pooled. --status and the runner count only the lines of --model (here 1 sonnet, 2 opus)
+        two = Path(tmp) / "two" / "workshop" / "bench"
+        two.mkdir(parents=True)
+        (two / "exams.txt").write_text(exams.read_text(encoding="utf-8"), encoding="utf-8")
+        (two / "usage.txt").write_text("\n".join(json.dumps({"t": f"2026-06-0{i}T00:00", "arm": "k", "model": m, "sheet": "m.toml abc",
+                                                             "q": "q", "phase": 1, "verdict": v})
+                                                 for i, (m, v) in enumerate((("haiku", "WRONG"), ("haiku", "WRONG"), ("sonnet", "RIGHT")), 1))
+                                       + "\n", encoding="utf-8")
+        def main_says(*flags):
+            import contextlib
+            import io
+            # no exam can start from here: a run main() would buy is counted in the last line, not sat
+            kept, begun = (sys.argv, subprocess.run), []
+            sys.argv = ["seriesGHM.py", "--repo", str(Path(tmp) / "two"), "--sheet", "m.toml", "--arm", "k", *flags]
+            subprocess.run = lambda cmd, **kw: (begun.append(cmd), subprocess.CompletedProcess(cmd, 1))[1]
+            try:
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    main()
+            finally:
+                sys.argv, subprocess.run = kept
+            return out.getvalue().splitlines() + [f"exams begun: {len(begun)}"]
+        graded_as = lambda *flags: main_says("--grade", "--runs", "1", *flags)
+        one, other, none, pooled = graded_as("--model", "haiku"), graded_as("--model=sonnet"), graded_as("--model", "opus"), graded_as()
+        modelled = (modelled and one[0] == "model haiku only: haiku 2 run(s)" and one[1].startswith("k: 0/2 right over 2 counted run(s) of 2")
+                    and other[0] == "model sonnet only: sonnet 1 run(s)" and other[1].startswith("k: 1/1 right over 1 counted run(s) of 1")
+                    and none[0] == "model opus only: no runs" and none[1].startswith("k: - right over 0 counted run(s) of 0")
+                    and pooled[0].startswith("MODELS POOLED, each arm's runs graded as one: haiku 2 run(s), sonnet 1 run(s)")
+                    and pooled[1].startswith("k: 1/3 right over 3 counted run(s) of 3"))
+        counted = lambda *flags: main_says("--status", "--runs", "2", *flags)[0].split(" ", 1)[-1]
+        ran = main_says("--runs", "2", "--model", "opus")
+        modelled = (modelled and counted("--model", "opus") == "runs: {'k': 2} of 2 SERIES DONE"
+                    and counted("--model", "haiku").startswith("runs: {'k': 0} of 2 ")
+                    and counted().startswith("runs: {'k': 1} of 2 ")                 # no --model: the runner's own, sonnet
+                    and len(ran) == 3 and ran[0].endswith(" runs so far: {'k': 2}") and ran[1].startswith("=== SERIES DONE")
+                    and ran[2] == "exams begun: 0")
         # --cap: no key refuses before any run; a key bills it (and no oauth token rides along); the cap stops the run
         # whose price would pass it, with exit 3
         paid_usage = Path(tmp) / "paid-usage.txt"
@@ -762,7 +802,10 @@ def main() -> int:
     # worktree's own exams.txt and never saw the main checkout's runs finish (2026-12-04)
     bench = Path(a.repo).resolve() / "workshop" / "bench"
     exams, usage = (bench / "exams.txt", bench / "usage.txt") if rowsGHM.exists(bench / "exams.txt") else (EXAMS, USAGE)
-    counts = lambda: count(exams, a.sheet, a.arm, a.since)
+    # only runs of --model count, as in a tournament's series line: the runner buys on that model (default sonnet).
+    # Until 2026-12-26 every model's runs counted: `--status --runs 6 --model opus` on headroom-exam read "runs: {'bare':
+    # 35} of 6 SERIES DONE" from 25 haiku and 10 sonnet runs, and a runner with those flags would have bought no opus run
+    counts = lambda: count(exams, a.sheet, a.arm, a.since, a.model)
     if a.start:
         refused = dead_refusal(a.sheet, a.anyway, usage)
         if refused:
@@ -784,8 +827,20 @@ def main() -> int:
               + ("SERIES DONE" if done else f"runner {alive}" if alive else "RUNNER GONE: relaunch with --start"))
         return 0
     if a.grade:
-        lines, _ = grade(usage, a.sheet, a.arm, a.since, a.runs, a.min_compactions, tuple(a.ceiling))
-        print("\n".join(lines))
+        # Only the --model typed is graded. Until 2026-12-26 the flag was taken and not used: headroom-exam's bare read
+        # "35 counted runs" for haiku, sonnet and opus alike (25 haiku runs, 10 sonnet, none opus). The flag's default
+        # (sonnet) is for buying runs, so with none typed every model is still read, and the first line says which.
+        typed = parser()
+        typed.set_defaults(model="")
+        model, seen = typed.parse_args(argv).model, {}
+        for arm in a.arm:
+            for run in series_runs(usage, a.sheet, [arm], a.since, model):
+                seen[str(run[0].get("model"))] = seen.get(str(run[0].get("model")), 0) + 1
+        said = ", ".join(f"{m} {n} run(s)" for m, n in sorted(seen.items())) or "no runs"
+        head = (f"model {model} only: {said}" if model else f"model: {said}" if len(seen) < 2 else
+                f"MODELS POOLED, each arm's runs graded as one: {said}; name one with --model")
+        lines, _ = grade(usage, a.sheet, a.arm, a.since, a.runs, a.min_compactions, tuple(a.ceiling), model)
+        print("\n".join([head, *lines]))
         return 0
     refused = dead_refusal(a.sheet, a.anyway, usage)
     if refused:
@@ -794,7 +849,7 @@ def main() -> int:
     def run_one(arm):
         return subprocess.run([sys.executable, "-B", str(BENCH), "--exam", a.repo, "--questions", a.sheet,
                                "--model", a.model, "--arm", arm, *extra]).returncode
-    return series(a.sheet, a.arm, a.runs, a.since, run_one, exams, say=lambda s: print(s, flush=True))
+    return series(a.sheet, a.arm, a.runs, a.since, run_one, exams, say=lambda s: print(s, flush=True), model=a.model)
 
 
 if __name__ == "__main__":
