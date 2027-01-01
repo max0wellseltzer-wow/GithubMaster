@@ -47,8 +47,7 @@ Turn it off: `GHM_NATIVE=0` in the environment.
    `g++ -O2 -std=c++17 -Wall -Wextra -o ghm loadout/plugins/native/*.cpp` (also `clang++`, and
    `x86_64-w64-mingw32-g++ ... -static` for Windows).
 
-A PowerShell line, or a Bash one that names pwsh or cmd, has no reader in C++: `python_answers()` (guard.cpp) hands the event back
-to the Python script through `run.sh`, whose path `run.sh` gives in `GHM_RUN_SH`.
+A PowerShell line, or a Bash one that names pwsh or cmd, is read by `posix()` in `shell.cpp`, the port of hookkit's.
 
 ## Known differences from Python (none reached by parity's events)
 
