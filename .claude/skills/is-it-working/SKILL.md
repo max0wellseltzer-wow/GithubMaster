@@ -1,6 +1,6 @@
 ---
 name: is-it-working
-description: Prove whether GithubMaster, the project it serves, or ANY thing is working, against a definition of "working" the owner gives and confirms BEFORE any check runs. Use when asked "is X working", "does it work", "check everything works", before cleaning out "junk", or before calling a fix done.
+description: Proves whether something works against a definition the owner confirms first. Use when asked "is X working", "does it work" or "check everything works", before cleaning out "junk", or before calling a fix done.
 ---
 
 # is-it-working: definition first, then proof

@@ -14,7 +14,12 @@
   "mend": "make strange ideas work without making them ordinary, always before strangers judge: hive.py mend",
   "prove": "each finding carries its own test; code runs it three times and the judge sees it: remainder.py prove ROOT",
   "left": "how many flaws are still unseen, from 4+ blind hunts with different looks: python3 checks/left.py count HUNTS.json",
-  "glue": "flaws between modules: what one part counts on and no part ensures: python3 dream/dream.base/glue.py"
+  "glue": "flaws between modules: what one part counts on and no part ensures: python3 dream/dream.base/glue.py",
+  "keep": "the keep step for an idea that rests on a number, every check in one go: hive.py keep --stat F.py:fn --table T.csv -- CMD {file}",
+  "died": "write down what an idea died of; it stays in the deal: hive.py died SEED WITH WHY",
+  "notes": "the two or three notes of your own that fit what is about to happen: python3 checks/notes.py ask TEXT",
+  "share": "N checks over piles of different size: python3 checks/share.py N SIZES",
+  "totals": "an honest total from findings judged by lot: remainder.py exam --lot 50, then report"
  },
  "hives": {
   "use": [

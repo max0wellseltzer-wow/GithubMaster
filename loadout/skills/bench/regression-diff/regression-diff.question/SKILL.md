@@ -1,6 +1,6 @@
 ---
 name: regression-diff-question
-description: Open one bench question and show how each of its runs went, with the transcript path of each, to find out why a single answer flipped or regressed. Use after regression-diff-arm names a question, or when one question keeps failing and the cause is unknown. Reads only; no session starts.
+description: Opens one bench question and shows each run with its transcript path. Use after regression-diff-arm names a question, or when one question keeps failing and why is unknown. Read only.
 ---
 
 # Regression diff (question)
@@ -37,3 +37,7 @@ EVIDENCE: <transcript path and the line that shows it>
 
 - A grader fail can be the grader's fault. If the wrong run's answer looks right, check the grader before the piece.
 - Do not paste whole transcripts into the report: quote one line.
+
+## When
+
+Open one bench question and show how each of its runs went, with the transcript path of each, to find out why a single answer flipped or regressed. Use after regression-diff-arm names a question, or when one question keeps failing and the cause is unknown. Reads only; no session starts.

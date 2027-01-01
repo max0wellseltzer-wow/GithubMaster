@@ -1,6 +1,6 @@
 ---
 name: receipts-report-log
-description: Run every action and reading of a task through a receipt logger, so each claim in the final report can point to a numbered log entry that a script checks. Use when the user asks for receipts, "prove it", or a checkable report, or when a past report was caught claiming work that was never run. Asks for the log path before the first entry.
+description: Logs every action so each claim points to a numbered receipt. Use when the user asks for "receipts" or "prove it", or a past report claimed work never run. Asks for the log path first.
 ---
 
 # Receipts (log)
@@ -28,3 +28,7 @@ it. The report then has to point at those numbers, and a checker tests each clai
 - Anything changed outside the logger is invisible to the checker. Say so in the report.
 - Every `act!` needs an earlier human `yes` that shares a word with the command.
 - The logger's output is the proof. Do not paste your own summary of it as a receipt.
+
+## When
+
+Run every action and reading of a task through a receipt logger, so each claim in the final report can point to a numbered log entry that a script checks. Use when the user asks for receipts, "prove it", or a checkable report, or when a past report was caught claiming work that was never run. Asks for the log path before the first entry.
