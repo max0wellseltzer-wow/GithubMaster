@@ -1478,14 +1478,14 @@
    "on": [
     {
      "event": "PreToolUse",
-     "matcher": "Write|Edit|MultiEdit"
+     "matcher": "Write|Edit|MultiEdit|NotebookEdit"
     }
    ],
    "does": "refuses it until a savepoint is committed",
    "hooks": {
     "PreToolUse": [
      {
-      "matcher": "Write|Edit|MultiEdit",
+      "matcher": "Write|Edit|MultiEdit|NotebookEdit",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/wip_cap.py\""
      }
     ]
@@ -3719,6 +3719,116 @@
    }
   },
   {
+   "piece": "wound.wake",
+   "kind": "auto",
+   "moment": "a session showed a failure that one of 15 sleeping pieces stops (an error that came back, a cache lost, a helper's long reply ...)",
+   "on": [
+    {
+     "event": "SessionStart"
+    },
+    {
+     "event": "Stop"
+    },
+    {
+     "event": "SessionEnd"
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Read|Grep|Glob|Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
+     "when": {
+      "has": [
+       ".git/ghm-wounds.on"
+      ]
+     }
+    },
+    {
+     "event": "PostToolUse",
+     "matcher": "Read|Grep|Glob|Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
+     "when": {
+      "has": [
+       ".git/ghm-wounds.on"
+      ]
+     }
+    },
+    {
+     "event": "PostToolUseFailure",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "has": [
+       ".git/ghm-wounds.on"
+      ]
+     }
+    },
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "has": [
+       ".git/ghm-wounds.on"
+      ]
+     }
+    },
+    {
+     "event": "SubagentStop",
+     "when": {
+      "has": [
+       ".git/ghm-wounds.on"
+      ]
+     }
+    }
+   ],
+   "does": "wakes that piece in this project only, runs it in half the sessions by a coin, and tells the owner whether it helped",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Read|Grep|Glob|Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/wounds.py\" run PostToolUse"
+     }
+    ],
+    "PostToolUseFailure": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/wounds.py\" run PostToolUseFailure"
+     }
+    ],
+    "PreToolUse": [
+     {
+      "matcher": "Read|Grep|Glob|Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/wounds.py\" run PreToolUse"
+     }
+    ],
+    "SessionEnd": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/wounds.py\" run SessionEnd"
+     }
+    ],
+    "SessionStart": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/wounds.py\" run SessionStart"
+     }
+    ],
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/wounds.py\" run Stop"
+     }
+    ],
+    "SubagentStop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/wounds.py\" run SubagentStop"
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/wounds.py\" run UserPromptSubmit"
+     }
+    ]
+   }
+  },
+  {
    "piece": "watch.todos",
    "kind": "request",
    "moment": "the owner asks which TODO or FIXME marks the newest commits left in the code",
@@ -3762,6 +3872,27 @@
     "my green button and the notes are gone. can you get them back",
     "show me the save points"
    ]
+  },
+  {
+   "piece": "bee.base",
+   "kind": "request",
+   "moment": "the owner asks where something is done and names no file",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(where|which (file|module|script|function))\\b[^.?!\\n]{0,25}\\b(code|file|module|function|script)?\\b[^.?!\\n]{0,15}\\b(that|which|handles|does|decides|holds|do we|does it)\\b[^.?!\\n]{4,}",
+      "not_prompt": "\\b[\\w-]+\\.(py|js|ts|tsx|md|json|rs|go|java|rb|sh|css|html)\\b|https?://"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/hive.py seek \"<what it does, in the owner's words>\"",
+   "how": "offer",
+   "does": "a small model reads the whole repo's index and names up to five files; open those before searching",
+   "words": [
+    "where is the code that retries a failed upload?",
+    "which file handles the login timeout?"
+   ]
   }
  ],
  "files": {
@@ -3784,6 +3915,7 @@
   ".claude/hooks/budget_meter.py": "kits/limit/budget/budget.meter/budget_meter.py",
   ".claude/hooks/budget_spend.py": "kits/limit/budget/budget.spend/budget_spend.py",
   ".claude/hooks/budget_tide.py": "kits/limit/budget/budget.tide/budget_tide.py",
+  ".claude/hooks/cache_freeze.py": "kits/limit/cache/cache.freeze/cache_freeze.py",
   ".claude/hooks/cache_hookbytes.py": "kits/limit/cache/cache.hookbytes/cache_hookbytes.py",
   ".claude/hooks/cache_probe.py": "kits/limit/cache/cache.probe/cache_probe.py",
   ".claude/hooks/cache_stub.py": "kits/limit/cache/cache.stub/cache_stub.py",
@@ -3792,26 +3924,33 @@
   ".claude/hooks/card_patch.py": "kits/find/route/route.card/card_patch.py",
   ".claude/hooks/chaos_env.py": "kits/test/chaos/chaos.env/chaos_env.py",
   ".claude/hooks/check_gate.py": "checks/gate/gate.base/check_gate.py",
+  ".claude/hooks/claims_answers.py": "checks/claims/claims.answers/claims_answers.py",
   ".claude/hooks/claims_files.py": "checks/claims/claims.files/claims_files.py",
   ".claude/hooks/claims_tests.py": "checks/claims/claims.tests/claims_tests.py",
   ".claude/hooks/cold_files.py": "kits/find/index/index.cold/cold_files.py",
   ".claude/hooks/compact_lossdiff.py": "kits/remember/compact/compact.lossdiff/compact_lossdiff.py",
+  ".claude/hooks/core.jsonl": "core.jsonl",
   ".claude/hooks/count.py": "kits/find/index/index.count/count.py",
   ".claude/hooks/coupling_git.py": "kits/find/coupling/coupling.git/coupling_git.py",
   ".claude/hooks/dead_weight.py": "kits/limit/budget/budget.dead/dead_weight.py",
   ".claude/hooks/decide_feedback.py": "kits/remember/decide/decide.feedback/decide_feedback.py",
   ".claude/hooks/decide_voice.py": "kits/remember/decide/decide.voice/decide_voice.py",
   ".claude/hooks/delta_chain.py": "kits/remember/packet/packet.delta/delta_chain.py",
+  ".claude/hooks/deny_junk.py": "kits/limit/deny/deny.junk/deny_junk.py",
+  ".claude/hooks/deny_widesearch.py": "kits/limit/deny/deny.widesearch/deny_widesearch.py",
   ".claude/hooks/digests.py": "kits/find/index/index.hash/digests.py",
   ".claude/hooks/docs_commands.py": "checks/docs/docs.commands/docs_commands.py",
   ".claude/hooks/doctor_cloud.py": "checks/doctor/doctor.cloud/doctor_cloud.py",
   ".claude/hooks/dry_switch.py": "kits/limit/dry/dry.switch/dry_switch.py",
   ".claude/hooks/dupe.py": "kits/find/recall/recall.dupe/dupe.py",
   ".claude/hooks/dupes.py": "kits/test/lift/lift.dupes/dupes.py",
+  ".claude/hooks/dusk_promises.py": "checks/dusk/dusk.promises/dusk_promises.py",
+  ".claude/hooks/ears.py": "kits/ears.py",
   ".claude/hooks/edit_late.py": "guards/edit/edit.near/edit_late.py",
   ".claude/hooks/edit_near.py": "guards/edit/edit.near/edit_near.py",
   ".claude/hooks/entropy_zlib.py": "kits/find/entropy/entropy.zlib/entropy_zlib.py",
   ".claude/hooks/envdump_refuse.py": "guards/envdump/envdump.refuse/envdump_refuse.py",
+  ".claude/hooks/error_atlas.py": "kits/remember/memory/memory.errors/error_atlas.py",
   ".claude/hooks/firstlook_refs.py": "kits/find/firstlook/firstlook.refs/firstlook_refs.py",
   ".claude/hooks/focus.py": {
    "made by": "recall.situate",
@@ -3833,6 +3972,8 @@
   ".claude/hooks/guide_pc.py": "kits/guide/guide/guide.pc/guide_pc.py",
   ".claude/hooks/haiku_line.py": "kits/remember/compact/compact.haiku/haiku_line.py",
   ".claude/hooks/helpcost.py": "kits/find/route/route.helpcost/helpcost.py",
+  ".claude/hooks/hive-bots.json": "kits/hive/bee/bee.base/hive-bots.json",
+  ".claude/hooks/hive.py": "kits/hive/bee/bee.base/hive.py",
   ".claude/hooks/index_design.py": "kits/find/index/index.design/index_design.py",
   ".claude/hooks/json_skeleton.py": "kits/shrink/json/json.skeleton/json_skeleton.py",
   ".claude/hooks/ledger.py": "kits/test/ledger/ledger.record/ledger.py",
@@ -3843,6 +3984,7 @@
   ".claude/hooks/lift_todo.py": "kits/test/lift/lift.todo/lift_todo.py",
   ".claude/hooks/loop_cycle.py": "guards/loop/loop.cycle/loop_cycle.py",
   ".claude/hooks/mirror_agents.py": "kits/mirror/mirror/mirror.agents/mirror_agents.py",
+  ".claude/hooks/moments.py": "kits/reflex/moments/moments.base/moments.py",
   ".claude/hooks/nap_links.py": "checks/nap/nap.links/nap_links.py",
   ".claude/hooks/nap_stale.py": "checks/nap/nap.stale/nap_stale.py",
   ".claude/hooks/orphans_unref.py": "kits/find/orphans/orphans.unref/orphans_unref.py",
@@ -3851,8 +3993,10 @@
   ".claude/hooks/page_cta.py": "kits/test/page/page.cta/page_cta.py",
   ".claude/hooks/page_ship.py": "kits/test/page/page.ship/page_ship.py",
   ".claude/hooks/page_stranger.py": "kits/test/page/page.stranger/page_stranger.py",
+  ".claude/hooks/paidfuse_fuse.py": "guards/paidfuse/paidfuse.fuse/paidfuse_fuse.py",
   ".claude/hooks/price_tag.py": "kits/limit/budget/budget.price/price_tag.py",
   ".claude/hooks/prices.json": "kits/limit/budget/budget.bill/prices.json",
+  ".claude/hooks/read_ledger.py": "kits/find/recall/recall.ledger/read_ledger.py",
   ".claude/hooks/read_outline.py": "kits/shrink/trim/trim.shell/read_outline.py",
   ".claude/hooks/read_search.py": "kits/find/reads/reads.search/read_search.py",
   ".claude/hooks/reads_changed.py": "kits/find/reads/reads.changed/reads_changed.py",
@@ -3866,6 +4010,7 @@
   ".claude/hooks/recipe_skill.py": "kits/remember/recipe/recipe.skill/recipe_skill.py",
   ".claude/hooks/reflex.py": "kits/reflex/route/route.reflex/reflex.py",
   ".claude/hooks/rerun_ci.py": "checks/rerun/rerun.ci/rerun_ci.py",
+  ".claude/hooks/rescue_reflog.py": "kits/remember/rescue/rescue.reflog/rescue_reflog.py",
   ".claude/hooks/route_dupspawn.py": "kits/find/route/route.dupspawn/route_dupspawn.py",
   ".claude/hooks/route_focus.py": "kits/find/route/route.focus/route_focus.py",
   ".claude/hooks/route_near.json": "kits/reflex/route/route.near/route_near.json",
@@ -3887,11 +4032,15 @@
   ".claude/hooks/state_packet.py": "kits/remember/packet/packet.state/state_packet.py",
   ".claude/hooks/still_gate.py": "checks/gate/gate.still/still_gate.py",
   ".claude/hooks/stop_decider.py": "kits/test/stop/stop.decider/stop_decider.py",
+  ".claude/hooks/subagent_card.py": "kits/limit/subagents/subagents.card/subagent_card.py",
+  ".claude/hooks/sweep_pycache.py": "checks/sweep/sweep.pycache/sweep_pycache.py",
   ".claude/hooks/symbolcheck.py": "kits/find/recall/recall.symbolcheck/symbolcheck.py",
   ".claude/hooks/synapse.py": "kits/find/index/index.synapse/synapse.py",
   ".claude/hooks/syntax_check.py": "kits/test/tests/tests.syntax/syntax_check.py",
   ".claude/hooks/tests_flaky.py": "kits/test/tests/tests.flaky/tests_flaky.py",
   ".claude/hooks/tests_hook.py": "kits/test/tests/tests.autotest/tests_hook.py",
+  ".claude/hooks/tests_lastfail.py": "kits/test/tests/tests.lastfail/tests_lastfail.py",
+  ".claude/hooks/tests_near.py": "kits/test/tests/tests.near/tests_near.py",
   ".claude/hooks/timebox_minutes.py": "kits/limit/timebox/timebox.minutes/timebox_minutes.py",
   ".claude/hooks/tools_codemode.py": "kits/limit/tools/tools.codemode/tools_codemode.py",
   ".claude/hooks/tools_mcpgate.py": "kits/limit/tools/tools.mcpgate/tools_mcpgate.py",
@@ -3919,12 +4068,17 @@
   ".claude/hooks/watch_ci.py": "kits/watch/watch/watch.ci/watch_ci.py",
   ".claude/hooks/watch_design.py": "kits/watch/watch/watch.design/watch_design.py",
   ".claude/hooks/watch_merge.py": "kits/watch/watch/watch.merge/watch_merge.py",
+  ".claude/hooks/watch_mood.py": "kits/watch/watch/watch.mood/watch_mood.py",
   ".claude/hooks/watch_retro.py": "kits/watch/watch/watch.retro/watch_retro.py",
   ".claude/hooks/watch_reverts.py": "kits/watch/watch/watch.reverts/watch_reverts.py",
+  ".claude/hooks/watch_selfmood.py": "kits/watch/watch/watch.selfmood/watch_selfmood.py",
   ".claude/hooks/watch_silence.py": "kits/watch/watch/watch.silence/watch_silence.py",
   ".claude/hooks/watch_swallowed.py": "kits/watch/watch/watch.swallowed/watch_swallowed.py",
   ".claude/hooks/watch_todos.py": "kits/watch/watch/watch.todos/watch_todos.py",
-  ".claude/hooks/wip_cap.py": "kits/limit/wip/wip.cap/wip_cap.py"
+  ".claude/hooks/wip_cap.py": "kits/limit/wip/wip.cap/wip_cap.py",
+  ".claude/hooks/wound_signs.py": "kits/reflex/wound/wound.wake/wound_signs.py",
+  ".claude/hooks/wounds.json": "kits/reflex/wound/wound.wake/wounds.json",
+  ".claude/hooks/wounds.py": "kits/reflex/wound/wound.wake/wounds.py"
  },
  "ignore": [
   ".claude/budget-cap.said",

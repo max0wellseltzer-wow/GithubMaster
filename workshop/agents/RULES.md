@@ -48,7 +48,7 @@ cannot move them further without Max, you stop and report. Code outside you judg
 
 ## Done, and how you stop
 - Before you stop, `python -B workshop/bench/verifyGHM.py` must print VERIFY OK on your branch. If a proof
-  failed at baseline for a reason outside your change (for example `speed` under machine load), say so with its line
+  failed at baseline for a reason outside your change (for example a busy machine), say so with its line
   and do not hide it.
 - Finish your whole agenda, not only the numbers: every item your first message names is done, or is in your report
   with the reason it is not and the one step that would move it.

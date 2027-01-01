@@ -20,7 +20,6 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `mutantsGHM.py` | does a selftest fail when the piece is wrong? Plants one small bug at a time and lists those no selftest sees; `--changed`: only in the lines you changed |
 | `pocketmacGHM.py` | what would only break on a Mac, found on Linux: `changed` runs the selftests you touched in a Linux dressed as a Mac |
 | `firesGHM.py` | many red runs on GitHub, how many causes? Biggest first, what waits for a machine, and `--mine BRANCH`: is this red mine or was it burning already |
-| `speedGHM.py` | the speed proof: each selftest and hook against its seconds budget in `speed/budget.json`, normalized by a calibration loop; fails only far past budget (over 2x and over 2 s) and names the offender. `update` rewrites the budget |
 | `vaccineGHM.py --unplug [<stack>\|--all]` | pull the plug: each hook file of a stack emptied in turn, which dangers (the vaccine's and `crime.py`'s acted-out mistakes) then get through, and does the doctor see it |
 | `duelGHM.py [<stack>] [--fuzz N] [--seed N]` | a saboteur against the doctor: every change it can work out that disarms a guard and leaves the workspace looking healthy, made in a throwaway workspace; which ones `ghm doctor` does not name (about 5 minutes) |
 | `benchGHM.py` | proves every pair of pieces and every stack; regenerates `../maps/PIECES.md` and `STACKS.md` (the map is generated here and never committed); `--skill-evals` runs skill eval cases with and without the skill (rows to `skillevals.txt`), `--skill-evals-report` ranks them |
@@ -37,6 +36,7 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `scarsGHM.py` | what broke far away when something was touched (`config/scars.d/`). Said by a hook before the edit, written by the gate after a repair; `PATH` asks by hand, `--json` for maps |
 | `blackoutGHM.py` | some pieces switched off in a throwaway copy: who notices? Runs by itself every Monday on GitHub; `--run --pieces a,b` asks now |
 | `donorsGHM.py` | what only a dying piece holds. The gate runs it; `NAME` asks before a delete |
+| `twinGHM.py` | a Claude that never saw a piece rebuilds it from its tests alone (`brief`, `judge`); where the two part, the tests never said. A kept twin (`twins.d/`) answers again in the gate when its piece changes |
 | `creditGHM.py` | which PIECE inside the presets saves, costs, helps or hurts, from the runs there are; `--pairs`, `--parasites`, `--shapley [PRESET]`; names the next run that settles a tangle |
 | `wakesGHM.py` | what wakes each piece (`asleep`: nothing does) and what Claude did after one spoke (`ears`); the gate runs `check` and `prove` on new pieces |
 | `retireGHM.py` | which pieces the bench says COST and the lines that would take each out; `unheard [--days 30]` pieces a tracked workspace installs that woke and changed nothing, or never spoke, in N days (a proposal); `simplify PRESET PIECE` Fishtest's simplification test (no worse without it?), `--gsprt` / `--penta` the generalized SPRT with ties counted (trinomial) or pairs of rounds (pentanomial) |
