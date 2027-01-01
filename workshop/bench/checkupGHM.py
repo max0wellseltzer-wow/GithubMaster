@@ -1144,8 +1144,8 @@ DESC_GLOBS = ("loadout/skills/**/SKILL.md", ".claude/skills/**/SKILL.md", "apps/
               ".claude/agents/*.md", "loadout/**/agents/*.md")
 # 250 = skillListingMaxDescChars in every preset (listing cut); 2026-12-23 data: median 292, p90 385 B, so 250 flags 72%: warn one by one only past 500 (above p90+), count the rest.
 DESC_CAP, DESC_BIG = 250, 500
-DESC_EXAMPLE = re.compile(r"\buse (when|for|it|this|to|before|after|proactively|whenever)\b|\bwhen (the user|you|asked|asking|user|a user)\b|"
-                          r"\btrigger|\be\.g\.|\bfor example\b|`[^`]+`|[\"\u201c][^\"\u201d]{3,}[\"\u201d]|(?<!\w)/[a-z][\w-]+|\.py\b|\b(invoke|run|ask)s? ", re.I)
+DESC_EXAMPLE = re.compile(r"\buse (when|for|it|this|to|before|after|proactively|whenever)\b|\buse (only |right |it |just )?(when|after|before|at|for|once)\b|\bwhen (the user|you|asked|asking|user|a user)\b|"
+                          r"\btrigger|\be\.g\.|\bfor example\b|`[^`]+`|[\"\u201c][^\"\u201d]{3,}[\"\u201d]|(?<!\w)'[^']{6,}'(?!\w)|(?<!\w)/[a-z][\w-]+|\.py\b|\b(invoke|run|ask)s? ", re.I)
 
 
 def description_of(text: str) -> str | None:
@@ -1212,7 +1212,11 @@ def descriptions_selftest() -> bool:
              "loadout/skills/b/SKILL.md": "---\nname: b\ndescription: Does a thing.\n---\n",
              ".claude/skills/c/SKILL.md": "---\nname: c\ndescription: >\n  Folded text\n  runs `c.py` here.\n---\n",
              ".claude/agents/d.md": "---\nname: d\n---\n",
-             "loadout/guards/g/agents/e.md": '---\nname: e\ndescription: "' + "x" * 600 + '"\n---\n'}
+             "loadout/guards/g/agents/e.md": '---\nname: e\ndescription: "' + "x" * 600 + '"\n---\n',
+             "loadout/skills/f/SKILL.md": "---\nname: f\ndescription: Does f. Use right after a merge.\n---\n",
+             "loadout/skills/h/SKILL.md": "---\nname: h\ndescription: Does h. Use at the start of work.\n---\n",
+             "loadout/skills/i/SKILL.md": "---\nname: i\ndescription: Does i when someone says 'review this diff'.\n---\n",
+             "loadout/skills/j/SKILL.md": "---\nname: j\ndescription: Doesn't fix what isn't broken.\n---\n"}
     for rel, text in pages.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text(text, encoding="utf-8")
@@ -1221,7 +1225,9 @@ def descriptions_selftest() -> bool:
     return (got["loadout/skills/a/SKILL.md"] == (29, True) and got["loadout/skills/b/SKILL.md"][1] is False
             and got[".claude/skills/c/SKILL.md"][1] is True and got[".claude/agents/d.md"] == (0, False)
             and got["loadout/guards/g/agents/e.md"][0] == 600 and "d.md: description is empty" in warns
-            and "e.md: description is 600 bytes" in warns and "2 of 5" in warns)
+            and "e.md: description is 600 bytes" in warns and "3 of 9" in warns
+            and got["loadout/skills/f/SKILL.md"][1] and got["loadout/skills/h/SKILL.md"][1] and got["loadout/skills/i/SKILL.md"][1]
+            and got["loadout/skills/j/SKILL.md"][1] is False)
 
 
 CHECKS = [compiles, loads, docstring, shape, twice, stdlib, in_place, worktree, wired, one_name, protects, no_cache, leaks, one_limit,

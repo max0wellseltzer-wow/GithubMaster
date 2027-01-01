@@ -31,3 +31,7 @@ It writes only the PC's `<project>/.claude/settings.local.json` and `~/.claude/s
 committed project file, so cloud sessions are unchanged. It never touches an "off" entry or a choice it did not make
 (unless given `--force`). Every write is atomic, with a backup in `~/.claude/skill-shelf-state/backups`.
 A running session may only notice a change at its next start.
+
+## When
+
+Find and use a skill that is hidden from Claude's skill listing, or hide and show skills to save tokens. Hidden skills (skillOverrides "user-invocable-only") are still on disk and still in Max's / menu; Claude cannot start them with the Skill tool, so it finds them with `shelf.py find` and reads and follows their SKILL.md. Use this whenever a skill you need is not in your listing, when skill-maestro or the whisper names a skill you cannot start, when Max asks to install, uninstall, shelve, hide or show a skill, or asks what the shelf hides. Pairs with skill-maestro and skill-finder.
