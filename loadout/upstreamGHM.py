@@ -1,7 +1,8 @@
 """upstreamGHM - bring a workspace's hook copies level with GithubMaster's in one checked sync, its rulings kept.
 
     ghm upstream <ws>                  what a sync would do to each hook copy; changes nothing; exit 1 if any is not level
-    ghm upstream <ws> --write          do it: every new copy is checked before it is kept, or all of them are taken back
+    ghm upstream <ws> --write          do it: the new copies are checked, and all are taken back when one fails a check;
+                                       one whose selftest does not end in its time is told (`SLOW`) and kept unchecked
     ghm upstream <ws> --write --all    the harmony check also runs SessionStart, Stop, SessionEnd and PreCompact hooks
     python loadout/upstreamGHM.py --selftest
 
@@ -55,8 +56,11 @@ A copy with uncommitted changes is never written: a sync has to be something `gi
                is no failed one: the same selftest ends later on a busier machine, and no limit tells the two apart
                (a PC beside other sessions, 2027-01-01: one that takes 33 s alone had not ended in 158 s). So one
                that does not end in 120 s before the write, or after it in 120 s (or in 4 times the seconds its old
-               one took here, when that is more), is stopped with all it started and is not checked: a `SLOW`
-               line says so, and the copy stays written
+               one took here, when that is more), is stopped and is not checked: a `SLOW` line says so, and the
+               copy stays written. Stopped with it is what it started in its own process group (on Windows, its
+               process tree); a child it put in a session of its own runs on
+               A copy whose selftest fails, or whose hook does below, is told with the copy it imports that was
+               not written (refused, or left for a person), when there is one: the new copy ran beside that one
     harmony    every hook the settings run on PreToolUse, PostToolUse, UserPromptSubmit, Notification and
                SubagentStart (--all: every event) gets its harmless synthetic event before and after the write:
                one that exits non-zero, refuses or gives no answer in 60 s now, and did not before
@@ -348,6 +352,31 @@ def compiles(new: bytes, name: str) -> str:
     return ""
 
 
+def leans_on(new: bytes, held: set[str]) -> list[str]:
+    """The files among `held` that the copy `new` imports by name, anywhere in it; not those it reaches through another."""
+    try:
+        tree = ast.parse(new.decode("utf-8"))
+    except (SyntaxError, ValueError):
+        return []
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+            found.add(node.module.split(".")[0])
+    return sorted(name for name in held if name[:-3] in found)
+
+
+def beside(name: str, new: bytes, held: set[str]) -> str:
+    """What a BROKE line about the written copy `name` adds when that copy imports one that was not written: the new
+    copy then ran beside that file as it was, and the line above that says why it was left is the place to begin. In
+    brain on a PC (2027-01-01) hookkit.py was refused for uncommitted changes and the new cut_ask.py, which calls
+    hookkit.as_bash, was written: its selftest failed against the older hookkit.py, 14 copies were taken back, and no
+    line told that the two were linked. '' when it imports none: the fault is then the copy's own."""
+    met = ", ".join(leans_on(new, held))
+    return f". It imports {met}, not written (above): the new {name} ran beside the {met} left as it was" if met else ""
+
+
 def assay_home() -> Path | None:
     """Assay's command, in the checkout ASSAY_SRC names, else in a folder `assay` beside GithubMaster. None: not there."""
     named = os.environ.get("ASSAY_SRC")
@@ -378,8 +407,8 @@ def assay_gate(tool: Path, ws: Path, path: Path, new: bytes) -> str:
 
 def selftest_of(ws: Path, path: Path, limit: float = WAIT) -> tuple[bool | None, float]:
     """(whether the copy's own --selftest passes, the seconds it ran); (None, 0) when it has none to run. One that has
-    not ended after `limit` seconds is stopped, and all it started with it, and has not passed: its seconds are then
-    LATE."""
+    not ended after `limit` seconds is stopped, and what it started in its process group with it (warmrun.stop_tree;
+    a child it put in a session of its own runs on), and has not passed: its seconds are then LATE."""
     import warmrun
     if b"--selftest" not in path.read_bytes():
         return None, 0.0
@@ -416,9 +445,10 @@ def room(before: float) -> float:
 def harmony(ws: Path, every: bool = False) -> dict:
     """{(event, tool, command): '' or what went wrong} for each hook the settings run, asked once with the
     physiotherapist's harmless event for it, as Claude Code would run it. One that gives no answer in time is stopped
-    with all it started: on Windows a hook runs under Git's bash, and with bash alone stopped the hook lived on, holding
-    the pipes subprocess.run there reads to their end, so a hook that never answers kept the sync for good (read in
-    CPython's subprocess.run; not seen on a PC)."""
+    with what it started in its process group (on Windows, the process tree below Git's bash, which runs the hook
+    there): with bash alone stopped the hook lived on, holding the pipes subprocess.run there reads to their end, so
+    a hook that never answers kept the sync for good (read in CPython's subprocess.run; not seen on a PC). No answer
+    in time stays a fault, where a selftest out of time is none: a hook that stops answering is what this check is for."""
     import physiotherapistGHM as physio
     import warmrun
     events = physio.PROBE_EVENTS + (EVERY if every else ())
@@ -464,7 +494,7 @@ def sync(ws: Path, source_of, root: Path, write: bool = False, every: bool = Fal
     left = sum(count[kind] for kind in LEFT)
     if not write:
         lines.append(f"UPSTREAM {ws.name}: {len(rows)} copies: {tally}"
-                     + (f". `ghm upstream {ws.as_posix()} --write` brings {len(todo)} level, each checked first" if todo else ""))
+                     + (f". `ghm upstream {ws.as_posix()} --write` brings {len(todo)} level, or takes them all back when a check fails" if todo else ""))
         return (1 if todo or left else 0), lines
     tool = assay_home() if assay == "find" else assay
     refused = []
@@ -475,6 +505,7 @@ def sync(ws: Path, source_of, root: Path, write: bool = False, every: bool = Fal
             refused.append(row)
             lines.append(f"REFUSED    {row['name']}: {why}. Left as it was")
     todo = [row for row in todo if row not in refused]
+    held = {row["name"] for row in refused} | {row["name"] for row in rows if row["kind"] in LEFT}    # differ, and stay so
     if todo and not tool:
         lines.append("not gated by Assay: no checkout (set ASSAY_SRC, or put `assay` beside GithubMaster)")
     place = ws / ".claude" / "hooks" / "kept-local.txt"
@@ -501,9 +532,10 @@ def sync(ws: Path, source_of, root: Path, write: bool = False, every: bool = Fal
                 lines.append(f"SLOW       {row['name']}: its own selftest passed before in {seconds:.1f} s and did not end in "
                              f"{limit:g} s after the write, so it is not checked")
             elif not still:
-                broke.append(f"{row['name']}'s own selftest passed before and fails now")
+                broke.append(f"{row['name']}'s own selftest passed before and fails now" + beside(row["name"], row["new"], held))
     if todo and not broke:
         broke = [f"{event} {tool + ' ' if tool else ''}hook `{command[-70:]}` now {wrong}"
+                 + next((beside(row["name"], row["new"], held) for row in todo if row["name"] in command), "")
                  for (event, tool, command), wrong in harmony(ws, every).items() if wrong and not asked.get((event, tool, command))]
     if broke:
         for row in todo:
@@ -681,6 +713,7 @@ def selftest() -> int:
                 assert late.format(handed[0]) in lines and "selfcheck.py's own selftest passed before and" not in said, said
             if bad == body(*endless):                     # out of time alone: nothing is taken back, and the count says it
                 assert told in said and "BROKE" not in said and "TAKEN BACK" not in said, said
+                assert sum(line.startswith("SLOW") for line in lines) == 1, said
                 assert "0 selftest(s) still pass, 1 not checked (slow), 1 hook call(s) in harmony" in lines[-1], said
                 assert (hooks / "selfcheck.py").read_bytes() == bad and (hooks / "stale_line.py").read_bytes() == v3["stale_line"], said
                 for name, data in was.items():            # the next case starts where this one did
@@ -689,6 +722,24 @@ def selftest() -> int:
                 assert code == 1 and told in said and "TAKEN BACK" in lines[-1], said
             assert {path.name: path.read_bytes() for path in hooks.iterdir()} == was, "a sync taken back left a file changed"
         assert "now exit 3" in said, said
+        # the copies after one that does not end are still checked: a later one that fails takes the sync back
+        passes = body("# --selftest passes")
+        (src / "kit" / "stale_line.py").write_bytes(passes)
+        commit(src, "stale_line.py gets a selftest")
+        (hooks / "stale_line.py").write_bytes(passes)
+        commit(ws, "and its copy")
+        (src / "kit" / "stale_line.py").write_bytes(failing)
+        (src / "kit" / "behind.py").write_bytes(v3["behind"])
+        was = {path.name: path.read_bytes() for path in hooks.iterdir()}
+        waits = iter((0.1, WAIT))                            # selfcheck.py's selftest gets 0.1 s, stale_line.py's its own
+        globals()["room"] = lambda before: next(waits)
+        try:
+            code, lines = sync(ws, source_of, src, write=True, assay=None)
+        finally:
+            globals()["room"] = given
+        assert [line[:24] for line in lines if line.startswith("SLOW")] == ["SLOW       selfcheck.py:"], lines
+        assert "BROKE      stale_line.py's own selftest passed before and fails now" in lines and "TAKEN BACK" in lines[-1], lines
+        assert {path.name: path.read_bytes() for path in hooks.iterdir()} == was, "a sync taken back left a file changed"
         (src / "kit" / "behind.py").write_bytes(v3["behind"] + b"# five\n")
         (src / "kit" / "selfcheck.py").write_bytes(body("# --selftest passes", "# and still does"))
         (src / "kit" / "stale_line.py").write_bytes(failing)       # a copy whose selftest failed at once before the write
@@ -717,6 +768,69 @@ def selftest() -> int:
         assert "0 selftest(s) still pass, 1 not checked (slow), " in lines[-1], said
         assert (hooks / "selfcheck.py").read_bytes() == failing + b"# and ends\n", said
 
+        # a workspace with nothing refused and nothing left for a person: a sync that ends with a copy not checked exits
+        # 0, for nothing in it is wrong. And a hook that answered before the write and gives no answer in time after it
+        # takes the sync back as one that starts to fail does: out of time is no fault in a selftest only
+        lone, far = Path(tmp) / "lone", Path(tmp) / "far"
+        nook = lone / ".claude" / "hooks"
+        nook.mkdir(parents=True)
+        (far / "kit").mkdir(parents=True)
+        from_far = lambda path: far / "kit" / path.name                            # noqa: E731
+        for data in (passes, body(*endless)):
+            (far / "kit" / "slowly.py").write_bytes(data)
+            commit(far, "slowly.py")
+        (nook / "slowly.py").write_bytes(passes)
+        commit(lone, "a workspace of one copy")
+        asks, told = harmony, iter(("", "no answer in time", "", "exit 3"))
+        globals()["room"] = lambda before: 0.1
+        try:
+            code, lines = sync(lone, from_far, far, write=True, assay=None)
+            assert code == 0 and [line[:21] for line in lines if line.startswith("SLOW")] == ["SLOW       slowly.py:"], lines
+            assert ("wrote 1 of 1 copies. Checked: each parses, no Assay, 0 selftest(s) still pass, 1 not checked (slow), "
+                    "0 hook call(s) in harmony") in lines[-1] and (nook / "slowly.py").read_bytes() == body(*endless), lines
+            (nook / "slowly.py").write_bytes(passes)
+            globals()["harmony"] = lambda ws, every=False: {("Stop", "", "python .claude/hooks/user.py"): next(told)}
+            code, lines = sync(lone, from_far, far, write=True, assay=None)
+            assert code == 1 and "BROKE      Stop hook `python .claude/hooks/user.py` now no answer in time" in lines, lines
+            assert "TAKEN BACK" in lines[-1] and (nook / "slowly.py").read_bytes() == passes, lines
+
+            # a copy that is written beside one that is not, and imports it, meets the old file: the line says so. First
+            # the copy it imports is refused for its uncommitted changes and a hook of the new copy starts to fail; then
+            # it is left for a person and the new copy's selftest fails; with it written too, the same selftest passes
+            (nook / "slowly.py").write_bytes(body(*endless))                       # level from here on
+            h1, h2 = b"# helper one\n", b"# helper two\ndef as_new():\n    return 1\n"
+            u0, u2 = b"import sys\n", (b"import os, sys\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\nimport helper\n"
+                                       b"# --selftest\nsys.exit(0 if hasattr(helper, 'as_new') else 3)\n")
+            for helper, user in ((h1, u0), (h2, passes), (h2, u2)):
+                (far / "kit" / "helper.py").write_bytes(helper)
+                (far / "kit" / "user.py").write_bytes(user)
+                commit(far, "helper.py and user.py")
+            (nook / "helper.py").write_bytes(h1 + b"# mine\n")
+            (nook / "user.py").write_bytes(u0)
+            commit(lone, "two more copies")
+            (nook / "helper.py").write_bytes(h1)                                   # a copy of GithubMaster's, not committed
+            link = ". It imports helper.py, not written (above): the new user.py ran beside the helper.py left as it was"
+            code, lines = sync(lone, from_far, far, write=True, assay=None)
+            assert code == 1 and "REFUSED    helper.py: it has uncommitted changes: commit or stash them first. Left as it was" in lines, lines
+            assert "BROKE      Stop hook `python .claude/hooks/user.py` now exit 3" + link in lines and "TAKEN BACK" in lines[-1], lines
+            globals()["harmony"] = asks
+            (nook / "user.py").write_bytes(passes)
+            commit(lone, "user.py with a selftest, and helper.py as it is")
+            (nook / "helper.py").write_bytes(h1 + b"# local\n")                    # no version of GithubMaster's: unruled
+            code, lines = sync(lone, from_far, far, write=True, assay=None)
+            assert code == 1 and any(line.startswith("unruled    helper.py") for line in lines), lines
+            assert "BROKE      user.py's own selftest passed before and fails now" + link in lines and "TAKEN BACK" in lines[-1], lines
+            assert (nook / "user.py").read_bytes() == passes, lines
+            (nook / "helper.py").write_bytes(h1)
+            code, lines = sync(lone, from_far, far, write=True, assay=None)
+            assert code == 0 and "wrote 2 of 3 copies. Checked: each parses, no Assay, 1 selftest(s) still pass, 0 hook" in lines[-1], lines
+            assert (nook / "helper.py").read_bytes() == h2 and (nook / "user.py").read_bytes() == u2, lines
+        finally:
+            globals()["room"], globals()["harmony"] = given, asks
+        assert leans_on(b"import a.b, c\nfrom d.e import f\nfrom . import g\ndef h():\n    import i\n",
+                        {"a.py", "d.py", "g.py", "i.py", "z.py"}) == ["a.py", "d.py", "i.py"] and leans_on(b"def (:\n", {"a.py"}) == []
+        assert beside("user.py", u2, {"slowly.py"}) == "" and beside("user.py", u2, {"helper.py"}) == link
+
         # a copy's own selftest is never told that the workspace is the session's project, nor handed a git command's
         # repository, whoever started the sync; one that does not end is stopped at its limit and has not passed; and
         # the limit after a write grows with the seconds the old copy took, never below WAIT
@@ -743,14 +857,19 @@ def selftest() -> int:
         # one. So with a hook that gives no answer: under a shell, stopping the shell alone left the hook running
         import physiotherapistGHM as physio
         beat, still = Path(tmp) / "beat", "the {} was stopped at its limit and what it had started ran on"
-        pulse = f"import time\nfor n in range(600):\n    open({str(beat)!r}, 'a').write('.')\n    time.sleep(0.05)\n"
+        pulse = f"import time\nfor n in range(2400):\n    open({str(beat)!r}, 'a').write('.')\n    time.sleep(0.05)\n"   # two minutes
 
         def stopped(ask) -> bool:
-            """Whether what ASK starts has stopped writing its beat when ASK is back; ASK is given 1, 5 and 25 times a
-            short limit until the beat was heard at all, so a slow machine is not a stopped child."""
+            """Whether what ASK starts has stopped writing its beat when ASK is back, and ASK was back within 30 s of
+            its limit; ASK is given 1, 5 and 25 s until the beat was heard at all, so a slow machine is not a stopped
+            child. The time is part of it: on Windows a call that read pipes came back only when the child it had
+            missed closed them, and a beat that had ended by itself would pass for one that was stopped."""
             for times in (1, 5, 25):
                 beat.unlink(missing_ok=True)
+                began = time.monotonic()
                 ask(times)
+                if time.monotonic() - began > times + 30:
+                    return False
                 time.sleep(0.3)
                 heard = beat.stat().st_size if beat.is_file() else 0
                 time.sleep(0.5)
@@ -758,8 +877,59 @@ def selftest() -> int:
                     return beat.stat().st_size == heard
             return False
         probe.write_text("import subprocess, sys, tempfile, time\n# --selftest\n"
-                         f"subprocess.Popen([sys.executable, '-c', {pulse!r}], cwd=tempfile.gettempdir())\ntime.sleep(60)\n", encoding="utf-8")
+                         f"subprocess.Popen([sys.executable, '-c', {pulse!r}], cwd=tempfile.gettempdir())\ntime.sleep(90)\n", encoding="utf-8")
         assert stopped(lambda times: selftest_of(ws, probe, times)), still.format("selftest")
+        # so with a sync that a signal ends while it waits: the selftest it was running is stopped, and its children
+        import contextlib
+        import signal
+        import threading
+        for name in ("SIGTERM",) if os.name != "nt" else ():        # SIGHUP takes the same way (heed)
+            script = (f"import sys\nsys.path.insert(0, {str(HERE)!r})\nfrom pathlib import Path\nimport upstreamGHM\nupstreamGHM.heed()\n"
+                      f"upstreamGHM.selftest_of(Path({str(ws)!r}), Path({str(probe)!r}), 90)\n")
+            beat.unlink(missing_ok=True)
+            job = subprocess.Popen([sys.executable, "-B", "-c", script], stdin=subprocess.DEVNULL)
+            try:
+                until = time.monotonic() + 60
+                while not beat.is_file() and time.monotonic() < until and job.poll() is None:
+                    time.sleep(0.05)
+                job.send_signal(getattr(signal, name))
+                code = job.wait(timeout=60)
+            finally:
+                job.kill()
+                job.wait()
+            time.sleep(0.3)
+            heard = beat.stat().st_size if beat.is_file() else 0
+            time.sleep(0.5)
+            assert code == 128 + getattr(signal, name) and heard and beat.stat().st_size == heard, (name, code, heard)
+        if threading.current_thread() is threading.main_thread():       # and a sync is what heeds them: main() asks for it
+            ends = {name: signal.getsignal(getattr(signal, name)) for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name)}
+            real, seen = sync, []
+
+            def watched(*given, **how):
+                seen.extend(signal.getsignal(getattr(signal, name)) for name in ends)
+                return 0, []
+            globals()["sync"] = watched
+            try:
+                with open(os.devnull, "w", encoding="utf-8") as nowhere, contextlib.redirect_stdout(nowhere):
+                    assert main([str(ws), "--write"]) == 0
+            finally:
+                globals()["sync"] = real
+                for name, as_it_was in ends.items():
+                    signal.signal(getattr(signal, name), as_it_was)
+            assert len(seen) == len(ends) and all(callable(one) and one not in ends.values() for one in seen), seen
+        # and with an Assay call that does not end: it was stopped alone until 2027-01-01, and what it had started ran on
+        gate_never = Path(tmp) / "assay" / "never.py"
+        gate_never.write_text(f"import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', {pulse!r}])\ntime.sleep(90)\n", encoding="utf-8")
+        said_of = []
+
+        def ask_assay(times: int) -> None:
+            as_it_was = WAIT
+            globals()["WAIT"] = times
+            try:
+                said_of[:] = [assay_gate(gate_never, ws, hooks / "selfcheck.py", b"x = 1\n")]
+            finally:
+                globals()["WAIT"] = as_it_was
+        assert stopped(ask_assay) and said_of == ["Assay could not be asked (TimeoutExpired)"], (still.format("Assay call"), said_of)
         never = Path(tmp) / "never"
         (never / ".claude" / "hooks").mkdir(parents=True)
         (never / ".claude" / "hooks" / "never.py").write_text(pulse, encoding="utf-8")
@@ -886,6 +1056,23 @@ def selftest() -> int:
     return 0
 
 
+def heed() -> None:
+    """From here on, a signal that ends this program (SIGTERM, and SIGHUP where there is one) ends it as Ctrl+C does,
+    by an exception: warmrun.limited then stops the selftest, hook or Assay call that is running, with its group.
+    Each of those runs in a process group of its own (2027-01-01), so a signal sent to the sync's group (a terminal
+    closed, a `timeout` around it) does not reach it, and by default such a signal ends the sync at once with nothing
+    stopped: the selftest then ran on with nobody waiting for it."""
+    import signal
+
+    def end(number, frame):
+        raise SystemExit(128 + number)
+    for name in ("SIGTERM", "SIGHUP"):
+        try:
+            signal.signal(getattr(signal, name), end)
+        except (AttributeError, ValueError, OSError):       # no such signal here, or not the main thread: as it was
+            pass
+
+
 def main(argv: list[str]) -> int:
     if argv[:1] == ["--selftest"]:
         return selftest()
@@ -898,6 +1085,7 @@ def main(argv: list[str]) -> int:
     if not (ws / ".claude" / "hooks").is_dir():
         print(f"REFUSED: {ws.as_posix()} has no .claude/hooks folder")
         return 2
+    heed()
     code, lines = sync(ws, shipped, GM, write="--write" in flags, every="--all" in flags)
     print("\n".join(lines))
     return code
