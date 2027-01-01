@@ -1,14 +1,12 @@
-"""verifyGHM: changed GithubMaster? One command for the eight proofs a change must pass, run side by side.
+"""verifyGHM: changed GithubMaster? One command for the seven proofs a change must pass, run side by side.
 
     gate     config/checks.txt, as the pre-commit hook runs it (check_gate.py --run)
     checkup  workshop/bench/checkupGHM.py: GithubMaster's own parts and whole, `0 faults`
     surface  workshop/bench/surfaceGHM.py: every `ghm` command still prints what CONTRACT.md promises
     noargs   workshop/bench/noargsGHM.py: every *GHM.py and install.py run bare says how to use it, no traceback
-    speed    workshop/bench/speedGHM.py: no selftest (timed by the gate's run) and no hook far past its budget in
-             workshop/bench/speed/budget.json, the machine's speed calibrated under the same load
-    start    benchGHM.py --startgate --budgeted: each preset with a `start_bytes` budget that this machine can apply
-             stays within it (hooks, skill and agent descriptions, rules, CLAUDE.md), and its start hooks print the
-             same bytes at every start; its line counts the presets measured and the ones it could not apply
+    start    benchGHM.py --startgate --budgeted: each preset with a `start_bytes` budget stays within it (hooks,
+             skill and agent descriptions, rules, CLAUDE.md), and its start hooks print the same bytes at every start;
+             its last line counts the presets measured and the ones it could not apply
     blocks   workshop/bench/blocksGHM.py check: no installed hook reads a file no piece writes when a close name is
              written (a wire cut by a rename or a typo)
     strain   workshop/bench/strainGHM.py: no piece this branch changed is asleep (a tool's old name) or breaks on a huge
@@ -34,8 +32,6 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
-import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -45,7 +41,6 @@ PROOFS = (
     ("checkup", [sys.executable, "-B", "workshop/bench/checkupGHM.py"]),
     ("surface", [sys.executable, "-B", "workshop/bench/surfaceGHM.py"]),
     ("noargs", [sys.executable, "-B", "workshop/bench/noargsGHM.py"]),
-    ("speed", [sys.executable, "-B", "workshop/bench/speedGHM.py", "check"]),   # main() adds --since and --done
     ("start", [sys.executable, "-B", "workshop/bench/benchGHM.py", "--startgate", "--budgeted"]),
     ("blocks", [sys.executable, "-B", "workshop/bench/blocksGHM.py", "check"]),
     ("strain", [sys.executable, "-B", "workshop/bench/strainGHM.py"]),      # last: main() runs it after the others
@@ -59,8 +54,6 @@ NEXT = {    # what to do when a proof fails
                "else fix the code",
     "noargs": "each line names a script that tracebacks, hangs or is silent with no arguments: print its usage lines "
               "and a next step, exit 2",
-    "speed": "each SLOW line names a selftest or hook far past its budget: profile it (.claude/skills/profile-first) and "
-             "make it fast again; slower on purpose, run speedGHM.py update and say why in the commit",
     "start": "a preset is over its start_bytes, or a start hook prints new bytes at every start: cut what the named "
              "hook or description says, or move a counter or clock out of start text; raise a budget only on purpose",
     "blocks": "each `unfed` or `loose` line names a file one piece reads and nothing writes: put the piece that writes it in "
@@ -94,9 +87,6 @@ def informed(run=run) -> list[dict]:
 
 
 def main(argv: list[str], run=run) -> int:
-    # speed reads the selftest times the gate's `benchGHM --selftests` writes during this run, and stops waiting for
-    # them once the gate is done (a gate that never ran them leaves speed a note, not a hang)
-    since = time.time() - 1
     # yield the CPU, never skip: a commit's gate that a session waits on runs at full priority beside a verify (the two
     # slowed each other into a timeout on 2026-12-18); every proof still runs whole. GHM_VERIFY_NICE=0 turns it off
     if hasattr(os, "nice"):                             # no os.nice on Windows
@@ -104,22 +94,10 @@ def main(argv: list[str], run=run) -> int:
             os.nice(int(os.environ.get("GHM_VERIFY_NICE") or "10"))
         except (OSError, ValueError):
             pass
-    with tempfile.TemporaryDirectory(prefix="verify-") as tmp:
-        done = Path(tmp) / "gate-done"
-
-        def one(proof):
-            name, command = proof
-            if name == "speed":
-                command = command + ["--since", str(since), "--done", str(done)]
-            try:
-                return run(command)
-            finally:
-                if name == "gate":
-                    done.touch()
-        with ThreadPoolExecutor(len(PROOFS)) as pool:
-            notes = pool.submit(informed, run)
-            results = list(pool.map(one, PROOFS[:-1]))
-        results.append(run(PROOFS[-1][1]))
+    with ThreadPoolExecutor(len(PROOFS)) as pool:
+        notes = pool.submit(informed, run)
+        results = list(pool.map(lambda proof: run(proof[1]), PROOFS[:-1]))
+    results.append(run(PROOFS[-1][1]))
     proofs = [{"name": name, "ok": code == 0, "exit": code, "last": lines[-1],
                "next": "" if code == 0 else NEXT[name], "tail": [] if code == 0 else lines[-TAIL:]}
               for (name, _), (code, lines) in zip(PROOFS, results)]

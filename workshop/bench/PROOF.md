@@ -31,11 +31,9 @@ most are built in: cross and liar. No paid run. On Linux, the hooks handed event
   and rules a copy that no commit holds (brain's hookkit.py was one).
 - `python -B workshop/bench/vaccineGHM.py --selftest`: under a git hook, which lends GIT_DIR, `--unplug` and the scenes committed into the
   caller's repository; they keep to their own workspace now.
-- `workshop/bench/speed/budget.json`, five budgets by hand: the selftests of `cut_ask.py`, `pushcheckGHM.py`, `guard_forcepush.py`,
-  `ship.py` and breath.ship's `install.py` hold more cases and take longer on purpose (cut.ask's judges 314 calls where master's
-  judges 201, in 1.7 times the seconds). Each new budget is what `speedGHM.py update --missing` gives a selftest that has none (its
-  own `alone_times()` and `fill_missing()`, the median of three calm runs): 33.9, 11.3, 6.4, 12.5 and 13.2 s for 6.1, 0.2, 0.2, 4.9
-  and 5.4. Every other budget is as it was.
+- Five selftests hold more cases and take longer on purpose (`cut_ask.py`, `pushcheckGHM.py`, `guard_forcepush.py`, `ship.py` and
+  breath.ship's `install.py`; cut.ask's judges 314 calls where master's judges 201, in 1.7 times the seconds). The speed budgets this
+  round set for them went with the speed proof, which Max had deleted on 2026-12-31.
 - The first verify run of this branch named two more faults, and master's a9e80a7d mended both the same day, so the mends made here
   are dropped for master's: a guard read a 200 KB command up to four times (the strain proof's BREAKS for envdump.refuse), and
   `moments.base/install.py --selftest` was red in any session whose home folder holds transcripts.
@@ -44,11 +42,8 @@ Open: eight spellings still pass every guard on master (`bash -euxo pipefail -c 
 `sudo --user root ...`, a comment that holds `<<EOF`): 22 cases wait in `cross/settled.txt` for the shared shell reader's fix, which is
 written and held back with its C++ copy for a pull request of its own, as are three mends to the layout guard a last reader showed
 unsafe. 98 parked cases wait for a fix nobody has opened and 55 for a reading by hand. The cross cases are judged by the hooks' answers
-and by stand-in programs, never by a live session. The five new budgets were measured in a cloud session whose git runs through a
-safety layer (48 ms a call that is no `rev-parse`, 2 ms without it), so they are loose for a machine with plain git: cut.ask's selftest
-takes 11.3 s there and 3.6 s with plain git. In that session the speed proof's own re-timing keeps master's untouched
-`pushcheckGHM.py` as slow too (2.3 s against a line of 2.1 s), and the SessionEnd switchboard hook stands 0.5 s under its line when the
-machine is quiet (3.4 s, line 3.9 s; the same on master's tree and on this one) and over it under load.
+and by stand-in programs, never by a live session. The round was timed in a cloud session whose git runs through a safety layer
+(48 ms a call that is no `rev-parse`, 2 ms without it): cut.ask's selftest takes 11.3 s there and 3.6 s with plain git.
 
 ## Round 2026-12-31: the bounded agents' first full run, and why its jobs failed
 
@@ -143,7 +138,7 @@ Measured on a 4-CPU cloud container, medians, the same container before and afte
 - That first made hooks slower (526 ms against 377 ms plain): hookd's four places were held by servers of deleted bench
   worktrees, and each hook started one more server that found no room. A server now goes when its workspace does (looked at
   every 5 s), and a killed server's socket holds no place. Both cases were red in `--selftest` before the change.
-- `speedGHM.py` printed the time under load (83.1 s, 8.8x) for a verdict given on the run alone (about 8 s). It prints the
+- The speed proof (deleted 2026-12-31) printed the time under load (83.1 s, 8.8x) for a verdict given on the run alone (about 8 s). It prints the
   one it judged, with the other beside it.
 
 Turned down: a kept bytecode folder (PYTHONPYCACHEPREFIX) for hooks. It hides Python's own standard-library cache, and no
@@ -206,50 +201,14 @@ Same day, second batch (12 claims rerun):
 - Windows CI (red on master): cache.twins split paths on `/`; cache.startpack killed only cmd.exe on a timeout;
   graph_fresh's selftest planted a post-checkout hook with an open quote into the runner's shared hooksPath, so
   every later `git clone` failed. All three fixed in PR #429; Windows `checks` green there.
-- Speed: `speedGHM.py update --missing` (new) adds a budget only where none is, scaled to the old machine; every
+- Speed (deleted 2026-12-31): a new `update --missing` adds a budget only where none is, scaled to the old machine; every
   old budget kept. 57 pieces budgeted.
 Open: 34 more PROOF.md command lines never rerun.
 
-## Round 2026-12-13 (session_012R3CnbjesQWYiWHtmZq8Cj): speed is a proof; PR 332's wins cannot creep back
+## Round 2026-12-13: speed was a proof until 2026-12-31
 
-Asked by Max: a speed proof beside gate, checkup and surface, with a committed budget, a calibration loop, and a
-failure only on a large regression that names the offender. Built on PR 332 (merged into this branch), whose
-`benchGHM --selftests` writes each selftest's wall time to `~/.cache/ghm/selftest-seconds.json`.
-
-What it proves. `speedGHM.py` is verify's 4th proof: every selftest (the gate's own run, timed in its pool) and every
-hook (the bench's hook meter, `meter_rows`, in a throwaway worktree that carries uncommitted edits) stays within
-2x its budget or within 2 s of it. Budgets are in `speed/budget.json` (a new home in HOMES.txt): 843 selftests and
-51 hooks at 1.5x what `update` measured (re-measured after master's merge took the pool from 454 to 843). Four hooks are not timed, each with its reason in the file (graph_fresh,
-graph_map: they rebuild the graph in a fresh worktree; unsaved_push --stop/--end: the network).
-Machine speed: a calibration loop (Python loop, a hash, three child interpreters) runs in a thread the whole time
-the proof measures, so it sees the same load. Measured here: 0.033 s idle, 0.127 s beside the selftest pool (3.9x),
-so the factor follows load, not only the CPU. Times from an earlier run are never judged (their load is gone).
-
-| Check | Command | Result |
-|---|---|---|
-| a planted slow selftest is flagged | `speedGHM.py --selftest` (in the gate as `bench speed`) | a 3 s piece over a 0.3 s budget named in `SLOW` and `SPEED FAILED`; a fast one passes; the rule's edges (2.9x but 1.9 s over passes, 3.1x and 2.1 s fails; 2.1x on a 2x-slower machine passes) |
-| real offenders are named | `speedGHM.py check --budget <copy with everywhereGHM at 2 s, doctor --start at 0.5 s>` | exit 1, exactly those two: everywhereGHM 31.4 s (14.2x), doctorGHM.py --start 5.7 s (10.3x); machine 1.10x |
-| a normal run passes | `verifyGHM.py`, three runs | `SPEED OK (454 selftests, 51 hooks; machine 1.05x / 1.03x / 0.96x)`; the closest call was 1.8x of a 0.1 s budget (the 2 s floor holds it) |
-| a pool-only slowdown is not a failure | `speedGHM.py --selftest` (planted: two pieces 9 s in the pool, one sleeps 3 s) | re-timed alone, the fast one becomes a `load-sensitive` note and the slow one still fails |
-| verify's cost | `time verifyGHM.py` | 1m17s with speed (it waits on the gate it runs beside) |
-
-Found on the way: the hook meter ran a shell-form hook (`F=...; [ -f "$F" ] && python ...`, fresh_start) without a
-shell and reported FileNotFoundError; it now runs those in a shell and names them by their script.
-First design, dropped: `check` judging the last times file with a factor taken now. Idle calibration against
-times from a loaded run flagged golden_snap and lift.changed falsely; standalone `check` now runs the selftests
-itself, as `update` does.
-
-Found after master's merge: fractal.bench's selftest took 6.4 s among 843 (2.2x its budget) and 0.66 s alone; the
-pool-wide factor (1.16x) did not cover uneven load. Every offender is now re-timed alone, the calibration sampled
-meanwhile, before it fails (benchGHM re-runs pool failures alone for the same reason). Then 2 runs: `SPEED OK`, machine 0.80x / 0.85x.
-
-First catch (2026-12-14, merging master): `SLOW  selftest loadout/warmrun.py: 18.5 s, budget 4.2 s x machine 0.89`;
-still slow alone (7.3 s). Deliberate: the warm-pytest round added 13 pytest pairs to that selftest. Re-budgeted with
-`speedGHM.py update` (846 selftests); verify then `SPEED OK`, machine 1.02x.
-
-Open: the budget is one Linux cloud box's (4 CPUs). Windows CI and slower boxes ride on the factor alone; first
-`SPEED FAILED` there that is not a real regression: compare its machine factor, then widen `rule` in the file.
-Re-run: `python -B workshop/bench/speedGHM.py check`; rewrite after a deliberate slowdown: `speedGHM.py update`.
+Max had the speed proof and its budgets deleted on 2026-12-31: it failed changes for how busy the machine was. The round's
+text is in git history.
 
 ## Round 2026-12-16: GithubMaster's own start under 4,000 B (plan task 7, the byte half)
 
