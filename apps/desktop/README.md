@@ -69,16 +69,36 @@ Keyring or KWallet); without one, Keys shows the keychain's error.
 ## Updates: one-time setup before the first release
 
 The public key is in `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`). Its private key is not in this
-repository: it goes in two GitHub secrets, `TAURI_SIGNING_PRIVATE_KEY` (the key file's text) and
-`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (its password). Never commit the private key.
+repository: it stays on the machine that builds a release, in two environment variables for the build,
+`TAURI_SIGNING_PRIVATE_KEY` (the key file's text, or its path) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (its password).
+Never commit the private key.
 
-`npm run build` here makes unsigned installers and needs no key. The release (`.github/workflows/release.yml`, on a
-`v*` tag) adds `src-tauri/tauri.release.conf.json`, which turns on `bundle.createUpdaterArtifacts`: each installer is
-signed with the secrets, and `latest.json` is published at
-`https://github.com/max0wellseltzer-wow/GithubMaster/releases/latest/download/latest.json`, where the app looks.
+## Release builds (on each system; no GitHub Actions)
+
+GitHub Actions starts no job on this account (2026-12-31), so the release workflow that built this app on Windows, macOS
+and Linux runners is gone. Tauri cannot build for another system, so each installer is built on its own system, in
+this folder, with Node 22 and Rust stable (Linux also needs the libraries: `sudo apt-get install -y
+libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libxdo-dev`):
+
+    npm ci
+    npx tauri build --config src-tauri/tauri.release.conf.json                                   # Windows (Max's PC), Linux
+    npx tauri build --target universal-apple-darwin --config src-tauri/tauri.release.conf.json  # macOS (rustup target add aarch64-apple-darwin x86_64-apple-darwin)
+
+The installers land in `src-tauri/target/<target/>release/bundle/` (Windows: `msi/*.msi` and `nsis/*-setup.exe`;
+Linux: `appimage/*.AppImage`, `deb/*.deb`; macOS: `macos/*.app.tar.gz`, `dmg/*.dmg`). With the signing key set, each
+updater artifact gets a `.sig` beside it. Then, from the repository root:
+
+    python -B workshop/build/releaseGHM.py make vX.Y.Z --add apps/desktop/src-tauri/target/release/bundle/msi/<file>.msi ...
+
+uploads them to the draft release and writes `latest.json` for each signed one (merged with the systems already there,
+so a second machine's build adds to it). The app looks for it at
+`https://github.com/max0wellseltzer-wow/GithubMaster/releases/latest/download/latest.json`, which answers once Max
+publishes the draft. A system with no build in a release gets no update from it.
+`npm run build` makes unsigned installers and needs no key.
 
 A lost private key cannot be recovered: make a new pair (`npx @tauri-apps/cli signer generate -w <file>`), put the new
-public key in `tauri.conf.json` and the new secrets on GitHub. Apps already installed then need one manual reinstall.
+public key in `tauri.conf.json` and keep the new private key on the release machine. Apps already installed then need
+one manual reinstall.
 
 ## Icons
 

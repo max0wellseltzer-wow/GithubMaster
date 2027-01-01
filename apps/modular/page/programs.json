@@ -72,7 +72,6 @@
 "factory.line": {"p": ".claude/hooks/factory.py", "a": ["--selftest"], "g": {}},
 "factory.recipe": {"p": ".claude/hooks/factory_recipe.py", "a": ["show"], "g": {}},
 "factory.work": {"p": ".claude/hooks/factory_work.py", "a": ["--selftest"], "g": {}},
-"factory.actions": {"p": "/ghm/loadout/kits/loom/factory/factory.actions/install.py", "a": ["."], "g": {}, "l": ["ghm"]},
 "mirror.agents": {"p": ".claude/hooks/mirror_agents.py", "a": ["."], "g": {"CLAUDE.md": "# Rules\n\nPrices are in cents.\n"}},
 "compact.probe": {"p": ".claude/hooks/recall_probe.py", "a": ["--selftest"], "g": {}},
 "memory.changelog": {"p": ".claude/hooks/changelog.py", "a": ["new", "memory/shop.md", "--l0", "The shop keeps prices in cents", "--fields", "state", "owner"], "g": {}},

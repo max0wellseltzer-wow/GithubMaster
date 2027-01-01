@@ -17,7 +17,6 @@ The recipe, <repo>/.claude/factory.json (every key optional; `show` prints the d
      "merge": {"auto": "never",                "low": a proved, green, low-risk PR is merged without the owner
                "method": "squash", "max_lines": 400,
                "high_risk": ["**/migrations/**", "**/auth/**"]},     changes here always wait for the owner
-     "ci": {"dispatch": ""},                   a workflow file to start on the PR's branch (see factory.actions)
      "watch_minutes": 60, "revert": "pr"}      how long main is watched after a merge; a red main is reverted by a PR
 The gate in .claude/ship.json (breath.ship) is a check too, named `gate`: one place says what must pass.
 
@@ -49,7 +48,7 @@ PROOF = "<!-- ghm-factory-proof {sha} -->"
 NO_CAP = float("inf")      # a run spends what it needs unless the recipe says otherwise (Max, 2026-12-31)
 DEFAULT = {"label": "factory", "setup": [], "checks": {}, "worker": {"max_usd": NO_CAP, "max_tokens": NO_CAP, "max_minutes": 45, "plan_stop": NO_CAP},
            "attempts": 3, "parallel": 2, "merge": {"auto": "never", "method": "squash", "max_lines": 400, "high_risk": []},
-           "ci": {"dispatch": ""}, "watch_minutes": 60, "revert": "pr"}
+           "watch_minutes": 60, "revert": "pr"}
 ALWAYS = (".claude/factory.json", ".claude/ship.json", ".claude/settings*.json", ".claude/hooks/**", ".github/**",
           ".githooks/**", "CLAUDE.md", "config/checks.txt")
 SECRET = ("TOKEN", "SECRET", "PASSWORD", "API_KEY", "CREDENTIAL")
@@ -93,7 +92,8 @@ def faults(top: Path) -> list:
     except ValueError as error:
         return [f".claude/factory.json is not JSON ({error}): every value is a default"]
     raw = raw if isinstance(raw, dict) else {}
-    out += [f"`{key}` is not a key of the recipe" for key in raw if key not in DEFAULT]
+    out += [f"`{key}` is not a key of the recipe" + (" (it started a GitHub Actions workflow; Actions runs nothing since "
+                                                      "2026-12-31: delete it)" if key == "ci" else "") for key in raw if key not in DEFAULT]
     out += [f"`{key}` has the wrong kind; the default is used" for key, value in DEFAULT.items()
             if key in raw and not isinstance(raw[key], (int, float) if isinstance(value, (int, float)) else type(value))]
     if (raw.get("merge") or {}).get("auto", "never") not in ("never", "low"):

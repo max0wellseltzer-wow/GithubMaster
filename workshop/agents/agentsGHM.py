@@ -961,6 +961,7 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
            "before": before, "after": after, "met": met, "again": again, "log": str(log), "report": values["REPORT"],
            "last_words": (result.get("result") or "")[-1500:]}
     write_receipt(cfg, wt, rec)
+    print(keep_work(name, wt, branch))
     print(board_text(after, targets))
     print(f"{status}: {name}, ${rec['cost_usd']} model, ${rec['bench_usd']} bench, {rec['turns']} turns; receipt "
           f"workshop/agents/receipts/{name}.json on {branch}")
@@ -1021,6 +1022,94 @@ def write_receipt(cfg: dict, root: Path, rec: dict, tree: bool = True) -> None:
         if done.returncode != 0:        # said, never swallowed: on Max's PC the gate refused these commits unseen
             said = " ".join((done.stdout + done.stderr).split())[-300:] or f"exit {done.returncode}"
             print(f"note: the receipt was not committed on its branch ({said}); it is kept at {target} and in {DATA}")
+
+
+def git_run(root: Path, *args: str) -> subprocess.CompletedProcess:
+    """git in ROOT with git's own GIT_* variables left out: a launch run from inside a hook must not write its index."""
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          stdin=subprocess.DEVNULL, env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
+
+
+def verified(wt: Path) -> bool:
+    """verifyGHM run in the agent's worktree: VERIFY OK also records the proof .githooks/pre-push asks for."""
+    done = subprocess.run([sys.executable, "-B", "workshop/bench/verifyGHM.py"], cwd=str(wt), capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    return done.returncode == 0
+
+
+def keep_work(name: str, wt: Path, branch: str, commit=None, verify=verified, push=True, pr=True) -> str:
+    """What the retired agents workflow's save step did (Actions runs nothing since 2026-12-31), here after every launch.
+    Work the agent left uncommitted is committed through the gate. Refused, it is kept as reports/NAME-refused.diff on
+    the branch (the next launch's `earlier` takes it up from there), with the report and receipt beside it; a copy of the
+    diff stays in $GHM_DATA/agents/ whatever happens. The branch is pushed (and a draft PR opened when gh is here) only
+    after verifyGHM passed on it, so nothing leaves the machine unproved. One line back: what was done."""
+    if wt.resolve() == ROOT.resolve() or not wt.is_dir() or not own_checkout(wt):
+        return "kept: no worktree, the agent made nothing to keep"
+    commit = commit or (lambda msg: git_run(wt, "commit", "-q", "-m", msg).returncode == 0)   # through the gate
+    said = []
+    raw = git_run(wt, "status", "--porcelain", "-z", "-uall").stdout.split("\0")
+    paths, skip = [], False
+    for entry in raw:                       # "XY path", and a rename's old path as the next entry
+        if skip or len(entry) < 4:
+            skip = False
+            continue
+        paths.append(entry[3:])
+        skip = entry[0] in "RC"
+    if paths:
+        DATA.mkdir(parents=True, exist_ok=True)
+        git_run(wt, "add", "--", *paths)
+        diff = git_run(wt, "diff", "--cached", "--binary", "HEAD").stdout
+        (DATA / f"{name}-uncommitted.diff").write_text(diff, encoding="utf-8")
+        if commit(f"agents: {name}'s work it left uncommitted, saved by the launch"):
+            said.append(f"{len(paths)} file(s) it left uncommitted passed the gate and are committed")
+        else:
+            git_run(wt, "reset", "-q")
+            git_run(wt, "stash", "push", "-q", "--include-untracked", "-m", f"agents: {name}'s work the gate refused")
+            saved = f"workshop/agents/reports/{name}-refused.diff"
+            (wt / saved).parent.mkdir(parents=True, exist_ok=True)
+            (wt / saved).write_text(diff, encoding="utf-8")
+            pages = [f"workshop/agents/reports/{name}.md", f"workshop/agents/receipts/{name}.json"]
+            for page in pages:              # its report and receipt beside it, as they were
+                if git_run(wt, "checkout", "-q", "stash@{0}", "--", page).returncode:
+                    git_run(wt, "checkout", "-q", "stash@{0}^3", "--", page)        # a new file: the stash's untracked part
+            git_run(wt, "add", "--", saved, *[p for p in pages if (wt / p).is_file()])
+            why = f"agents: {name}'s work the gate refused, kept as a diff"
+            if not commit(why):             # the report or receipt is what it refuses: the diff alone
+                git_run(wt, "reset", "-q")
+                git_run(wt, "add", "--", saved)
+                if not commit(why):
+                    git_run(wt, "reset", "-q")
+                    return (f"kept: the gate refused {name}'s work and its diff too; it is in git stash and "
+                            f"{DATA / (name + '-uncommitted.diff')}. Nothing pushed")
+            said.append(f"the gate refused its changes: they are on {branch} as {saved} (git apply it, fix what the gate "
+                        "names, delete it); the files are in git stash too")
+    if not branch.startswith("agents/"):
+        return "kept: " + "; ".join(said + [f"{wt.name} is on {branch!r}, not an agents/ branch: not pushed"])
+    ahead = git_run(wt, "rev-list", "--count", "origin/master..HEAD").stdout.strip()
+    if ahead in ("", "0"):
+        return "kept: " + "; ".join(said + [f"{branch} holds nothing past master: nothing to push"])
+    if not push:
+        return "kept: " + "; ".join(said + ["not pushed (asked not to)"])
+    if not verify(wt):
+        return "kept: " + "; ".join(said + [f"verifyGHM did not pass on {branch}: not pushed. In {wt}: run "
+                                            "`python -B workshop/bench/verifyGHM.py`, fix what it names, then push"])
+    pushed = git_run(wt, "push", "-u", "origin", f"HEAD:refs/heads/{branch}")
+    if pushed.returncode:
+        return "kept: " + "; ".join(said + [f"push refused: {' '.join(pushed.stderr.split())[-200:]}"])
+    said.append(f"{branch} pushed ({ahead} commit(s))")
+    gh = shutil.which("gh") if pr else None
+    if gh:
+        have = subprocess.run([gh, "pr", "list", "--head", branch, "--state", "all", "--json", "number", "--jq", "length"],
+                              cwd=str(wt), capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.strip()
+        if have == "0":
+            report = wt / f"workshop/agents/reports/{name}.md"
+            body = report.read_text(encoding="utf-8") if report.is_file() else (
+                f"Agent {name}'s work, pushed by its launch. Its receipt: workshop/agents/receipts/{name}.json")
+            made = subprocess.run([gh, "pr", "create", "--draft", "--base", "master", "--head", branch, "--title",
+                                   f"agents: {name} ({ahead} commits)", "--body", body], cwd=str(wt), capture_output=True,
+                                  text=True, stdin=subprocess.DEVNULL)
+            said.append("a draft PR opened" if made.returncode == 0 else "no PR opened (gh refused): open it by hand")
+    return "kept: " + "; ".join(said)
 
 
 # ---------------------------------------------------------------- the glue bus
@@ -1111,6 +1200,55 @@ def github_falls_back_to_gh() -> bool:
     return prs == [{"number": 7, "draft": False, "state": "dirty", "conflict": True, "card": True}] and note == "o/r"
 
 
+def keep_work_holds() -> bool:
+    """keep_work in a throwaway clone: uncommitted work committed; refused work kept as a diff with the report; an
+    unproved branch not pushed, a proved one pushed."""
+    global DATA
+    old_data, old_env = DATA, dict(os.environ)
+    for key in [k for k in os.environ if k.startswith("GIT_")]:     # a commit hook's GIT_INDEX_FILE would aim at its index
+        del os.environ[key]
+    try:
+        return _keep_work_holds()
+    finally:
+        DATA = old_data
+        os.environ.clear()
+        os.environ.update(old_env)
+
+
+def _keep_work_holds() -> bool:
+    global DATA
+    with tempfile.TemporaryDirectory() as box:
+        box = Path(box)
+        DATA = box / "data"
+        sh = lambda cwd, *a: subprocess.run(["git", "-C", str(cwd), "-c", "user.name=t", "-c", "user.email=t@t", *a],  # noqa: E731
+                                            capture_output=True, text=True, check=True).stdout.strip()
+        origin, wt = box / "origin.git", box / "wt"
+        sh(box, "init", "-q", "--bare", "-b", "master", str(origin))
+        sh(box, "clone", "-q", str(origin), str(wt))
+        for k, v in (("user.name", "t"), ("user.email", "t@t"), ("commit.gpgsign", "false"), ("core.hooksPath", os.devnull)):
+            sh(wt, "config", k, v)
+        (wt / "a.txt").write_text("a\n")
+        sh(wt, "add", "a.txt")
+        sh(wt, "commit", "-q", "-m", "a")
+        sh(wt, "push", "-q", "origin", "master")
+        sh(wt, "checkout", "-q", "-b", "agents/t-20270101")
+        (wt / "b.txt").write_text("new\n")
+        (wt / "a.txt").write_text("changed\n")
+        told = keep_work("t", wt, "agents/t-20270101", verify=lambda w: False, pr=False)
+        ok = "committed" in told and "not pushed" in told and not sh(wt, "status", "--porcelain")
+        ok = ok and not sh(wt, "ls-remote", "origin", "refs/heads/agents/t-20270101")
+        (wt / "c.txt").write_text("refused\n")
+        (wt / "workshop/agents/reports").mkdir(parents=True)
+        (wt / "workshop/agents/reports/t.md").write_text("report\n")
+        refuse = lambda msg: "refused" in msg and sh(wt, "commit", "-q", "-m", msg) is not None  # noqa: E731
+        told = keep_work("t", wt, "agents/t-20270101", commit=refuse, verify=lambda w: True, pr=False)
+        held = sh(wt, "show", "--stat", "--format=%s", "HEAD")
+        ok = ok and "t-refused.diff" in held and "reports/t.md" in held and "c.txt" in (wt / "workshop/agents/reports/t-refused.diff").read_text()
+        ok = ok and "pushed" in told and bool(sh(wt, "ls-remote", "origin", "refs/heads/agents/t-20270101"))
+        ok = ok and (DATA / "t-uncommitted.diff").is_file()
+    return ok
+
+
 def selftest() -> int:
     global DATA
     problems = []
@@ -1129,6 +1267,7 @@ def selftest() -> int:
     check(holds(5, ("<=", 5)) and not holds(6, ("<=", 5)) and holds(75, (">=", 75)) and not holds(None, ("<=", 5)),
           "targets")
     check(holds(4, ("<=", "20%"), 20) and not holds(5, ("<=", "20%"), 20) and not holds(1, ("<=", "20%")), "relative targets")
+    check(keep_work_holds(), "a launch keeps what the agent left: committed through the gate, or a refused diff; pushed only when proved")
     check(github_falls_back_to_gh(), "a TLS failure of urlopen is read again through gh api; unknown is asked again")
     check(conflict_of({"mergeable": False, "mergeable_state": "draft"}) is True
           and conflict_of({"mergeable": None, "mergeable_state": "unknown"}) is None

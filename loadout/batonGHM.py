@@ -166,7 +166,9 @@ def run(name: str, args: list, ws: str = ".", repo: str = "", yes: bool = False,
 
 
 def ci(repo: str, ws: str = ".") -> int:
-    """GitHub's machines on this checkout's commit: all green (0), one red (1), or not all through yet (3)."""
+    """GitHub's checks on this checkout's commit: all green (0), one red (1), or not all through yet (3). None at all
+    (GitHub Actions runs nothing since 2026-12-31): the local gate's record decides, green (0) when verifyGHM or
+    ship.py gate proved exactly HEAD's files here (hookkit.proved), else red (1): nothing proved it."""
     sha = git(ws, "rev-parse", "HEAD")
     ran = subprocess.run(["gh", "api", f"repos/{repo}/commits/{sha}/check-runs?per_page=100"], capture_output=True, text=True,
                          encoding="utf-8", errors="replace")
@@ -176,8 +178,15 @@ def ci(repo: str, ws: str = ".") -> int:
     runs = json.loads(ran.stdout)["check_runs"]
     red = sorted({r["name"] for r in runs if r["conclusion"] in ("failure", "timed_out", "cancelled", "action_required")})
     open_ = [r for r in runs if r["status"] != "completed"]
+    if not runs:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "kits"))
+        import hookkit
+        proof = hookkit.proved(ws, "HEAD")
+        print(f"CI at {sha[:9]}: 0 checks on GitHub; " + (f"the local gate proved these files ({proof.split(' ', 2)[-1]})"
+              if proof else "1 red: nothing proved these files here (run python -B workshop/bench/verifyGHM.py)"))
+        return 0 if proof else 1
     print(f"CI at {sha[:9]}: {len(runs)} checks, {len(red)} red, {len(open_)} still running" + "".join(f"; {name}" for name in red[:5]))
-    return 1 if red else 3 if open_ or not runs else 0
+    return 1 if red else 3 if open_ else 0
 
 
 # ---- lines -------------------------------------------------------------------------------------------------

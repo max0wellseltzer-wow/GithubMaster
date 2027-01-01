@@ -7,7 +7,7 @@ the verdicts. GHM already says which runs to buy. Buy only those:
 - `python -B workshop/bench/nextGHM.py` prices every run and says where to stop paying (article 9: spend where
   knowing is cheapest). Buy in its order of risk removed per dollar.
 - `python -B workshop/research/2026-12-26_wave-system/vows.py` lists promises owed (a piece that said "not measured
-  yet"). Run the bench that measures each. factory.actions needs a GitHub Actions run, not the bench: leave it, say so.
+  yet"). Run the bench that measures each. factory.actions is gone (GitHub Actions runs nothing, 2026-12-31): skip it.
 Use seriesGHM for N runs an arm (it survives restarts) and `--grade` for a verdict by code. Never raise --plan-stop.
 The launcher refuses bench commands once the bench cap is spent: plan inside it, on the cheapest model the sheet
 allows (haiku), and stop with what is settled.

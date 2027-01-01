@@ -24,9 +24,9 @@ Not caught without the judge: a rewrite under new names that imports even one th
 |---|---|---|
 | after each edit | `python -B workshop/bench/provenGHM.py --quick` | did this break any test it reaches? Middle 25 s, where every test takes 303 s. The first run in a checkout takes about 9 minutes: start it in the background |
 | a test is written | `python -B workshop/bench/mutantsGHM.py --changed` | which of my new lines could be wrong with every selftest green? |
-| before a push | `python -B workshop/bench/pocketmacGHM.py changed` | would a Mac say no? A draft pull request gets no Mac, a ready one waits for one |
-| before finishing | `python -B workshop/bench/verifyGHM.py` | the gate itself: nothing above replaces it |
-| CI is red | `python -B workshop/bench/firesGHM.py --mine BRANCH` | is it mine, or was it burning on other branches already? |
+| before a push | `python -B workshop/bench/pocketmacGHM.py changed` | would a Mac say no? No Mac runs GithubMaster's checks any more (no GitHub Actions): this is the only Mac look |
+| before finishing and before a push | `python -B workshop/bench/verifyGHM.py` | the gate itself: nothing above replaces it. VERIFY OK records the files it proved; .githooks/pre-push refuses a branch tip it did not prove |
+| before a release, and on Max's Windows PC | `python -B workshop/bench/verifyGHM.py --full` | what GitHub Actions' ci.yml ran besides: Windows newlines, workbench, free plugin, native hooks, VS Code, desktop `cargo test`, install into a clean home (each skipped, named, where its program is missing) |
 
 Measured 2026-12-24 on 4 CPUs; each tool's docstring has the numbers and what it cannot see. `provenGHM` and
 `pocketmacGHM` need Linux (a cloud session, WSL).

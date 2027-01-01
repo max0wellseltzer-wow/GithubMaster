@@ -72,7 +72,7 @@ Why jobs failed, each with what stops it now:
 - The gate refused finished work over one line that had nothing to do with it, and the work stayed in an artifact. It goes on the branch as a file now.
 - `moments.base`'s test read the machine's own session history, so it failed only on a machine that had run sessions. It builds in an empty home now.
 - An exam's made-up repo was left in the checkout and the twin check refused it. It is built in `scratch/` now.
-- A Mac runner never came (50 of 77 runs of ci). `mac-again.yml` asks again, at most twice.
+- A Mac runner never came (50 of 77 runs of ci). `mac-again.yml` was to ask again; it went with the rest of Actions (2026-12-31): `pocketmacGHM.py` is the Mac look now.
 - The next agent was never told what the last one had done. A launch puts it under the first message now (`agentsGHM.py`, `earlier`).
 
 The raw rows of wake and bench-buyer (792 usage, 356 exam) are lost: the save step of that day left new files out, and it keeps them now. Their

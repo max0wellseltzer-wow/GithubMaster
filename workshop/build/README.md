@@ -70,6 +70,7 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 | `flowGHM.py` | the workflow-script checker: `check` (lint, then a 0-token dry run under node with stub agents: agents per phase, schemas, loops, gates, a token range), `list`; githubmaster's door to the forge: `args`, `record` |
 | `../../.claude/workflows/` | the saved workflow scripts: `githubmaster` (designs new workflows), `ramble-forge` (a ramble to one piece), `branch-sieve` (a pre-PR review against the house rules), `doc-drift` and `test-gap` (compiled by `opsGHM.py`); `variant-hunt` (where else a found bug lives) and `spec-compliance` (code against the document that specifies it), both changed copies from trailofbits/skills (CC BY-SA 4.0); each `<name>.fixture.json` drives its dry run through every phase |
 | `lookGHM.py` | the looker: `catalog`, `what`, `diff`, `unused`, `map-check`, `recipe`. Reads only |
+| `releaseGHM.py` | a GitHub release from this machine (GitHub Actions runs nothing): `plan`, then `make vX.Y.Z [--add <desktop installer>]...`: checks, `verifyGHM --full`, builds, tag, draft release by `gh api` |
 | `notesGHM.py` | `leave FILE "this confused me"` a note on a file (`workshop/vaults/notes/`); `gather` ranks files by readers confused: doc-fix candidates |
 | `templates/ops-spec.{bug-swarm,preset-parliament,preset-crossover,master-apprentice}.json` | specs of four plan-only workflows (ideas 31, 33, 11, 28); compiled in `.claude/workflows/` |
 | `templates/` | what makeGHM fills in (its README lists each) |

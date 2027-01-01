@@ -10,6 +10,11 @@ This says no before the edit is made. While .flow/current names a run that is go
                  (the runner's list of them is in state.json); the files a step asks for are free
   a read of sealed/ (the planted bugs' key, the hidden future), by Read or by a shell command that names it
 Silent on everything else and when no run is going. Not caught: a script that opens the file itself; the runner's hashes do.
+
+Always, run or no run: the push gate's proof record, the clone's info/ghm-proved.txt (hookkit.prove), is written by a
+gate that passed and by nothing else. An Edit or Write of it, a shell write into it (`>`, `>>`, tee, sed -i, cp, mv),
+and a command that calls prove() by hand are refused: with GitHub Actions gone (2026-12-31) that line is the only thing
+.githooks/pre-push believes. Reading it (cat, grep, tail) is free.
 """
 
 from __future__ import annotations
@@ -26,6 +31,19 @@ import hookkit as kit  # noqa: E402
 RECORD = re.compile(r"\.flow/[^/\s'\"]+/(?:state\.json|log\.jsonl|frozen\.json|out/|sealed(?:/|\b))")
 SEALED = re.compile(r"\.flow/[^/\s'\"]+/sealed\b")
 NEAR = re.compile(r"(?:^|[\s'\"/])sealed/")
+PROOF = "ghm-proved.txt"
+PROVE = re.compile(r"\b(?:hookkit|kit)\.prove\s*\(")       # a proof made by hand, not by a gate that passed
+
+
+def proof_forged(tool: str, ask: dict) -> bool:
+    """A tool call that writes the push gate's proof record, or records a proof without running a gate."""
+    if any(p.replace("\\", "/").rstrip("/").endswith("/" + PROOF) or p == PROOF for p in map(str, kit.writes(tool, ask))):
+        return True
+    if tool in kit.SHELL_TOOLS:
+        command = str(ask.get("command") or "")
+        return bool(PROVE.search(command) and re.search(r"\bpython", command)) or (PROOF in command and bool(re.search(
+            r">|\btee\b|\bsed\s+(?:-\w*\s+)*-i|\b(?:cp|mv|dd|truncate|install)\b|write_text|open\(", command)))
+    return False
 
 
 def running(top: Path) -> tuple[str, dict]:
@@ -60,6 +78,9 @@ def reply(ev: dict) -> dict | None:
     tool, ask = str(ev.get("tool_name") or ""), ev.get("tool_input")
     if not isinstance(ask, dict):
         return None
+    if proof_forged(tool, ask):
+        return kit.deny("guard.frozen: info/ghm-proved.txt is the push gate's proof record: only a gate that passed writes "
+                        "it. Run `python -B workshop/bench/verifyGHM.py`; VERIFY OK records the proof itself.")
     top = kit.root(ev)
     name, held = running(top)
     if not name:
@@ -102,6 +123,12 @@ def selftest() -> int:
     bad += [f"refused: {e.get('tool_name')} {e.get('tool_input')}" for e in yes if reply(e)]
     (top / ".flow" / "current").write_text("gone", encoding="utf-8")
     bad += ["a run whose folder is gone stops an edit"] * bool(reply(no[0]))
+    forged = [ev("Write", file_path=str(top / ".git" / "info" / PROOF), content="x"), ev("Bash", command=f"echo 'abc t verifyGHM' >> .git/info/{PROOF}"),
+              ev("Bash", command=f"tee -a ../../.git/info/{PROOF} < x"), ev("Bash", command="python -c 'import hookkit; hookkit.prove(\".\", \"verifyGHM\")'"),
+              ev("Edit", file_path=f"C:\\r\\.git\\info\\{PROOF}", old_string="a", new_string="b")]
+    free = [ev("Bash", command=f"tail -3 .git/info/{PROOF}"), ev("Bash", command="grep -n 'hookkit.prove(' loadout/kits/hookkit.py"), ev("Bash", command=f"grep abc .git/info/{PROOF}"), ev("Bash", command="python -B workshop/bench/verifyGHM.py")]
+    bad += [f"a forged proof let by: {e['tool_input']}" for e in forged if not reply(e)]
+    bad += [f"a look at the proof record refused: {e['tool_input']}" for e in free if reply(e)]
     return kit.report("guard.frozen", bad)
 
 

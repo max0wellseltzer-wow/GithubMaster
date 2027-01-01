@@ -95,7 +95,7 @@ def read_prs(repo: Path) -> list[dict]:
     for pr in prs:
         try:
             runs = json.loads(run(["gh", "api", f"repos/{slug}/commits/{pr['head']['sha']}/check-runs?per_page=100"], repo))["check_runs"]
-            pr["ci"] = "unknown" if all(r.get("conclusion") == "skipped" for r in runs) else ("green" if all(r.get("conclusion") in ("success", "skipped", "neutral")
+            pr["ci"] = "none" if not runs else "unknown" if all(r.get("conclusion") == "skipped" for r in runs) else ("green" if all(r.get("conclusion") in ("success", "skipped", "neutral")
                                                                   for r in runs) else "not green")
         except Exception:
             pr["ci"] = "unknown"
@@ -246,7 +246,8 @@ def page(log, prs, handoffs, score, days: int = 7, rent=((), None), grades=((), 
         mine = [p for p in prs[0] if not p.get("draft")]
         for p in mine:
             ci = {"green": "The checks are green. It waits for your merge.", "not green": "The checks are not green yet.",
-                  "unknown": "I could not tell if the checks are green."}[p["ci"]]
+                  "unknown": "I could not tell if the checks are green.",
+                  "none": "GitHub runs no checks (no Actions): the local gate is its proof."}[p["ci"]]
             out.append(f"- Pull request {p['number']}: {p['title']}. {ci}")
         if not mine:
             out.append("No open pull request is waiting on you.")

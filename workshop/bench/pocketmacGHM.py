@@ -13,13 +13,15 @@ It is Linux dressed as a Mac in the ways that have really turned GithubMaster re
 are links into /private; TMPDIR is a long path under /var/folders; `ps` is the BSD one and calls Python `Python`, deep
 inside a framework folder; GNU-only tools are missing (timeout, flock, setsid, nproc, tac); and sed -i, stat, date, grep,
 find, head, base64, mktemp and wc behave the BSD way.
-Why: a draft pull request gets no Mac, and a ready one waited hours for it (2026-12-24: 57 jobs waiting, the oldest 8 h).
+Why: a draft pull request got no Mac, and a ready one waited hours for it (2026-12-24: 57 jobs waiting, the oldest 8 h);
+since 2026-12-31 GitHub Actions runs nothing, so no Mac runs GithubMaster's checks at all and this is the only Mac look.
 Measured: on the five versions of guard.running that 94 real Mac jobs had tested, the pocket gives the runner's verdict 94
 times. On 2026-12-31 a real Mac (macOS 26.7) answered about 660 questions, and the pocket was wrong in what raises
 false alarms: `ps` never cut a line there, with a terminal or without one, md5sum and the sha sums are there, and `find -L`,
-`head --lines`, `stat -f%z`, `date -v` and their like work. CLAIMS holds what it said, and every Mac run in CI asks it again.
+`head --lines`, `stat -f%z`, `date -v` and their like work. CLAIMS holds what it said; a real Mac
+(pocketmacGHM.py --selftest there) is the only way to ask it again now that CI runs nothing.
 What it is not: a Mac. The kernel, sys.platform, bash 3.2, launchd and a file system that ignores case are not copied, so
-a pass here is a good sign and only the runner is proof. A test that fails in the pocket and on plain Linux too is said
+a pass here is a good sign and only a real Mac is proof. A test that fails in the pocket and on plain Linux too is said
 to be RED HERE TOO, not Mac trouble. Linux only; it needs root or user namespaces and says NOT TRIED without them. It
 changes nothing outside its own mount namespace, which is gone when the command ends.
 """

@@ -21,21 +21,24 @@ until it actually does merge". This is what that day taught, in the order to do 
    from a copy. Anything merged or pushed after that copy is silently thrown away. Rewrite only when the
    queue is empty; then every session re-clones.
 4. **Merge only on READY.** `python .claude/skills/merge-queue/queue_status.py OWNER/REPO <PR...>` says READY only
-   when the PR is not a draft, every check run succeeded, it merges into the base without conflicts, and the two
+   when the PR is not a draft, every check run succeeded (with none, as now that GitHub Actions runs nothing: the
+   local gate proved its head's files in this clone), it merges into the base without conflicts, and the two
    guards pass (`--not-after <pre-rewrite commit>`, `--forbid <removed text>`). Read-only unless you add `--merge`; run it any time. Who merges, and after which check, is
    the flow block `merge-self` (loadout/skills/flow/flow-blocks/blocks/merge-self.md): when Max asked for the work and
-   you recommend an immediate merge, merge it yourself as soon as Claude's check passes, before CI (Max,
+   you recommend an immediate merge, merge it yourself as soon as the local gate passes on its head (Max,
    2026-12-18); otherwise only on READY.
 5. **One merge, then look.** After each merge: the base branch tip is the merge commit
    (`gh api repos/OWNER/REPO/activity?ref=refs/heads/master` shows `pr_merge`, not `force_push`), then the next PR.
 
-## Never wait on CI by hand (Max, 2026-12-14)
+## Never wait by hand (Max, 2026-12-14)
 
-CI takes 3-9 minutes; the hours came from drafts (CI skips them) and from a session waiting instead of working.
-If you recommend an immediate merge, merge-self merges before CI and no loop is needed. Otherwise, once a
-PR's work is final: mark it ready, then start `queue_status.py OWNER/REPO <PR> --merge` as a BACKGROUND
-task and go on with other work. It merges on READY; exit 2 (red check, conflict) wakes the session, which fixes
-the root cause, pushes and starts it again. Do not push more work onto a PR while it waits: each push restarts CI.
+GitHub Actions starts no job on Max's account (2026-12-31): no check runs on GitHub, so the proof is the local gate
+(`python -B workshop/bench/verifyGHM.py`, or the repo's `ship.py gate`), which records the tree it passed on. Run it
+on the PR's head (merged with the base) here; the merge queue reads that record. If you recommend an immediate merge,
+merge-self merges once it passes and no loop is needed. Otherwise, once a PR's work is final and proved: mark it
+ready, then start `queue_status.py OWNER/REPO <PR> --merge` as a BACKGROUND task and go on with other work. It merges
+on READY; exit 2 (no proof, red check, conflict) wakes the session, which fixes the root cause, proves, pushes and
+starts it again.
 Repo auto-merge is off; this loop is the merge-on-green, started only for a PR a session chose to finish.
 
 ## Doing a turn
@@ -76,8 +79,8 @@ Repo auto-merge is off; this loop is the merge-on-green, started only for a PR a
    16 PRs merged cleanly on 2026-12-04; in sequence, 9 of 16 did. Fix a "(after #N)" conflict on the
    later PR's branch once #N is merged; a "(with the base)" one now.
 7. A board Max can open: `--board <file>` writes the table as Markdown.
-8. CI: `.github/workflows/ci.yml` cancels a branch's superseded run, and runs a draft PR on Ubuntu with one
-   Python only: keep a PR a draft until it is final, so it does not queue behind the few macOS runners.
+8. No CI on GitHub (no Actions, 2026-12-31): Windows is proved on Max's PC (`verifyGHM.py --full`), a Mac only by
+   `workshop/bench/pocketmacGHM.py changed`.
 9. A batch, proven before any merge: `merge_conductor.py OWNER/REPO <PRs in order> --final <PRs whose own session
    or Max said final> --forbid <text> [--replaces OLD=NEW] [--map-check]`. Plan only: board, gate (MERGE / SPLIT /
    WAIT), in-memory replay of the MERGE PRs in order (rescanned for --forbid), and line coverage for each PR to

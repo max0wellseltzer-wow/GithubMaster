@@ -4,8 +4,9 @@ Usage: python ci_triage.py OWNER/REPO#N      (or a PR URL)
        python ci_triage.py --selftest
 
 Classes, in the order they are tested (each was met on GithubMaster or brain PRs, 2026-12-04):
-  NEVER RAN     cancelled with no runner and no step: a runner shortage, not code. One `rerun-failed-jobs`, no more
-                (#226: both macOS jobs waited 35 min unassigned; the rerun passed).
+  NEVER RAN     cancelled with no runner and no step: a runner shortage, not code. On Max's account Actions starts
+                nothing since 2026-12-31 (billing): no rerun, prove the PR locally (verifyGHM). On a repo whose
+                Actions run: one `rerun-failed-jobs`, no more (#226: both macOS jobs waited 35 min; the rerun passed).
   RED ON BASE   the same check is red on the base branch's head too, and every failing line of this PR's log is in the
                 base's log: not this PR's. Say so once; port a fix if one exists. A failing line the base does not
                 have is this PR's own (one job holds 900 selftests): it gets a class below, and the line is printed.
@@ -78,7 +79,9 @@ def classify(run, job, base_red, others_green, own=None):
 
 
 ADVICE = {
-    "NEVER RAN": "no runner was assigned; rerun once: gh api -X POST repos/{repo}/actions/runs/{run_id}/rerun-failed-jobs",
+    "NEVER RAN": "no runner was assigned. Max's repos (Actions off since 2026-12-31): do not rerun, prove it locally "
+                 "(GithubMaster: python -B workshop/bench/verifyGHM.py). Elsewhere, rerun once: "
+                 "gh api -X POST repos/{repo}/actions/runs/{run_id}/rerun-failed-jobs",
     "RED ON BASE": "red on {base} too; not this PR's: say so once on the PR",
     "EXTERNAL": "a service outside Actions; check whether the diff touches what it builds, then say so once",
     "MACOS ONLY": "suspect /var vs /private/var: rerun the failing test on Linux with TMPDIR set to a symlinked folder",

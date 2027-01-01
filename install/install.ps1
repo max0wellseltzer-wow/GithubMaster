@@ -14,11 +14,14 @@
 # Settings, as environment variables set first ($env:GHM_TOOLS = "1"):
 #   GHM_SOURCE   what to install (default: this repository's main branch). A folder works too.
 #   GHM_TOOLS    "1": also install every program the pieces run (rtk, graphify, claude, Obsidian...)
+#   GHM_NO_SHELL_EDIT "1": do not add uv's tool folder to the user PATH (the install proof sets it: a test
+#                install leaves the real PATH alone)
 # No administrator rights are needed.
 
 $ErrorActionPreference = "Stop"
 $Source = if ($env:GHM_SOURCE) { $env:GHM_SOURCE } else { "git+https://github.com/max0wellseltzer-wow/GithubMaster" }
-$Bin = Join-Path $HOME ".local\bin"
+# uv puts ghm in UV_TOOL_BIN_DIR when that is set (the install proof points it into a throwaway home)
+$Bin = if ($env:UV_TOOL_BIN_DIR) { $env:UV_TOOL_BIN_DIR } else { Join-Path $HOME ".local\bin" }
 
 function Say([string]$Text) { Write-Host "==> $Text" -ForegroundColor Cyan }
 function Fail([string]$Text) { Write-Host "GithubMaster install stopped: $Text" -ForegroundColor Red; throw $Text }
@@ -71,7 +74,7 @@ if (-not (Python-Ok)) {
 Say "4/5 ghm"
 uv tool install --force --python (Get-Command python).Source $Source
 if ($LASTEXITCODE -ne 0) { Fail "uv could not install GithubMaster from $Source" }
-uv tool update-shell 2>$null | Out-Null
+if ($env:GHM_NO_SHELL_EDIT -ne "1") { uv tool update-shell 2>$null | Out-Null }   # "1": leave the user PATH as it is
 Refresh-Path
 if (-not (Have ghm)) { Fail "ghm was installed but is not on PATH yet. Open a new terminal and run this again." }
 

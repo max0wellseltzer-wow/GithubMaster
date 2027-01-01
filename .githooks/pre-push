@@ -1,5 +1,7 @@
 #!/bin/sh
 # Refuse a push that carries an email address retired from this repo's history (loadout/pushcheckGHM.py).
-# Also refuses a pushed merge commit that lost files the other parent changed (lossy merge, 2026-12-18).
-# Checks only the commits the remote does not have yet. Switched on with the other hooks: git config core.hooksPath .githooks
+# Also refuses a pushed merge commit that lost files the other parent changed (lossy merge, 2026-12-18), a branch tip
+# whose files no local `python -B workshop/bench/verifyGHM.py` proved, and commits that change CLAUDE.md: the jobs
+# GitHub Actions no longer runs (2026-12-31). Checks only the commits the remote does not have yet.
+# Switched on with the other hooks: git config core.hooksPath .githooks
 exec python -S -B loadout/pushcheckGHM.py "$@"

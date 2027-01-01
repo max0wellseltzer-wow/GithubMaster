@@ -23,10 +23,12 @@ watch     after a merge: main's checks at the merge commit. Green closes the tic
           failure, `revert: "pr"` (default) asks the owner to merge it. A check that did not run (cancelled, waiting
           for an approval, stale) is neither: nothing is reverted and the ticket stays open. One no runner took is re-run
           once (the same one re-run a flake gets); else the owner is told once which checks, and main is still watched.
-          No check within `watch_minutes` closes the ticket and says main was not proved.
-A PR opened with the workflow's own token starts no workflow (GitHub's rule), so when the recipe names
-`ci.dispatch` (a workflow file with `workflow_dispatch`), it is started on the branch after each push and on the
-trunk after a merge. Never force-pushes; never pushes to the trunk: a revert is a PR like any other change.
+          No check on main within `watch_minutes` (GitHub Actions starts none on Max's account since 2026-12-31): main
+          is green when the merge commit holds exactly the files the factory's own proof ran on (the base had not
+          moved), and the ticket closes. Otherwise main was not proved: the owner is told to run
+          `factory_recipe.py prove` on it, and the ticket stays open. Land never runs the checks itself: they run the
+          worker's code, and land holds the GitHub token. Nothing here starts a workflow.
+Never force-pushes; never pushes to the trunk: a revert is a PR like any other change.
 Cost: 0 model calls of its own (ship.look asks the small model once for a red job: flake or real).
 """
 from __future__ import annotations
@@ -59,12 +61,6 @@ def wait(job, question: str, said: str = "") -> None:
     """Hand the job to the owner: the stage, and one comment that says what is asked of them."""
     job.add("asked", question=question)
     job.tell(said or f"**The factory needs you on this one** (nothing runs, and nothing is billed, until you answer here):\n\n> {question}")
-
-
-def kick(ship, top: Path, recipe: dict, ref: str) -> None:
-    name = recipe["ci"]["dispatch"]
-    if name:
-        ship.api(f"repos/{'/'.join(ship.slug(top))}/actions/workflows/{name}/dispatches", "-f", f"ref={ref}", method="POST")
 
 
 def keep(ship, top: Path, branch: str) -> str:
@@ -128,7 +124,6 @@ def deliver(job, top: Path, result: dict) -> str:
         wait(job, f"the proved branch `{branch}` could not be delivered: {stop}")
         return "stopped"
     job.add("landed", pr=pr["number"], url=pr.get("html_url", ""), sha=proof["sha"], risk=result["risk"][0])
-    kick(ship, top, recipe_mod.load(top), branch)
     return "landed"
 
 
@@ -142,7 +137,6 @@ def look(job, top: Path) -> str:
         return "waiting"                                     # GitHub did not answer: the next plan looks again
     if pr.get("merged"):
         job.add("merged", sha=pr.get("merge_commit_sha") or "", by=(pr.get("merged_by") or {}).get("login", ""))
-        kick(ship, top, recipe, factory.trunk(top))
         return "merged"
     if pr.get("state") == "closed":
         wait(job, f"PR #{state['pr']} was closed without a merge. Say what should change and it gets another run, or `/factory stop`.")
@@ -183,7 +177,6 @@ def look(job, top: Path) -> str:
                         f"merge_method={recipe['merge']['method']}", method="PUT") or {}
         if made.get("merged"):
             job.add("merged", sha=made.get("sha", ""), by="factory")
-            kick(ship, top, recipe, factory.trunk(top))
             return "merged"
         blocks = ["GitHub refused the merge (a branch rule, or the head moved)"]
     if any(e.get("ev") == "ci" and e.get("state") == "green" and e.get("sha") == head for e in job.events):
@@ -220,7 +213,6 @@ def revert(job, top: Path, sha: str, detail: str) -> str:
             job.add("reverted", pr=pr["number"], why=f"main went red after the merge and it was reverted (PR #{pr['number']}): {detail}")
             job.tell(f"**Main went red after the merge, so it was taken out again** (PR #{pr['number']}).\n\n> {detail}\n\n"
                      "The job goes back to a run with that failure.")
-            kick(ship, top, recipe, trunk)
             return "reverted"
     wait(job, f"main went red after PR #{state['pr']} merged ({detail}). The revert is PR #{pr['number']}: merge it (or fix main "
               "another way), then answer here and the job goes on with the failure as its brief.")
@@ -234,8 +226,9 @@ def unproved(job, sha: str, detail: str) -> str:
     if not any(e.get("ev") == "main" and e.get("state") == "unrun" and e.get("sha") == sha and e.get("detail") == detail for e in job.events):
         job.add("main", state="unrun", sha=sha, detail=detail)
         job.tell(f"**Main is not proved.** Merged as `{sha[:10]}`, but {detail}. That says nothing against the change, so nothing was "
-                 "reverted, and this ticket stays open. Re-run the check(s) on GitHub: the factory closes the ticket when main is "
-                 "green. `/factory stop` ends the watch without that.")
+                 "reverted, and this ticket stays open. Run the recipe's checks on main (`python .claude/hooks/factory_recipe.py "
+                 "prove` in a checkout of it), or re-run the check(s) where the repo's CI runs: the factory closes the ticket when "
+                 "main is green. `/factory stop` ends the watch without that.")
     return "unrun"
 
 
@@ -278,6 +271,18 @@ def watch(job, top: Path) -> str:
         job.tell(f"**Done.** Merged as `{sha[:10]}`, and main's {len(runs)} check(s) are green there.")
         job.add("closed")
         return "green"
+    if late and not runs:                   # no CI at all: the factory's own proof speaks for main when the files are the same
+        proof = next((e.get("sha", "") for e in reversed(job.events) if e.get("ev") == "proved" and e.get("ok")), "")
+        ship.git(top, "fetch", "-q", "origin", factory.trunk(top))
+        tree = lambda ref: ship.git(top, "rev-parse", "-q", "--verify", f"{ref}^{{tree}}").stdout.strip() if ref else ""  # noqa: E731
+        if sha and proof and tree(sha) and tree(sha) == tree(proof):
+            job.add("main", state="green", sha=sha, detail="no CI; main holds exactly the proved files")
+            job.tell(f"**Done.** Merged as `{sha[:10]}`. No CI ran on main, but main holds exactly the files the factory proved "
+                     f"at `{proof[:10]}`, so that proof is main's.")
+            job.add("closed")
+            return "green"
+        return unproved(job, sha, f"no check ran on main within {recipe['watch_minutes']} minutes, and main holds other files "
+                                  "than the factory proved (the base moved on)")
     if late:
         job.add("main", state="unwatched", sha=sha)
         job.tell(f"**Merged** as `{sha[:10]}`. No check finished on main within {recipe['watch_minutes']} minutes, so main was not "
@@ -427,7 +432,7 @@ def selftest() -> int:
         (top / ".claude").mkdir()
         check = f'"{sys.executable}" -c "import vote"'
         recipe_file = top / ".claude" / "factory.json"
-        recipe_file.write_text(json.dumps({"checks": {"tests": check}, "merge": {"auto": "low"}, "revert": "merge", "ci": {"dispatch": "ci.yml"}}), encoding="utf-8")
+        recipe_file.write_text(json.dumps({"checks": {"tests": check}, "merge": {"auto": "low"}, "revert": "merge"}), encoding="utf-8")
         git("add", ".claude/factory.json")
         git("commit", "-q", "-m", "base")
         git("remote", "add", "origin", str(origin))
@@ -464,7 +469,7 @@ def selftest() -> int:
             pr = hub.prs.get(1) or {"body": "", "head": {"sha": ""}}
             bad += ["the PR does not carry the proof for its head commit"] * (not recipe_mod.vouched(pr["body"], pr["head"]["sha"]) or "Risk: LOW" not in pr["body"])
             bad += ["the PR closes the issue by itself (main must be watched first)"] * ("closes #" in pr["body"].lower() or "Refs #1" not in pr["body"])
-            bad += ["CI was not started on the branch"] * (not any("workflows/ci.yml/dispatches" in line for line in hub.said))
+            bad += ["a workflow was started (Actions runs nothing)"] * any("/dispatches" in line for line in hub.said)
             # no check yet: wait. A red check: back to a run with what failed.
             bad += ["a PR with no checks yet was not waited on"] * (look(job, top) != "waiting")
             clock[0] += (NO_CI + 1) * 60                      # no CI ever came: the owner's to merge, never the factory's

@@ -398,9 +398,7 @@ def readme(plugin: str, built: dict | None = None) -> str:
             what = pattern.sub(plain, what)
         when = ", ".join(dict.fromkeys(EVENT.get(e, e) for e in hooks))
         rows.append(f"| {line.split()[0].rsplit('/', 1)[-1]} | {when} | {what.replace('|', '/')} |")
-    return (f"# {plugin}\n\n[![ci](https://github.com/{OWNER}/{plugin}/actions/workflows/ci.yml/badge.svg)]"
-            f"(https://github.com/{OWNER}/{plugin}/actions/workflows/ci.yml) ![license: MIT](https://img.shields.io/"
-            f"badge/license-MIT-blue.svg)\n\n{about(plugin)}\n\nNo fixed context cost: every part is a "
+    return (f"# {plugin}\n\n![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)\n\n{about(plugin)}\n\nNo fixed context cost: every part is a "
             "hook, run by Claude Code on your machine; a hook adds text to the session only when it has something to "
             "say. Standard-library Python 3 only; no network.\n\n## Install\n\nIn Claude Code, type these two "
             "commands, one after the other:\n\n"
@@ -410,12 +408,13 @@ def readme(plugin: str, built: dict | None = None) -> str:
             "and `git`. Works on Windows (in Git Bash, which Claude Code runs hooks in), macOS and Linux. With no "
             "working Python, the first session says how to install it, and the hooks stay off.\n\n"
             "## What it does\n\n| Hook | When | What |\n|---|---|---|\n" + "\n".join(rows) + "\n\n"
-            "Each script's docstring is its documentation; each runs `python <script> --selftest`.\n\n"
+            "Each script's docstring is its documentation; each runs `python <script> --selftest`, and `sh test.sh` "
+            "runs them all (in Git Bash on Windows).\n\n"
             + (f"## Fast mode (automatic)\n\nWhen your machine has a C++ compiler (`c++`, `g++` or `clang++`), the "
             f"first session builds `ghm`, a native program, in the background. {len(ported(plugin, built))} of these hooks "
             "are in it; each then runs in about 6 ms in "
-            "place of about 45 ms for Python, with the same answers: `loadout/plugins/native/parity.py` proves it, "
-            "in CI on Linux, macOS and Windows. With no compiler, or until the build is done, every hook runs as "
+            "place of about 45 ms for Python, with the same answers: `loadout/plugins/native/parity.py` proves it "
+            "(`sh test.sh` runs it). With no compiler, or until the build is done, every hook runs as "
             "Python. `sh loadout/plugins/run.sh --native` shows what is native; `GHM_NATIVE=0` turns it off. See "
             "`loadout/plugins/native/README.md`.\n\n" if ported(plugin, built) else "")
             + "## Data\n\nThe hooks read the event Claude Code gives them, the repo and, for some, the session's "
@@ -425,56 +424,29 @@ def readme(plugin: str, built: dict | None = None) -> str:
 
 
 def public_files(plugin: str, tested: list) -> dict:
-    """The public repo's own files: line ends kept LF (sh fails on CRLF), its CI, its changelog."""
-    selftests = "\n".join(f"          python -S -B {rel} --selftest" for rel in tested)
-    native = """      - name: the native program gives the same answers as the Python hooks
-        run: |
-          case "$RUNNER_OS" in
-            Windows) g++ -O2 -std=c++17 -Wall -Wextra -Werror -static -o ghm.exe loadout/plugins/native/*.cpp ;;
-            *) c++ -O2 -std=c++17 -Wall -Wextra -Werror -o ghm loadout/plugins/native/*.cpp ;;
-          esac
-          python -B loadout/plugins/native/parity.py --exe "$PWD/ghm$([ "$RUNNER_OS" = Windows ] && echo .exe)"
-""" if ported(plugin) else ""
-    ci = f"""# {plugin}'s proof on every push, on Linux, macOS and Windows (Git Bash, which Claude Code runs hooks in):
+    """The public repo's own files: line ends kept LF (sh fails on CRLF), its test script, its changelog. The test runs
+    on the machine that has the repo, not on GitHub Actions (none: 2026-12-31)."""
+    selftests = "\n".join(f"python -S -B {rel} --selftest" for rel in tested)
+    native = ("""c++ -O2 -std=c++17 -Wall -Wextra -Werror -o "$tmp/ghm" loadout/plugins/native/*.cpp 2>/dev/null ||
+  g++ -O2 -std=c++17 -Wall -Wextra -Werror -static -o "$tmp/ghm" loadout/plugins/native/*.cpp
+python -B loadout/plugins/native/parity.py --exe "$tmp/ghm"
+""" if ported(plugin) else "")
+    ci = f"""#!/bin/sh
+# {plugin}'s proof, run here before a push (Linux, macOS, or Git Bash on Windows, which Claude Code runs hooks in):
 # each hook's selftest{", then the native program built and checked against the Python hooks" if native else ""}.
-name: ci
-on: [push, pull_request, workflow_dispatch]
-permissions:
-  contents: read
-jobs:
-  test:
-    runs-on: ${{{{ matrix.os }}}}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        python: ["3.9", "3.13"]
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{{{ matrix.python }}}}
-      - name: git identity for the selftests that commit
-        run: |
-          git config --global user.name ci
-          git config --global user.email ci@example.invalid
-          git config --global init.defaultBranch main
-      - name: every hook's selftest
-        run: |
-          set -e
+#   sh test.sh
+set -e
+cd "$(dirname "$0")"
+command -v python >/dev/null 2>&1 || python() {{ python3 "$@"; }}
 {selftests}
-{native}"""
+{('tmp=$(mktemp -d)' + chr(10) + native) if native else ""}echo "{plugin.upper()} TESTS PASS"
+"""
     changelog = (f"# Changelog\n\n## 1.0.0\n\nFirst public release of {plugin}, exported from GithubMaster.\n\n"
                  "- Every hook as a standard-library Python 3.9+ script, with its own selftest.\n"
                  "- `run.sh` finds a working Python on Windows, macOS and Linux, and says how to install one when "
                  "there is none.\n" + ("- Fast mode: a C++ build of the hooks, made in the background when a "
                  "compiler is there, checked against the Python hooks by `parity.py`.\n" if native else ""))
-    return {".gitattributes": "* text=auto eol=lf\n*.png binary\n", ".github/workflows/ci.yml": ci,
+    return {".gitattributes": "* text=auto eol=lf\n*.png binary\n", "test.sh": ci,
             "CHANGELOG.md": changelog}
 
 

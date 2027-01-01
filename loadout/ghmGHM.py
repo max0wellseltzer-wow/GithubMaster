@@ -602,7 +602,8 @@ def update(argv: list, system: str | None = None, launch=None) -> int:
 def stand_ins(folder: Path) -> str:
     """PATH with a do-nothing stand-in, last, for each program the pieces run (rtk, graphify...). A piece's installer
     refuses when its program is missing, but only looks for it; a rehearsal must write what the real install wrote
-    even on a PC that has since lost the program. A real program earlier on PATH still wins."""
+    even on a PC that has since lost the program. A real program earlier on PATH still wins. doctorGHM.real_program
+    knows these bytes (STAND_INS): change one, change both."""
     folder.mkdir(parents=True, exist_ok=True)
     for name in ready_tool().PROGRAMS:
         if name in ("python", "git"):

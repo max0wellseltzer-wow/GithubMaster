@@ -1,6 +1,6 @@
 # ghm-guide
 
-[![ci](https://github.com/max0wellseltzer-wow/ghm-guide/actions/workflows/ci.yml/badge.svg)](https://github.com/max0wellseltzer-wow/ghm-guide/actions/workflows/ci.yml) ![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
+![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
 GithubMaster's session rhythm as hooks in any repo: numbered steps for how-to prompts, words explained, a frustrated owner noticed; one goal, a time box, savepoint nudges and usage warnings; and each session picks up where the last ended (new commits, new TODOs, a resume note, dated notes, the last prompts).
 
@@ -25,7 +25,7 @@ Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows 
 | guide.terms | at each prompt | Words the README defines in its `/ Word / Means /` tables are explained when a prompt uses them |
 | watch.mood | at each prompt | When the owner sounds frustrated or repeats a prompt, the session is told to stop, restate and change approach |
 | goal.line | at each prompt, at start, before a compaction | Give each session one goal, said once when it is set and again after a compaction, never on every prompt |
-| timebox.minutes | at each prompt | `timebox: <minutes>` limits a session's time; after it, every prompt says to wrap up |
+| timebox.minutes | at each prompt, after a tool | `timebox: <minutes>` limits a session's time; after it, Claude is told to wrap up |
 | breath.commit | at stop | After 8 turns with uncommitted changes and no commit, the session is told to commit a savepoint |
 | budget.window | at each prompt | Tell a session, once, when this PC's five-hour usage window is near its own largest, and when it resets |
 | budget.price | at each prompt | A price tag on a task before it starts: what like tasks cost this repo's sessions before, when that was a lot |
@@ -38,11 +38,11 @@ Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows 
 | watch.merge | at stop, at each prompt | The owner is told, from code, when the session's PR can be merged, and what the merge ships |
 | watch.ci | at start | At session start, why CI failed on HEAD, in one line, once per reason |
 
-Each script's docstring is its documentation; each runs `python <script> --selftest`.
+Each script's docstring is its documentation; each runs `python <script> --selftest`, and `sh test.sh` runs them all (in Git Bash on Windows).
 
 ## Fast mode (automatic)
 
-When your machine has a C++ compiler (`c++`, `g++` or `clang++`), the first session builds `ghm`, a native program, in the background. 9 of these hooks are in it; each then runs in about 6 ms in place of about 45 ms for Python, with the same answers: `loadout/plugins/native/parity.py` proves it, in CI on Linux, macOS and Windows. With no compiler, or until the build is done, every hook runs as Python. `sh loadout/plugins/run.sh --native` shows what is native; `GHM_NATIVE=0` turns it off. See `loadout/plugins/native/README.md`.
+When your machine has a C++ compiler (`c++`, `g++` or `clang++`), the first session builds `ghm`, a native program, in the background. 9 of these hooks are in it; each then runs in about 6 ms in place of about 45 ms for Python, with the same answers: `loadout/plugins/native/parity.py` proves it (`sh test.sh` runs it). With no compiler, or until the build is done, every hook runs as Python. `sh loadout/plugins/run.sh --native` shows what is native; `GHM_NATIVE=0` turns it off. See `loadout/plugins/native/README.md`.
 
 ## Data
 

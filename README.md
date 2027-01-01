@@ -118,9 +118,8 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | `cloud-environment/` | versioned copies of what lives outside git: the Claude cloud environments and the scheduled tasks. `record.py` adds a version only when something changed; old ones are never edited |
 | `install/` | the one-line installers for every system and the cloud setup script |
 | `apps/` | GithubMaster outside a terminal: desktop app, phone dashboard, VS Code extension, Claude Code plugins (ghm, caveman) |
-| `.github/workflows/` | CI on Windows, macOS and Linux, and the release that builds every download |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
-| `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
+| `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section). No GitHub Actions: the gate runs at each commit, `verifyGHM.py` before each push (pre-push refuses a branch it did not prove), `verifyGHM.py --full` on Max's PC for Windows, and `workshop/build/releaseGHM.py` makes a release |
 | `.claude/workflows/` | saved Workflow-tool scripts. `githubmaster` designs new workflows from a ramble (plan first, then written, linted, dry-run and stranger-tested); `ramble-forge` turns a ramble into one piece; `branch-sieve` (githubmaster's first design) reviews a branch against the house rules before a PR. The Workflow tool is denied in this repo since 2026-12-04 (it was 44,473 bytes of every cloud session's start), so none of these runs until `python loadout/kits/limit/tools/tools.lean/install.py . --keep Workflow` is run and a new session is started; taking its line out of `config/tools-kept.txt` and running the piece again cuts it back |
 | `LICENSE` | MIT, copyright THESLOPCompiler. The repository stays private until Max makes it public; the license applies from then |
 | `.claude-plugin/` | the manifests that make this repo a Claude Code plugin marketplace (`ghm-lean`, `ghm-guard`, `ghm-find`, `ghm-guide`). Written by `loadout/plugins/pluginGHM.py build`; never edited by hand |

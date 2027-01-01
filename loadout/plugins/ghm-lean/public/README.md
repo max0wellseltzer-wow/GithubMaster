@@ -1,6 +1,6 @@
 # ghm-lean
 
-[![ci](https://github.com/max0wellseltzer-wow/ghm-lean/actions/workflows/ci.yml/badge.svg)](https://github.com/max0wellseltzer-wow/ghm-lean/actions/workflows/ci.yml) ![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
+![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
 GithubMaster's savers and catches as hooks in any repo: shorter output, a state packet and compaction that keep the work, a warm cache, tests without a turn, what was not found, and the orbit checks (swallowed hook errors, apology loops, claimed files, unbacked test claims, the way back after a destructive command, a question left unanswered, a long silence, stray __pycache__).
 
@@ -42,11 +42,11 @@ Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows 
 | sweep.hookfiles | at stop, at start | Files hooks write under .claude/ stop showing in `git status` |
 | docs.commands | after a tool | A command written in a .md file is checked when the file is written |
 
-Each script's docstring is its documentation; each runs `python <script> --selftest`.
+Each script's docstring is its documentation; each runs `python <script> --selftest`, and `sh test.sh` runs them all (in Git Bash on Windows).
 
 ## Fast mode (automatic)
 
-When your machine has a C++ compiler (`c++`, `g++` or `clang++`), the first session builds `ghm`, a native program, in the background. 3 of these hooks are in it; each then runs in about 6 ms in place of about 45 ms for Python, with the same answers: `loadout/plugins/native/parity.py` proves it, in CI on Linux, macOS and Windows. With no compiler, or until the build is done, every hook runs as Python. `sh loadout/plugins/run.sh --native` shows what is native; `GHM_NATIVE=0` turns it off. See `loadout/plugins/native/README.md`.
+When your machine has a C++ compiler (`c++`, `g++` or `clang++`), the first session builds `ghm`, a native program, in the background. 3 of these hooks are in it; each then runs in about 6 ms in place of about 45 ms for Python, with the same answers: `loadout/plugins/native/parity.py` proves it (`sh test.sh` runs it). With no compiler, or until the build is done, every hook runs as Python. `sh loadout/plugins/run.sh --native` shows what is native; `GHM_NATIVE=0` turns it off. See `loadout/plugins/native/README.md`.
 
 ## Data
 

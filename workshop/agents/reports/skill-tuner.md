@@ -49,7 +49,7 @@ None.
 
 ## What happens to the work
 
-- `.github/workflows/agents.yml` has a step that commits leftover changes, pushes the branch and opens a draft PR with this report.
+- `agentsGHM.py launch` (`keep_work`, once `.github/workflows/agents.yml`) commits leftover changes, pushes the branch after verifyGHM and opens a draft PR with this report.
 - It commits through the same gate. If the failing selftest repeats there, the commit is refused, and the changes are only in the run's artifact `agent-skill-tuner`, file `skill-tuner-uncommitted.diff`, kept 30 days.
 - That diff leaves out the two new `references/when.md` files. Their text is the removed `description:` line of `pixelfx` and `flow-blocks` in the same diff.
 - I have not seen that step run.

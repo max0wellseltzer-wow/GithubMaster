@@ -187,7 +187,6 @@
 ["tools.unused", "limit", "", "Deny the tools this repo's own sessions are offered and never call: the list comes from its transcripts, not from a fixed list.", "prog", "Tool diet", [], "", []],
 ["wip.cap", "limit", "2", "Too many uncommitted files, no new file is touched.", "live", "Finish first", [], "", [], [[2], [], 0, 0, 0]],
 ["bridge.deck", "loom", "", "GHM's clinic findings, memory notes, pulse and rejected ledger sent to Deck once each, dry-run by default.", "prog", "", [], "", []],
-["factory.actions", "loom", "", "The factory on GitHub Actions: one workflow wakes on a label, a comment, a finished check or a clock, plans with write access, and runs each job where no write token exists.", "prog", "", [], "", []],
 ["factory.land", "loom", "", "The factory's delivery: a proved branch becomes a PR, red checks send the job back, a green low-risk PR merges, and a merge that turns main red is reverted by a PR.", "prog", "", [], "", []],
 ["factory.line", "loom", "", "The ticket line: a GitHub issue labelled factory becomes a job whose every step is an event in an append-only ledger on the issue, and one pure function says what happens next.", "prog", "", [], "", []],
 ["factory.recipe", "loom", "", "The factory's recipe: one file per repo names the checks that code (never the worker) runs after every run, and grades each change low or high risk before anything may merge.", "prog", "", [], "", []],

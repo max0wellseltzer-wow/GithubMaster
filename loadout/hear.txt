@@ -355,7 +355,6 @@ say | spend.attrib | which folder eats my tokens
 say | subagents.lean | helpers cost too much to start, cheap small helpers
 say | switchboard.base | one switch for every hook, turn single hooks on and off
 say | tools.cloudcut | cloud session starts too big
-say | factory.actions | run tickets on github actions, label an issue and have it built
 say | factory.land | open the pull request and merge it when green, land finished work
 say | factory.recipe | which checks must a ticket pass, what counts as high risk
 say | factory.work | let a ticket be built by itself, do an issue without me
@@ -662,7 +661,7 @@ held | stop wasting calls | loop.repeat; tools.codemode; paidfuse.fuse; reads.se
 held | close the 16 charts | none
 held | fix the beeper latch so it stops flapping on and off | none
 held | send it as an image to save tokens | skills.lang; skills.forced
-held | run this in the cloud | ghm nightshift; ghm away; factory.actions; doctor.cloud
+held | run this in the cloud | ghm nightshift; ghm away; doctor.cloud
 held | add integration tests to existing code | none
 held | explain how to copy like I don't already know how to do it | guide.steps; caveman.steps; guide.pc; guide.learn
 held | the first request after the silence | budget.tide; cache.handoff; cache.keep; cache.probe

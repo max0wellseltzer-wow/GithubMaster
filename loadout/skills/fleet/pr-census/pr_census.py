@@ -3,7 +3,11 @@
     python pr_census.py OWNER/REPO [--base BRANCH]   # default: the repo's default branch [--live-hours 2]
     python pr_census.py --selftest
 
-Reads only (gh api, REST). Born 2026-12-15: "which of our sessions are basically done?" was answered by hand from
+A PR with no check runs (GitHub Actions starts nothing on Max's account since 2026-12-31) is judged by the local proof
+instead: the proof record verifyGHM (or ship.py gate) writes in this clone (hookkit.proved, matched by the head's tree).
+Proved: DONE; not proved, or the head is not in this clone: ONE MORE PASS, to run the gate. Run it inside a clone of
+the repo, fetched, for that look to see anything.
+Reads only (gh api, REST, and this clone's git). Born 2026-12-15: "which of our sessions are basically done?" was answered by hand from
 merge state, commits behind the base, check runs and the age of the branch tip; this does the same in one call.
 """
 
@@ -16,6 +20,7 @@ import json
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 
 def gh(path: str):
@@ -34,7 +39,7 @@ def classify(pr: dict, live_hours: float = 2.0) -> tuple[str, str]:
     checks, behind, state, age = pr["checks"], pr["behind"], pr["state"], pr["tip_hours"]
     red = checks.get("failure", 0) + checks.get("cancelled", 0) + checks.get("timed_out", 0)
     running = checks.get("in_progress", 0) + checks.get("queued", 0)
-    never = set(checks) == {"skipped"} if checks else pr.get("ci", True)      # all skipped: nothing was tested
+    never = set(checks) == {"skipped"} if checks else not pr.get("proved")   # all skipped, or none and no local proof
     if state == "dirty":     # a conflict wins over age: a fresh PR that cannot merge is not LIVE (GithubMaster #441, 2026-12-19)
         young = f" (tip is {age:.1f} h old: ask its session first)" if age < live_hours else ""
         return "STALE", "conflicts with the base: merge the base in (a worktree, keep both sides' value), verify, push; or close if superseded" + young
@@ -46,23 +51,31 @@ def classify(pr: dict, live_hours: float = 2.0) -> tuple[str, str]:
         why = f"{red} red check(s)" if red else f"{behind} behind"
         return "ONE MORE PASS", f"{why}: merge the base in, or fix the red check's root cause" + "; no checks ran on this commit" * never
     if never:
-        return "ONE MORE PASS", "no checks ran on this commit: waiting starts none; look at the workflow's triggers, then push or reopen it"
+        return "ONE MORE PASS", ("no checks ran on this commit and no local proof of its head: run the gate on it (GithubMaster: "
+                                 "`python -B workshop/bench/verifyGHM.py`; elsewhere `ship.py gate`), then push; waiting starts nothing")
     if running:
         return "DONE", "checks still running: wait for them, then the readiness check" + (" (draft: mark ready)" if pr["draft"] else "")
-    return "DONE", "mark ready" if pr["draft"] else "ready: run the merge readiness check, then the owner merges"
+    proved = " (no GitHub check; its head is proved by the local gate)" if not checks else ""
+    return "DONE", ("mark ready" if pr["draft"] else "ready: run the merge readiness check, then the owner merges") + proved
+
+
+def local_proof(sha: str, top: str = ".") -> str:
+    """The line the local gate recorded for this commit's tree in this clone's proof record ("" when none, or when the
+    commit is not in this clone): hookkit.proved, read here so the skill needs no GHM checkout beside it."""
+    def git(*a):
+        done = subprocess.run(["git", "-C", top, *a], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        return done.stdout.strip() if done.returncode == 0 else ""
+    tree, common = git("rev-parse", "-q", "--verify", f"{sha}^{{tree}}"), git("rev-parse", "--git-common-dir")
+    record = Path(top, common, "info", "ghm-proved.txt") if common else None
+    if not tree or record is None or not record.is_file():
+        return ""
+    return next((line for line in reversed(record.read_text(encoding="utf-8", errors="replace").splitlines())
+                 if line.split(" ", 1)[0] == tree), "")
 
 
 def github_default_branch(repo: str) -> str:
     """The repo's own default branch (6 of Max's 7 repos use main, not master: 2026-12-19)."""
     return gh(f"repos/{repo}")["default_branch"]
-
-
-def has_workflows(repo: str) -> bool:
-    """Does the repo have checks to miss? Without a workflow, a PR with none is fine. No answer reads as yes: said, not hidden."""
-    try:
-        return bool(gh(f"repos/{repo}/actions/workflows")["total_count"])
-    except (SystemExit, KeyError, TypeError):
-        return True
 
 
 def facts(repo: str, number: int, base: str) -> dict:
@@ -78,7 +91,7 @@ def facts(repo: str, number: int, base: str) -> dict:
     hours = (dt.datetime.now(dt.timezone.utc) - when).total_seconds() / 3600
     return {"number": number, "title": pr["title"], "draft": pr["draft"], "state": pr.get("mergeable_state") or "unknown",
             "behind": cmp["behind_by"], "ahead": cmp["ahead_by"], "checks": checks, "tip_hours": hours,
-            "ci": bool(checks) or has_workflows(repo)}
+            "proved": bool(local_proof(sha)) if not checks else False}
 
 
 def selftest() -> int:
@@ -86,11 +99,13 @@ def selftest() -> int:
     cases = [({}, "DONE"), ({"draft": True}, "DONE"), ({"tip_hours": 0.5}, "LIVE"), ({"state": "dirty"}, "STALE"), ({"state": "dirty", "tip_hours": 0.5}, "STALE"),
              ({"behind": 300, "tip_hours": 100.0}, "STALE"), ({"behind": 71, "tip_hours": 12.0}, "ONE MORE PASS"), ({"behind": 3}, "ONE MORE PASS"), ({"checks": {"failure": 1, "success": 4}}, "ONE MORE PASS"),
              ({"checks": {"queued": 2, "success": 3}}, "DONE"),
-             ({"checks": {}}, "ONE MORE PASS"), ({"checks": {"skipped": 4}}, "ONE MORE PASS"), ({"checks": {}, "draft": True}, "ONE MORE PASS"), ({"checks": {}, "ci": False}, "DONE")]
+             ({"checks": {}}, "ONE MORE PASS"), ({"checks": {"skipped": 4}}, "ONE MORE PASS"), ({"checks": {}, "draft": True}, "ONE MORE PASS"), ({"checks": {}, "proved": True}, "DONE"), ({"checks": {}, "proved": False}, "ONE MORE PASS")]
     bad = [f"{change} gave {classify({**base, **change})[0]}, not {want}" for change, want in cases if classify({**base, **change})[0] != want]
     bad += ["a fresh conflicting PR is not told it conflicts"] * ("conflicts" not in classify({**base, "state": "dirty", "tip_hours": 0.5})[1])
     bad += ["a PR without checks is not told that none ran"] * any("no checks ran" not in classify({**base, "checks": {}, **more})[1]
                                                                     for more in ({}, {"behind": 3}))
+    bad += ["an unproved PR with no checks is not told to run the gate"] * ("verifyGHM" not in classify({**base, "checks": {}})[1])
+    bad += ["a commit not in this clone reads as proved"] * bool(local_proof("0" * 40))
     bad += ["a draft that is done is not told to mark ready"] * ("mark ready" not in classify({**base, "draft": True})[1])
     shown = io.StringIO()
     with contextlib.redirect_stdout(shown):

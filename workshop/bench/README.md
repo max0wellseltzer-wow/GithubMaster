@@ -19,7 +19,6 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `provenGHM.py` | the self-test gate in seconds while you edit: `--quick` runs only the tests a change really reaches (each test's files are watched, none are guessed), names the long ones it left; `--why NAME`, `--touch FILE` |
 | `mutantsGHM.py` | does a selftest fail when the piece is wrong? Plants one small bug at a time and lists those no selftest sees; `--changed`: only in the lines you changed |
 | `pocketmacGHM.py` | what would only break on a Mac, found on Linux: `changed` runs the selftests you touched in a Linux dressed as a Mac |
-| `firesGHM.py` | many red runs on GitHub, how many causes? Biggest first, what waits for a machine, and `--mine BRANCH`: is this red mine or was it burning already |
 | `vaccineGHM.py --unplug [<stack>\|--all]` | pull the plug: each hook file of a stack emptied in turn, which dangers (the vaccine's and `crime.py`'s acted-out mistakes) then get through, and does the doctor see it |
 | `duelGHM.py [<stack>] [--fuzz N] [--seed N]` | a saboteur against the doctor: every change it can work out that disarms a guard and leaves the workspace looking healthy, made in a throwaway workspace; which ones `ghm doctor` does not name (about 5 minutes) |
 | `benchGHM.py` | proves every pair of pieces and every stack; regenerates `../maps/PIECES.md` and `STACKS.md` (the map is generated here and never committed); `--skill-evals` runs skill eval cases with and without the skill (rows to `skillevals.txt`), `--skill-evals-report` ranks them |

@@ -140,6 +140,23 @@ TYPED = re.compile(r"(?:ghm|git|python|graphify|uv|npm) ")       # how a remedy 
 BY_EYE = "by hand: the line says what"                          # the one remedy that names no command and no act
 
 
+STAND_INS = (b"#!/bin/sh\nexit 0\n", b"@exit /b 0\r\n")      # what ghmGHM.stand_ins writes: a program only in name
+
+
+def real_program(name: str) -> bool:
+    """`name` is on PATH and is not one of ghmGHM.stand_ins' do-nothing scripts. The start-budget proof lends those for
+    programs a PC lacks (hc, deck, obsidian); read as the real hc, they made every preset's start say a fault about
+    an unguarded hc, 220 bytes that no PC with or without hc is told (2027-01-01)."""
+    found = shutil.which(name)
+    if not found:
+        return False
+    try:
+        with open(found, "rb") as head:
+            return head.read(64) not in STAND_INS
+    except OSError:
+        return True
+
+
 def first_step(told: list[tuple[str, str]]) -> str:
     """Of (fault line, what mends it) pairs, the one thing to do next: a command to run before an act, and never BY_EYE's
     bare words, which sent a reader back to a list of seven (2026-12-26, `ghm` on GithubMaster itself): the line itself."""
@@ -773,7 +790,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     out += cloud_fault(repo) if itself else []        # the cloud setup is GithubMaster's own (cloudGHM.py)
     if "rtk_guard.py" in wired and not (shutil.which("rtk") and "rtk hook claude" in wired):
         out.append("tool        RTK is off: rtk is not installed, or `rtk hook claude` is not among the hooks")
-    if shutil.which("hc") and "herdr_guard.py" not in wired:
+    if real_program("hc") and "herdr_guard.py" not in wired:
         out.append("tool        herdr-core (hc) is on this PC and nothing here guards it: `hc exec` runs any command "
                    "unasked (guards/herdr/herdr.verbs)")
     graph = repo / "graphify-out" / "graph.json"
@@ -1392,6 +1409,18 @@ def selftest() -> int:
     fresh = occupied_says([" M README.md", "?? .claude/", "?? config/"])
     problems += ["pieces installed and never committed are told as another session's work, or with no commit command"] * (
         "ALREADY HOLDS" in fresh or "git add -A && git commit" not in fresh)
+    with tempfile.TemporaryDirectory() as lent:
+        for stub, body in (("ghm-stand-in-test", STAND_INS[0]), ("ghm-real-test", b"#!/bin/sh\necho real\n")):
+            (Path(lent) / stub).write_bytes(body)
+            (Path(lent) / stub).chmod(0o755)
+        path = os.environ.get("PATH", "")
+        os.environ["PATH"] = lent + os.pathsep + path
+        try:
+            problems += ["a stand-in was taken for the real program, or a real one for a stand-in"] * (
+                real_program("ghm-stand-in-test") or (os.name != "nt" and not real_program("ghm-real-test"))
+                or real_program("no-such-program-ghm"))
+        finally:
+            os.environ["PATH"] = path
     problems += ["settings_shape told a fault in good settings"] * bool(settings_shape(good))
     problems += ["settings_shape missed a key named twice"] * ("'SessionEnd' twice" not in "".join(settings_shape(two)))
     problems += ["settings_shape missed denied core tools"] * ("denies Grep, Task:" not in "".join(settings_shape(core)))

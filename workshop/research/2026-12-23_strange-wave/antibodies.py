@@ -61,8 +61,9 @@ def ruled(settings: dict, tool: str, given: dict) -> bool:
 
 
 def install(piece: Path, repo: Path, deep: int = 0) -> subprocess.CompletedProcess:
-    """Install a piece, and first the piece it says it needs, if it says so."""
-    done = subprocess.run([sys.executable, "-B", str(piece / "install.py"), str(repo)], capture_output=True, text=True, timeout=60,
+    """Install a piece, and first the piece it says it needs, if it says so. 300 s: graphify.base's install ran past
+    60 s on a cloud box at load 60 (2027-01-01), and verifyGHM's strain proof failed on the clock alone."""
+    done = subprocess.run([sys.executable, "-B", str(piece / "install.py"), str(repo)], capture_output=True, text=True, timeout=300,
                           cwd=repo, stdin=subprocess.DEVNULL)
     needs = re.search(r"needs ([\w.+-]+) installed first", done.stderr + done.stdout) if done.returncode else None
     first = next((p.parent for p in (ROOT / "loadout").glob(f"*/*/{needs.group(1)}/install.py")), None) or next(

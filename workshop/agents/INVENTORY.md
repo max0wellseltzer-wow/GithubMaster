@@ -14,7 +14,7 @@ catalogue skills and 52 repo skills, 15 workflows and 5 repo agents.
 | The front door | one command, its contract, plain-words search | ghmGHM, CONTRACT.md, hearGHM, goldenGHM, contractdiffGHM, apps/mcp | surface.unpinned, docs.dead_refs, finder.held_miss | door-keeper |
 | Skills | the catalogue, its listing and the installer | skillsGHM, loadout/skills, .claude/skills | skills.over_cap, skills.no_trigger | skill-tuner |
 | Workspace care | is a workspace alive, what hurts, fix and sync it | doctorGHM, the clinicians (acupuncturist to somnologist), nurseGHM, upstreamGHM, bisectGHM, gauntletGHM | fleet.faults, clinic.findings | fleet-keeper, clinic-rounds |
-| Many sessions and PRs | census, bring PRs level, fold branches | loadout/fleetGHM, firesGHM, claimGHM | prs.undecided, prs.conflicting | pr-lander |
+| Many sessions and PRs | census, bring PRs level, fold branches | loadout/fleetGHM, claimGHM | prs.undecided, prs.conflicting | pr-lander |
 | Notes for later sessions | undone work, Max's asks, handoffs, vaults | UNDONE.md, ASKED.md, memory/, handoffs/, workshop/vaults | undone.triage, undone.waits_max, asked.open | undone-sweeper |
 | Unattended work | nightly fix, issue-to-PR, owner's weekly page, capped runs | cloud-environment/nightshift, factory.line, weeklyGHM, awayGHM, workshop/lab | glue.unrouted | loom |
 | Cost and usage | what sessions spent and where | usageGHM, scoreGHM, pulseGHM, rhythmGHM, latestGHM | read by clinic-rounds | clinic-rounds |

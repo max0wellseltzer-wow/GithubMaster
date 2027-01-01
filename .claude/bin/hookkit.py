@@ -9,6 +9,9 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
     git(top, *args)                  git's stdout, "" on any failure
     load(top, name) / save(...)      a small JSON state file in the git folder: never tracked, one per worktree
     exclude(top, rel)                a state file kept in the checkout: listed once in the clone's .git/info/exclude
+    prove(top, by) / proved(top, r)  the local gate passed on the files as they are now (tracked or staged): their tree in the
+                                     clone's info/ghm-proved.txt / the line recorded for commit r's tree ("" if none).
+                                     GitHub Actions runs nothing (2026-12-31): this is the proof a push or merge reads
     context(event_name, text)        text added to what the session reads (SessionStart, UserPromptSubmit, ...)
     deny(text)                       a PreToolUse refusal, with the reason the session is shown
     block(text)                      Stop / PostToolUse: send the session back with the reason
@@ -50,6 +53,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 KITS = Path(__file__).resolve().parent     # where an installer finds this file to copy it
@@ -190,6 +194,55 @@ def git_path(top, name: str):
     linked worktree that is the main clone's .git/info/, not <git dir>/info/: git reads exclude only from there."""
     where = git(top, "rev-parse", "--git-path", name).strip()
     return (Path(where) if Path(where).is_absolute() else Path(top) / where) if where else None
+
+
+PROOF_LIST = "info/ghm-proved.txt"     # one line per tree a local gate passed on: "<tree> <utc time> <what passed>"
+
+
+def work_tree(top) -> str:
+    """The tree id of the checkout's files as they are now: every file git tracks or has staged, with its changes on
+    disk (untracked files left out, as a commit of them would leave them), written through a copy of the index, so
+    the real index is not touched. "" on any failure."""
+    with tempfile.TemporaryDirectory() as box:
+        index = Path(box) / "index"
+        top = Path(git(top, "rev-parse", "--show-toplevel").strip() or top)
+        real = git_path(top, "index")
+        try:
+            if real is not None and real.is_file():
+                shutil.copyfile(real, index)
+        except OSError:
+            return ""
+        git(top, "add", "-u", "--", ".", given={"GIT_INDEX_FILE": str(index)})
+        return git(top, "write-tree", given={"GIT_INDEX_FILE": str(index)}).strip()
+
+
+def prove(top, by: str) -> str:
+    """Record that `by` (the gate's command) passed on the checkout's files as they are now; the tree id, "" when it
+    could not be recorded. Kept in the clone's common git folder, so every worktree of the clone reads it."""
+    tree, where = work_tree(top), git_path(top, PROOF_LIST)
+    if not tree or where is None:
+        return ""
+    try:
+        old = where.read_text(encoding="utf-8").splitlines()[-499:] if where.is_file() else []
+        where.parent.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        where.write_text("\n".join(old + [f"{tree} {stamp} {' '.join(by.split())}"]) + "\n", encoding="utf-8")
+    except OSError:
+        return ""
+    return tree
+
+
+def proved(top, ref: str = "HEAD") -> str:
+    """The proof line recorded for the tree of commit `ref` (a sha, a branch), or "" when no local gate passed on
+    exactly those files (or the commit is not in this clone)."""
+    tree, where = git(top, "rev-parse", "-q", "--verify", f"{ref}^{{tree}}").strip(), git_path(top, PROOF_LIST)
+    if not tree or where is None or not where.is_file():
+        return ""
+    try:
+        return next((line for line in reversed(where.read_text(encoding="utf-8").splitlines())
+                     if line.split(" ", 1)[0] == tree), "")
+    except OSError:
+        return ""
 
 
 KEEP_LIST = "info/keep-uncommitted"
@@ -3130,6 +3183,22 @@ def selftest() -> int:
     bad += ["a start list and slots that nothing runs were read as hooks in force"] * (
         [r["command"] for r in hooks_in_force(top)] != ["python own.py"])
     bad += ["hooks_in_force of a folder with no settings is not []"] * (hooks_in_force(top / "none") != [])
+    # the local proof: recorded for the files as they are, read back for the commit that holds exactly them
+    proof = sandbox()
+    for k, v in (("user.email", "t@t"), ("user.name", "t"), ("commit.gpgsign", "false")):
+        git(proof, "config", k, v)
+    (proof / "new.py").write_text("x = 1\n", encoding="utf-8")
+    git(proof, "add", "new.py")
+    (proof / "stray.txt").write_text("untracked: not in the proof\n", encoding="utf-8")
+    bad += ["a tree with no proof read as proved"] * bool(proved(proof))
+    tree = prove(proof, "gate  --run")
+    bad += ["prove recorded nothing"] * (not tree)
+    bad += ["the proof was taken before the commit that holds its files"] * bool(proved(proof))
+    git(proof, "commit", "-q", "-m", "new")
+    bad += [f"the commit of the proved files is not proved: {proved(proof)!r}"] * (not proved(proof).endswith(" gate --run"))
+    (proof / "new.py").write_text("x = 2\n", encoding="utf-8")
+    git(proof, "commit", "-q", "-am", "changed")
+    bad += ["a commit with other files read as proved"] * bool(proved(proof))
     return report("HOOKKIT", bad)
 
 

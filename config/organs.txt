@@ -1,1 +1,2 @@
 # piece | function or past mistake -> path.py::function, or (let go) why. Asked by workshop/bench/donorsGHM.py when a piece is deleted.
+factory.actions | install -> (let go) it wrote a GitHub Actions workflow, and GitHub Actions starts no job here (Max, 2026-12-31); factory.py tick wakes the factory
