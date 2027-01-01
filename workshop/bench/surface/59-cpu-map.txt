@@ -3,6 +3,7 @@ guards    nothing on
 checks    nothing on
 find      nothing on
 guide     nothing on
+hive      nothing on
 limit     breath.ladder, cache.handoff
 loom      nothing on
 mirror    nothing on
