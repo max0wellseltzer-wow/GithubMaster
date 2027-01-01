@@ -1,6 +1,6 @@
 ---
 name: lever-multiplier-measured
-description: Run the same lever arithmetic, but accept a lever only when its saving has a measurement file behind it, so a combined figure can be quoted as measured. Use before quoting a combined saving for a preset or a stack. No session; refuses any lever without a source file.
+description: Accepts a saving lever only when a measurement file backs it, so a combined figure can be quoted as measured. Use before quoting a combined saving for a preset or stack. Refuses sourceless levers.
 ---
 
 # Lever multiplier (measured)
@@ -38,3 +38,7 @@ LEFT OUT: <levers without a source, or none>
 
 - A source file that exists is not proof: the numbers in it must be the ones you use. Copy them exactly.
 - Stacked levers measured as one stack beat the product on paper; say which one was used.
+
+## When
+
+Run the same lever arithmetic, but accept a lever only when its saving has a measurement file behind it, so a combined figure can be quoted as measured. Use before quoting a combined saving for a preset or a stack. No session; refuses any lever without a source file.

@@ -10,7 +10,7 @@ catalogue skills and 52 repo skills, 15 workflows and 5 repo agents.
 | Pieces | hooks that guard, check, trim, remember and steer a session | loadout/guards, checks, kits, starts; PIECES.md | ladder.p3plus, ladder.no_selftest | wake, sharpen |
 | Stacks and presets | install a named set of pieces in a workspace, or a whole way of working | applyGHM, presetGHM, everywhereGHM, readyGHM | pieces.unreachable | wake |
 | Bench | exams under each arm; which pieces pay, what to buy next, the default preset | benchGHM, seriesGHM, nextGHM, crownGHM, creditGHM, atlasGHM, ladderGHM, stampGHM, evolveGHM | bench.missing, vows.owed, bench.unstamped | bench-buyer, wake |
-| Self-proof gate | the proofs a change must pass | verifyGHM, checkupGHM, provenGHM, speedGHM, surfaceGHM, mutantsGHM, vaccineGHM, noargsGHM | verify.failed, guards.unnoticed | sharpen, every agent as a guard |
+| Self-proof gate | the proofs a change must pass | verifyGHM, checkupGHM, provenGHM, surfaceGHM, mutantsGHM, vaccineGHM, noargsGHM | verify.failed, guards.unnoticed | sharpen, every agent as a guard |
 | The front door | one command, its contract, plain-words search | ghmGHM, CONTRACT.md, hearGHM, goldenGHM, contractdiffGHM, apps/mcp | surface.unpinned, docs.dead_refs, finder.held_miss | door-keeper |
 | Skills | the catalogue, its listing and the installer | skillsGHM, loadout/skills, .claude/skills | skills.over_cap, skills.no_trigger | skill-tuner |
 | Workspace care | is a workspace alive, what hurts, fix and sync it | doctorGHM, the clinicians (acupuncturist to somnologist), nurseGHM, upstreamGHM, bisectGHM, gauntletGHM | fleet.faults, clinic.findings | fleet-keeper, clinic-rounds |
@@ -22,6 +22,6 @@ catalogue skills and 52 repo skills, 15 workflows and 5 repo agents.
 | Research and lab | dated studies and trials | workshop/research, workshop/lab | none: a dated record, not a function | none |
 
 Gaps, stated plainly. The apps have no meter beyond their selftests, so no agent claims a 5x for them. The research
-folders are a record and are not targeted. Speed is held by speedGHM's budgets inside the verify gate and is not a
+folders are a record and are not targeted. Speed has no limit and is not a
 5x target. Nightshift, away and the evolver spend money on a schedule or a key: no agent here starts, schedules or
 changes them. The one change to them is step 4d in nightshift's task.md, made on this branch.

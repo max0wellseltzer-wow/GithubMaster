@@ -153,7 +153,6 @@ After running, the skill provides:
 
 ## Related Resources
 
-- See `references/commit-message-template.md` for message templates
 - Uses Conventional Commits specification: https://www.conventionalcommits.org/
 - Integrates with standard git workflow and hooks
 

@@ -1,6 +1,6 @@
 ---
 name: attack-my-claim-fresh
-description: Test a result you are about to report by sending an independent fresh agent, which has never seen your reasoning, to break it with four fixed attacks. Use before saying a model, a number, a fix or a check is correct, or when the user asks for a second opinion on a result. Costs one extra session; ask first.
+description: Sends a fresh agent to break your result with four attacks. Use before saying a number, fix or check is correct, or for a "second opinion". Costs a session, ask first.
 ---
 
 # Attack my claim (fresh agent)
@@ -47,3 +47,7 @@ OWED:     <tests to write from surviving mutants>, or none
 
 - Attack in a copy. Never change the working folder while attacking.
 - The fresh agent gets the claim only. Give it more and the attack is weaker.
+
+## When
+
+Test a result you are about to report by sending an independent fresh agent, which has never seen your reasoning, to break it with four fixed attacks. Use before saying a model, a number, a fix or a check is correct, or when the user asks for a second opinion on a result. Costs one extra session; ask first.

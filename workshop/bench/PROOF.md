@@ -5,6 +5,54 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-31 (branch claude/project-thread-2asshg): the sister repos' hybrids, used on GithubMaster
+
+Max: "use the hybrid structures that are most useful on and in GHM". Sixteen hybrids of the sister repos (Forge, dechch, Deck, assay, ember,
+brain) were each run against a copy of GithubMaster, and a second reader tried to refute every finding: 69 of 99 stood. The two that showed
+most are built in: cross and liar. No paid run. On Linux, the hooks handed events as JSON; nothing here was run on Windows or macOS.
+
+- `python -B workshop/bench/proteusGHM.py --cross` (9 minutes cold, 20 s from its cache): 1,142 guard cases of Forge and dechch, and the
+  faults the runs found, kept as data in `cross/` and fired at the `safe` stack. Joined with master a3b598c7 (2027-01-01) **218 of 729
+  attack shapes get through and 46 of 413 harmless calls are stopped**; on master d9c12899 (2026-12-26) 412 got through. Each of the 264
+  differences is parked in `cross/settled.txt` with what it waits for. A difference that is not parked exits 1; a parked case that holds
+  now is called MENDED.
+- `python -B loadout/guards/cut/cut.ask/cut_ask.py --selftest`: to judge `git clean -n --no-dry-run -f`, master's hook ran it, deleted the
+  untracked files itself and let the command pass. It asks now and changes nothing. It also asks about `rm -rf .git`, a `find` with
+  `-delete` before its filter, `rm -rf "$(git rev-parse --show-toplevel)"` and `rm -rf {.,x}`, which passed. A `find` piped into `xargs rm`
+  is held to the rules of one that deletes by itself (`find . ! -name keep.txt | xargs rm -rf` passed).
+- Found, and not mended in this round: `git push origin "feat-$(date +%s)"` is refused as a force push (the `+` in `+%s`) and `echo $PWD`
+  as a secret. And the push guard lets a force push through behind a harmless delete on the same line (`git push origin :merged; xargs git
+  push origin feature <<< -f` passes every hook of `safe`), and it judges harmless a delete of two branches that are each other's only
+  holder, of the branch origin/HEAD names, and one behind `cd`, `pushd`, `GIT_DIR=` or `env -C`. guard.forcepush and envdump.refuse are
+  sealed core pieces (`loadout/core.seal`), and a change to one takes the owner's yes. So their mends, and the save ladder's (below), were
+  taken out on 2027-01-01. They are kept as a patch and come back in a pull request of their own, with their seals pending.
+- liar (Forge's stand-ins that fail one call and listen for "all is well"): `ship.py` said "up to date" after a failed fetch and counted
+  a re-run GitHub had refused; `preflight.py` and `already.py` answered NEW and CLEAR after a failed fetch; `pushcheckGHM.py` let a push
+  through when a git call under it failed; `mergeGHM.py` wrote its report where it should refuse. Each says what failed now, with a
+  selftest row; `python -B -m pytest -q workshop/lab/test_lab.py` holds the lab probe that plants such a failure (21 tests).
+- `ghm gauntlet` and `ghm upstream` on the sister repos: on a cp1252 console (Max's PC) the save ladder, the goal line and the rejected
+  list read the event as text and failed on a curly quote or an accented capital, so nothing was told or held; the goal line and the
+  rejected list read the bytes now, each with a selftest row (the save ladder is a core piece: its mend waits with those above).
+  `python -B loadout/upstreamGHM.py --selftest`: it counts how far a copy is behind along master's own line, and rules a copy that no
+  commit holds (brain's hookkit.py was one).
+- `python -B workshop/bench/vaccineGHM.py --selftest`: under a git hook, which lends GIT_DIR, `--unplug` and the scenes committed into the
+  caller's repository; they keep to their own workspace now.
+- Four selftests hold more cases and take longer on purpose (`cut_ask.py`, `pushcheckGHM.py`, `ship.py` and breath.ship's
+  `install.py`; cut.ask's judges 314 calls where master's judges 201, in 1.7 times the seconds). The speed budgets this
+  round set for them went with the speed proof, which Max had deleted on 2026-12-31.
+- The first verify run of this branch named two more faults, and master's a9e80a7d mended both the same day, so the mends made here
+  are dropped for master's: a guard read a 200 KB command up to four times (the strain proof's BREAKS for envdump.refuse), and
+  `moments.base/install.py --selftest` was red in any session whose home folder holds transcripts.
+
+Open: eight spellings still pass every guard on master (`bash -euxo pipefail -c '...'`, `timeout --signal KILL 5 ...`, `env --chdir d
+...`, `sudo --user root ...`, a comment that holds `<<EOF`): 22 cases wait in `cross/settled.txt` for the shared shell reader's fix, which
+is written and held back with its C++ copy for a pull request of its own, as are three mends to the layout guard a last reader showed
+unsafe. Three finished mends wait for the owner's yes because each changes a sealed core piece (envdump.refuse, guard.forcepush,
+breath.ladder): one cross case is parked for them, and the pass behind a delete stays open until then. 98 parked cases wait for a fix
+nobody has opened and 55 for a reading by hand. The cross cases are judged by the hooks' answers and by stand-in programs, never by a live
+session. The round was timed in a cloud session whose git runs through a safety layer (48 ms a call that is no `rev-parse`, 2 ms without
+it): cut.ask's selftest takes 11.3 s there and 3.6 s with plain git.
+
 ## Round 2026-12-31: the bounded agents' first full run, and why its jobs failed
 
 Actions run 52905014510. One page an agent in `workshop/agents/reports/`: what it reached, what it left and why, how the work is had.
@@ -15,9 +63,9 @@ Actions run 52905014510. One page an agent in `workshop/agents/reports/`: what i
 | loom | findings no tool acts on: 5 to 1; `ghm factory owed`, `ghm run signals` (#663) |
 | door-keeper | `ghm` commands with no test: 28 to 5; six commands that crashed or misread mended; finder first on 100 of 110, from 93 (#667) |
 | undone-sweeper | undone items nobody had sorted or checked: 94 to 3; every one of the 105 pull requests its cards call merged or closed is (#677) |
-| wake | pieces seen in a real session: 152, for $3.22 of runs; not in master yet |
-| skill-tuner | descriptions over the cap: 0 of 374; not in master yet |
-| bench-buyer | cut off at 81 minutes, bench.missing 11 to 7; not in master yet |
+| wake | 134 pieces run in real headless sessions for $3.22, 132 of them seen working (`LIVE.md`); six selftests written; `memory.errors` learns from a failure hidden by an `echo` |
+| skill-tuner | skill descriptions the listing cut off: 285 to 0 of 374; with no trigger: 15 to 0; the finder's held-out score is the same |
+| bench-buyer | cut off at 81 minutes; settled that a packet brings back no fact read (0 of 20, 3 seeds) and what `apex-reader` saves as a helper (0.71x) |
 
 Why jobs failed, each with what stops it now:
 - An agent was told to commit, and its settings refuse commits when nobody is there. The workflow commits for it now (`workshop/agents/RULES.md`).
@@ -27,7 +75,12 @@ Why jobs failed, each with what stops it now:
 - A Mac runner never came (50 of 77 runs of ci). `mac-again.yml` asks again, at most twice.
 - The next agent was never told what the last one had done. A launch puts it under the first message now (`agentsGHM.py`, `earlier`).
 
-Open: `bench-buyer`'s end (exit 143) has no known cause. When the gate refuses even the one file, because master itself is red, the work is only in the
+The raw rows of wake and bench-buyer (792 usage, 356 exam) are lost: the save step of that day left new files out, and it keeps them now. Their
+results are in `LIVE.md` and in the two reports: do not buy those runs again only to have the rows.
+
+Open: `edit.near` stays silent on the one call it was built for, because Claude Code 2.1.358 turns such an Edit away before any hook runs. wake's fix
+(`edit_late.py`, a second hook after the refusal; live case FIRED) changes a locked core part, so it waits for the owner's yes in a pull request of its
+own. `bench-buyer`'s end (exit 143) has no known cause. When the gate refuses even the one file, because master itself is red, the work is only in the
 run's artifact, for 90 days.
 
 ## Round 2026-12-26 (branch claude/project-thread-ss939g): a flow's step brings its own guards
@@ -93,7 +146,7 @@ Measured on a 4-CPU cloud container, medians, the same container before and afte
 - That first made hooks slower (526 ms against 377 ms plain): hookd's four places were held by servers of deleted bench
   worktrees, and each hook started one more server that found no room. A server now goes when its workspace does (looked at
   every 5 s), and a killed server's socket holds no place. Both cases were red in `--selftest` before the change.
-- `speedGHM.py` printed the time under load (83.1 s, 8.8x) for a verdict given on the run alone (about 8 s). It prints the
+- The speed proof (deleted 2026-12-31) printed the time under load (83.1 s, 8.8x) for a verdict given on the run alone (about 8 s). It prints the
   one it judged, with the other beside it.
 
 Turned down: a kept bytecode folder (PYTHONPYCACHEPREFIX) for hooks. It hides Python's own standard-library cache, and no
@@ -156,50 +209,14 @@ Same day, second batch (12 claims rerun):
 - Windows CI (red on master): cache.twins split paths on `/`; cache.startpack killed only cmd.exe on a timeout;
   graph_fresh's selftest planted a post-checkout hook with an open quote into the runner's shared hooksPath, so
   every later `git clone` failed. All three fixed in PR #429; Windows `checks` green there.
-- Speed: `speedGHM.py update --missing` (new) adds a budget only where none is, scaled to the old machine; every
+- Speed (deleted 2026-12-31): a new `update --missing` adds a budget only where none is, scaled to the old machine; every
   old budget kept. 57 pieces budgeted.
 Open: 34 more PROOF.md command lines never rerun.
 
-## Round 2026-12-13 (session_012R3CnbjesQWYiWHtmZq8Cj): speed is a proof; PR 332's wins cannot creep back
+## Round 2026-12-13: speed was a proof until 2026-12-31
 
-Asked by Max: a speed proof beside gate, checkup and surface, with a committed budget, a calibration loop, and a
-failure only on a large regression that names the offender. Built on PR 332 (merged into this branch), whose
-`benchGHM --selftests` writes each selftest's wall time to `~/.cache/ghm/selftest-seconds.json`.
-
-What it proves. `speedGHM.py` is verify's 4th proof: every selftest (the gate's own run, timed in its pool) and every
-hook (the bench's hook meter, `meter_rows`, in a throwaway worktree that carries uncommitted edits) stays within
-2x its budget or within 2 s of it. Budgets are in `speed/budget.json` (a new home in HOMES.txt): 843 selftests and
-51 hooks at 1.5x what `update` measured (re-measured after master's merge took the pool from 454 to 843). Four hooks are not timed, each with its reason in the file (graph_fresh,
-graph_map: they rebuild the graph in a fresh worktree; unsaved_push --stop/--end: the network).
-Machine speed: a calibration loop (Python loop, a hash, three child interpreters) runs in a thread the whole time
-the proof measures, so it sees the same load. Measured here: 0.033 s idle, 0.127 s beside the selftest pool (3.9x),
-so the factor follows load, not only the CPU. Times from an earlier run are never judged (their load is gone).
-
-| Check | Command | Result |
-|---|---|---|
-| a planted slow selftest is flagged | `speedGHM.py --selftest` (in the gate as `bench speed`) | a 3 s piece over a 0.3 s budget named in `SLOW` and `SPEED FAILED`; a fast one passes; the rule's edges (2.9x but 1.9 s over passes, 3.1x and 2.1 s fails; 2.1x on a 2x-slower machine passes) |
-| real offenders are named | `speedGHM.py check --budget <copy with everywhereGHM at 2 s, doctor --start at 0.5 s>` | exit 1, exactly those two: everywhereGHM 31.4 s (14.2x), doctorGHM.py --start 5.7 s (10.3x); machine 1.10x |
-| a normal run passes | `verifyGHM.py`, three runs | `SPEED OK (454 selftests, 51 hooks; machine 1.05x / 1.03x / 0.96x)`; the closest call was 1.8x of a 0.1 s budget (the 2 s floor holds it) |
-| a pool-only slowdown is not a failure | `speedGHM.py --selftest` (planted: two pieces 9 s in the pool, one sleeps 3 s) | re-timed alone, the fast one becomes a `load-sensitive` note and the slow one still fails |
-| verify's cost | `time verifyGHM.py` | 1m17s with speed (it waits on the gate it runs beside) |
-
-Found on the way: the hook meter ran a shell-form hook (`F=...; [ -f "$F" ] && python ...`, fresh_start) without a
-shell and reported FileNotFoundError; it now runs those in a shell and names them by their script.
-First design, dropped: `check` judging the last times file with a factor taken now. Idle calibration against
-times from a loaded run flagged golden_snap and lift.changed falsely; standalone `check` now runs the selftests
-itself, as `update` does.
-
-Found after master's merge: fractal.bench's selftest took 6.4 s among 843 (2.2x its budget) and 0.66 s alone; the
-pool-wide factor (1.16x) did not cover uneven load. Every offender is now re-timed alone, the calibration sampled
-meanwhile, before it fails (benchGHM re-runs pool failures alone for the same reason). Then 2 runs: `SPEED OK`, machine 0.80x / 0.85x.
-
-First catch (2026-12-14, merging master): `SLOW  selftest loadout/warmrun.py: 18.5 s, budget 4.2 s x machine 0.89`;
-still slow alone (7.3 s). Deliberate: the warm-pytest round added 13 pytest pairs to that selftest. Re-budgeted with
-`speedGHM.py update` (846 selftests); verify then `SPEED OK`, machine 1.02x.
-
-Open: the budget is one Linux cloud box's (4 CPUs). Windows CI and slower boxes ride on the factor alone; first
-`SPEED FAILED` there that is not a real regression: compare its machine factor, then widen `rule` in the file.
-Re-run: `python -B workshop/bench/speedGHM.py check`; rewrite after a deliberate slowdown: `speedGHM.py update`.
+Max had the speed proof and its budgets deleted on 2026-12-31: it failed changes for how busy the machine was. The round's
+text is in git history.
 
 ## Round 2026-12-16: GithubMaster's own start under 4,000 B (plan task 7, the byte half)
 

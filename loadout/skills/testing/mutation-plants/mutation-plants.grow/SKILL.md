@@ -1,6 +1,6 @@
 ---
 name: mutation-plants-grow
-description: Write new planted bugs for a project's plants file, one per bug its tests must catch, then run them to find the gaps. Use when a repo has tests/plants.py with few or no plants, after a bug got past the tests, or when asked to add mutation tests. Edits the plant list only.
+description: Adds planted bugs to a plants file and runs them to find test gaps. Use when plants are few or none, a bug got past the tests, or asked to "add mutation tests".
 ---
 
 # Mutation plants (grow)
@@ -43,3 +43,7 @@ RESULT:   PLANTS PASS | PLANTS FAIL
 - Only the plant list and new tests change. Never change the code to make a plant pass.
 - One bug per plant. A plant with two bugs hides which test caught what.
 - Stop at about twenty plants. More rarely finds more.
+
+## When
+
+Write new planted bugs for a project's plants file, one per bug its tests must catch, then run them to find the gaps. Use when a repo has tests/plants.py with few or no plants, after a bug got past the tests, or when asked to add mutation tests. Edits the plant list only.

@@ -238,7 +238,7 @@ CLAIMS = [("no /proc", "[ ! -e /proc ]", 0, None), ("/tmp is a link", 'cd /tmp &
 CLAIMS += [("ps cuts no line", f"{shlex.quote(sys.executable)} -c {shlex.quote(PS)} {'x' * 300} MARK", 0, "pid=,ucomm=,command= whole\npid=,command= whole\npid=,args= whole\n-ww whole\n"),
     ("a command that is not last gets 16 places", "ps -o command=,pid= -p 1 | cut -c17 | tr -d '\\n'", 0, " "), ("no Linux names for ps columns", "ps -o cmd= -p 1", 1, None), ("ps axo", "ps axo pid= | grep -cx ' *1'", 0, "1\n"),
     ("every tool the pocket hides is missing", f"for t in {' '.join(MISSING)}; do command -v $t; done; true", 0, "")]
-IN_G = 'cd "$(mktemp -d)" && printf "one two\\n" > g && mkdir d && '                              # a folder of its own with a file g (8 bytes) and a folder d
+IN_G = 'here="$(mktemp -d)" && cd "$here" && printf "one two\\n" > g && mkdir d && '                              # a folder of its own with a file g (8 bytes) and a folder d
 CLAIMS += [(cmd, IN_G + cmd, code, out) for cmd, code, out in (
     # what a Mac accepts: the pocket once refused each of these, and a selftest that used one would have been called Mac trouble
     ("sed -n -i '' p g; cat g", 0, "one two\n"), ("sed -Ei '' 's/(one)/1/' g; cat g", 0, "1 two\n"), ("sed -i -e s/one/1/ g; ls", 0, "d\ng\ng-e\n"),

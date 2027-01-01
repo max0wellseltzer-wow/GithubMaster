@@ -1,6 +1,6 @@
 ---
 name: cold-folders-hide
-description: Hide the cold folders of a repo from Glob and Grep searches by writing them into its .ignore file, in a block of their own, or take that block out again. Use only after the owner has read the cold-folders plan and named the folders, or when they ask to undo a hide.
+description: Hides cold folders from Glob and Grep via .ignore, or undoes it. Use only after the owner read the cold-folders plan and named folders, or asks to "undo a hide".
 ---
 
 # Cold folders (hide)
@@ -41,3 +41,7 @@ undo:    cold_files.py <repo> --undo
 - `--write` hides every folder in the plan; it cannot leave one out. If the owner keeps a folder visible, do not
   run `--write`: say so and ask whether to write the block by hand without that folder (same markers, so `--undo` still works).
 - A repo with no git history, or no cold folder, gets nothing written. Say so.
+
+## When
+
+Hide the cold folders of a repo from Glob and Grep searches by writing them into its .ignore file, in a block of their own, or take that block out again. Use only after the owner has read the cold-folders plan and named the folders, or when they ask to undo a hide.

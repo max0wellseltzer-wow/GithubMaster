@@ -8,15 +8,17 @@
 
 What it does, in order (the loop the owner and Claude ran by hand on 2026-11-30 for PR #141, made one command):
   1. BASE      the start, measured `--runs` times (benchGHM.start_session: input + cache written + cache read).
-  2. FIND      trims from what the start loaded and no transcript on this PC ever called (benchGHM.calls_made), plus
-               the settings knobs that once paid. Each trim is a settings delta, tried with `claude --settings`, so
+  2. FIND      trims from what the start loaded and no transcript on this PC ever called (benchGHM.calls_made, plus
+               every `/name` typed into one), plus the description cap. Each trim is a settings delta, tried with `claude --settings`, so
                nothing in the repo changes while it is measured.
   3. TRY       each trim measured `--runs` times. KEEP when the median saving beats both `--min` tokens and the
                noise (the spread of the base runs plus the spread of its own). Anything else is DEAD.
   4. TOGETHER  the kept trims merged and measured once more, so the report states what they save together.
-  5. LEDGER    one JSON row per trim to trims.txt. A trim already DEAD on this model is not tried again (pass
-               --retry to try it anyway): a knob proven dead costs nothing the second time. KNOWN holds the ones
-               found dead by hand before this tool existed.
+  5. LEDGER    one JSON row per trim to trims.txt. A trim already DEAD on this model, with the same set of names
+               (its key ends in a hash of its settings), is not tried again (pass --retry to try it anyway): a knob
+               proven dead costs nothing the second time, and a new set of names is a new trim. KNOWN lists the knobs
+               found dead by hand before this tool existed; none of them is among FIND's trims, and --ledger prints them.
+               Rows from before the hash (bare kind keys) no longer block anything: they named no set.
 
 What it cannot do: it measures the start, not whether the work goes worse without the trim. A tool or skill nobody
 called on this PC may still be needed one day; a trim hides, it never deletes, and the report says how to undo it.
@@ -27,6 +29,7 @@ saving shows in the tokens; its `skills` count drop is reported beside them.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import statistics
@@ -82,7 +85,26 @@ def never_called(loaded: dict, made: dict, kind: str) -> list[str]:
     return [n for n in loaded.get(kind, []) if not any(norm(n) == c or norm(n) in c for c in called)]
 
 
-CORE_TOOLS = {"Bash", "Read", "Edit", "Write", "Grep", "Glob", "Skill", "Agent", "Task", "ToolSearch"}
+CORE_TOOLS = {"Bash", "Read", "Edit", "Write", "Grep", "Glob", "Skill", "Agent", "Task", "ToolSearch",   # never denied:
+              "AskUserQuestion", "TodoWrite", "EnterPlanMode", "ExitPlanMode", "WebFetch", "WebSearch",     # a session
+              "NotebookEdit", "KillShell", "BashOutput"}                                                     # may need any
+
+
+def typed(paths: list[Path]) -> dict[str, int]:
+    """How often each `/name` was typed in the transcripts (<command-name>/name</command-name> in a user turn): a skill
+    the person starts by hand is called, though no Skill tool_use ever shows it."""
+    import re
+    seen: dict[str, int] = {}
+    for path in paths:
+        for name in re.findall(r"<command-name>/?([\w:.-]+)</command-name>",
+                               path.read_text(encoding="utf-8", errors="replace")):
+            seen[name] = seen.get(name, 0) + 1
+    return seen
+
+
+def keyed(kind: str, settings: dict) -> str:
+    """A trim's ledger key: its kind and a hash of exactly what it sets, so a DEAD set never blocks a different one."""
+    return f"{kind}#{hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:8]}"
 
 
 def find(loaded: dict, made: dict, settings: dict) -> list[dict]:
@@ -91,7 +113,7 @@ def find(loaded: dict, made: dict, settings: dict) -> list[dict]:
     shown = settings.get("skillOverrides") or {}
     skills = [s for s in never_called(loaded, made, "skills") if s not in shown]
     if skills:
-        out.append({"key": "skillOverrides:never-called", "what": f"hide {len(skills)} skills no transcript called "
+        out.append({"key": keyed("skillOverrides:never-called", {s: 1 for s in skills}), "what": f"hide {len(skills)} skills no transcript called "
                     f"(still typeable as /name)", "settings": {"skillOverrides": {s: "user-invocable-only" for s in skills}}})
     if "skillListingMaxDescChars" not in settings:
         out.append({"key": f"skillListingMaxDescChars={DESC_CHARS}", "what": f"cut each skill's listed description to {DESC_CHARS} chars",
@@ -99,11 +121,11 @@ def find(loaded: dict, made: dict, settings: dict) -> list[dict]:
     denied = set((settings.get("permissions") or {}).get("deny") or [])
     tools = [t for t in never_called(loaded, made, "tools") if t not in CORE_TOOLS and t not in denied and "__" not in t]
     if tools:
-        out.append({"key": "deny:never-called-tools", "what": f"remove {len(tools)} tools no transcript called: {', '.join(tools)}",
+        out.append({"key": keyed("deny:never-called-tools", {t: 1 for t in tools}), "what": f"remove {len(tools)} tools no transcript called: {', '.join(tools)}",
                     "settings": {"permissions": {"deny": tools}}})
     servers = [s for s in never_called(loaded, made, "mcp_servers") if not s.startswith("claude.ai")]
     if servers:
-        out.append({"key": "disabledMcpjsonServers:never-called", "what": f"switch off {len(servers)} project MCP servers no transcript called",
+        out.append({"key": keyed("disabledMcpjsonServers:never-called", {m: 1 for m in servers}), "what": f"switch off {len(servers)} project MCP servers no transcript called",
                     "settings": {"disabledMcpjsonServers": servers}})
     return out
 
@@ -196,7 +218,7 @@ def selftest() -> int:
         return {"start_tokens": tokens, "skills": 3 - len(hidden), "loaded": loaded}
     quiet = lambda *_: None  # noqa: E731
     got = loop(meter, made, {}, "haiku", 2, 100, ledger, say=quiet)
-    keys = {r["key"]: r["verdict"] for r in got["rows"]}
+    keys = {r["key"].split("#")[0]: r["verdict"] for r in got["rows"]}
     ok = [keys.get("skillOverrides:never-called") == "KEEP", keys.get(f"skillListingMaxDescChars={DESC_CHARS}") == "DEAD",
           keys.get("deny:never-called-tools") == "KEEP", got["together"] == 900,
           set(got["kept"]["skillOverrides"]) == {"slides", "dataviz"}, got["kept"]["permissions"]["deny"] == ["CronCreate"]]
@@ -212,6 +234,16 @@ def selftest() -> int:
     ok.append(written["permissions"]["deny"] == ["WebFetch", "CronCreate"])
     ok.append(find(loaded, made, {"skillOverrides": {"slides": "off", "dataviz": "off"}, "skillListingMaxDescChars": 250,
                                   "permissions": {"deny": ["CronCreate"]}}) == [])
+    # a different set of names is a new trim: a DEAD set does not block it (review 2026-12-26)
+    first = find(loaded, made, {})[0]["key"]
+    second = find({**loaded, "skills": ["slides", "caveman"]}, made, {})[0]["key"]
+    ok.append(first.startswith("skillOverrides") and first != second)
+    # a skill typed as /name is called; a tool a session may need is never denied
+    log = folder / "t.jsonl"
+    log.write_text('{"type":"user","message":{"content":"<command-name>/dataviz</command-name>"}}\n', encoding="utf-8")
+    hidden = find(loaded, {**made, "skills": {**made["skills"], **typed([log])}}, {})[0]["settings"]["skillOverrides"]
+    ok.append(set(hidden) == {"slides"})
+    ok.append(not find({"tools": ["AskUserQuestion", "WebFetch", "TodoWrite"]}, {"tools": {}}, {"skillListingMaxDescChars": 1}))
     print("TRIM SELFTEST " + ("OK" if all(ok) else f"FAILED: checks {[i for i, v in enumerate(ok) if not v]}"))
     return 0 if all(ok) else 1
 
@@ -242,6 +274,8 @@ def main() -> int:
     if not a.repo:
         ap.error("name a repo, or pass --selftest or --ledger")
     repo = Path(a.repo).resolve()
+    if a.runs < 2 and not a.plan:       # before plan_held: it may start a real probe session
+        ap.error("--runs must be 2 or more: one run has no spread, so the noise would read as 0")
     b = bench()
     held = b.plan_held(a.plan_stop if a.plan_stop is not None else b.PLAN_STOP)
     if held:
@@ -250,6 +284,7 @@ def main() -> int:
     meter = lambda extra: b.start_session(repo, a.model, extra)  # noqa: E731
     paths = sorted((Path.home() / ".claude" / "projects").rglob("*.jsonl"))
     made, settings = b.calls_made(paths), trim_settings(repo)
+    made["skills"] = {**made.get("skills", {}), **typed(paths)}
     if a.plan:
         trims = find(meter([])["loaded"], made, settings)
         skip = dead(LEDGER, a.model)

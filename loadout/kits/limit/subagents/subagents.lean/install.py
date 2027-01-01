@@ -18,7 +18,10 @@ the lean pair did the same jobs and their descriptions cost ~80 tokens in every 
 lean-reader in their steps pass --with-lean. apex-reader.md and apex-worker.md: the same tool lists with x-apex's steps, the default
 helpers since 2026-11-29 (Max: "use x-apex for all subagents that do not need to do specific tasks a different
 workflow would be better at"). x-apex was cheapest per right answer on the 2026-11-28/29 bench as a whole preset;
-as a helper it is not yet measured on its own.
+apex-reader as a helper on its own, 2026-12-31 (haiku lead, one helper a run, 5 runs an arm, against general-purpose
+on haiku; sheet workshop/vaults/wayfinder/first-whole-preset/helper-exam.toml): find where a thing is defined 5/5
+against 5/5; count the files that call settings_merge.merge( (truth 99) 3/5 against 1/5, so a count is not safe from
+either; the whole session, lead included, cost 0.71x.
 VERIFIED (Max, 2026-12-26: the cheapest preset "is what we will use on haiku bots we summon to do tasks verified to be
 possible to be done by them"): the two descriptions send Haiku only the kinds of task it was never WRONG on under x-apex,
 on the current sheet, in 5 runs or more; `python -B loadout/skills/bench/model-router/model_route.py --verified` prints

@@ -1,6 +1,6 @@
 ---
 name: selftest-everything-full
-description: Run GithubMaster's full bench, every pair of pieces, every named stack and every piece's own selftest, which takes minutes and may rewrite the generated stack page. Use before a stack or preset is released, or when someone asks for the full bench. Asks first because it runs for minutes and writes a generated file.
+description: Runs GHM's full bench, all pairs, stacks and selftests, taking minutes. Use before releasing a stack or preset, or when asked for "the full bench". Asks first, may rewrite STACKS.md.
 ---
 
 # Selftest everything (full)
@@ -36,3 +36,7 @@ own selftest. It is slow. It may rewrite the generated page of stacks, which is 
 - Never run this without a yes in this conversation: it takes minutes.
 - Do not commit or push what the run changed.
 - Do not run the bench's paid modes (incidents, exam, worktree) as part of this skill. They need their own ask.
+
+## When
+
+Run GithubMaster's full bench, every pair of pieces, every named stack and every piece's own selftest, which takes minutes and may rewrite the generated stack page. Use before a stack or preset is released, or when someone asks for the full bench. Asks first because it runs for minutes and writes a generated file.

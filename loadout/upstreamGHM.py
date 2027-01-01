@@ -37,6 +37,12 @@ Each copy in <ws>/.claude/hooks that GithubMaster ships is one of:
     conflict   the merge has conflicts, or holds a change that is neither side's. Never written: merge it by hand
     lost base  no version here has the fingerprint kept-local.txt names (a typo, or a shallow clone). Never written
 
+A version is any the source has had in GithubMaster's history, under each name it has had. One that a merge commit
+made by joining two edits counts, and so does one from before a move that config/renames.txt records, when one
+commit, or the merge that brought the move in, both touches the file and deletes its old path.
+N is counted over all of them, newest commit first, those of merged branches too: it can be more than the count
+along master's own line (skill-maestro's hookkit.py: behind 9, and 7 back on master's line, 2026-12-26).
+
 A copy with uncommitted changes is never written: a sync has to be something `git checkout` can take back.
 
 `--write` checks, in order. The first three refuse one file; the last two take the whole sync back:
@@ -86,10 +92,12 @@ def mark(data: bytes) -> str:
     return hashlib.sha256(lf(data)).hexdigest()[:12]
 
 
+GIT = ("git", "-c", "core.quotepath=off", "-c", "color.ui=never", "-c", "log.showSignature=false")   # a machine's config reshapes what log prints
+
+
 def git(root: Path, *words: str) -> tuple[int, bytes]:
     try:
-        run = subprocess.run(["git", "-c", "core.quotepath=off", "-c", "color.ui=never", "-c", "log.showSignature=false",
-                              *words], cwd=root, capture_output=True)      # a machine's config reshapes what log prints
+        run = subprocess.run([*GIT, *words], cwd=root, capture_output=True)
     except OSError:
         return 127, b""
     return run.returncode, run.stdout
@@ -99,34 +107,76 @@ WALKS: dict = {}       # (checkout, its HEAD) -> every commit's changes, newest 
 
 
 def walk(root: Path) -> list[list[tuple]]:
-    """Each commit's file changes as (old path, new path, new blob), newest commit first, renames told as such."""
+    """Each commit's file changes as (old path, new path, new blob), newest commit first, renames told as such.
+
+    A merge commit's changes are those over its first parent (--diff-merges, git 2.31 or newer; graph_fresh.py asks
+    the same way). Plain `git log --raw` prints none for a merge, yet a merge that joins two edits of one file makes
+    a version no other commit holds: brain's hookkit.py was one, and was called unruled until 2026-12-26.
+    Reading merges costs time: git's log took 2.8 s here without them and 8.3 s with them, most of it its search for
+    renames inside the merges' diffs. Its warning that it gave that search up on the biggest diffs is not read; the
+    plain commit that did such a rename still is.
+    An older git (Debian 11 ships 2.30) refuses that word and the log fails. It is then read once more with -m,
+    which every git knows: a merge's changes over each of its parents. Measured here, 2026-12-26: the same 1,596
+    versions of the 309 shipped sources and a tenth more rows; 31 sources list theirs in another order, so N can
+    differ (skill-maestro's hookkit.py: behind 8 for behind 9). Without this second read no version was found
+    there, and every copy that was not level read unruled or lost base.
+    The log is read line by line, and a row many commits print is held once. A shallow clone prints its whole tree
+    at each of its cuts: GithubMaster's cloud clone gave 287 MB of log, and read whole it took near 1 GB."""
     head = git(root, "rev-parse", "HEAD")[1].strip()
     if (str(root), head) not in WALKS:
-        code, raw = git(root, "log", "--raw", "-M", "--no-abbrev", "--format=%x01")
-        commits = []
-        for block in raw.decode("utf-8", "replace").split("\x01") if not code else []:
-            changes = []
-            for line in block.splitlines():
-                meta, _, names = line.partition("\t")
-                parts = meta.split()
-                if line.startswith(":") and len(parts) == 5 and names:
-                    old, _, new = names.partition("\t")
-                    changes.append((old, new or old, parts[3]))
-            commits.append(changes)
-        WALKS[(str(root), head)] = commits
+        for merges in ("--diff-merges=first-parent", "-m"):
+            commits, rows, code = [], {}, 127
+            try:
+                with subprocess.Popen([*GIT, "log", "--raw", "-M", "--no-abbrev", merges, "--format=%x01"],
+                                      cwd=root, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as log:
+                    for line in log.stdout:
+                        if line.startswith(b"\x01"):
+                            commits.append([])
+                        elif line.startswith(b":"):
+                            if line not in rows:
+                                meta, _, names = line.decode("utf-8", "replace").rstrip("\r\n").partition("\t")
+                                parts = meta.split()
+                                old, _, new = names.partition("\t")
+                                rows[line] = (old, new or old, parts[3]) if len(parts) == 5 and names else None
+                            if rows[line]:
+                                commits[-1].append(rows[line])
+                code = log.returncode
+            except OSError:
+                pass
+            if not code:
+                break
+        WALKS[(str(root), head)] = [] if code else commits
     return WALKS[(str(root), head)]
 
 
+def former(root: Path, rel: str) -> list[str]:
+    """The paths config/renames.txt says rel was moved from: by its own line, or by the line of a folder above it."""
+    place = root / "config" / "renames.txt"
+    out = []
+    for line in place.read_text(encoding="utf-8", errors="replace").splitlines() if place.is_file() else []:
+        old, arrow, new = (part.strip() for part in line.partition("->"))
+        if arrow and old and new and not old.startswith("#") and (rel == new or rel.startswith(new + "/")):
+            out.append(old + rel[len(new):])
+    return out
+
+
 def versions(root: Path, rel: str) -> list[bytes]:
-    """Every version of root/rel that git holds, newest first, through its renames; each once."""
-    blobs: list[str] = []
+    """Every version of root/rel that git holds, newest first, under each name it has had; each once.
+
+    A name is kept once it is met, not swapped for the older one. The walk goes by date, not along one line of
+    commits, so past a rename both names still turn up: the new one in the branch's commits that are older than the
+    merge which brought the rename in, the old one in commits made beside that branch. With merges read, following
+    one name at a time lost 25 versions of 11 hooks on GithubMaster's own history (2026-12-26).
+    A move that also rewrote the file is a delete and an add to git, no rename (read_outline.py, 2026-12-24).
+    config/renames.txt names the old path, and it is followed from the commit that deletes it."""
+    names, blobs = {rel: former(root, rel)}, []          # a name -> the paths renames.txt says that name came from
     for changes in walk(root):
-        for old, new, blob in changes:
-            if new == rel:
-                if set(blob) != {"0"} and blob not in blobs:
-                    blobs.append(blob)
-                rel = old
-                break
+        for old, new, blob in [row for row in changes if row[1] in names]:
+            if set(blob) != {"0"} and blob not in blobs:
+                blobs.append(blob)
+            for was in [old] + [path for path in names[new] if (path, path, "0" * len(blob)) in changes]:
+                if was not in names:
+                    names[was] = former(root, was)
     if not blobs:
         return []
     try:
@@ -574,6 +624,91 @@ def selftest() -> int:
         commit(ws, "a copy with CRLF line ends")
         sync(ws, source_of, src, write=True, assay=None)
         assert crlf.read_bytes() == v3["level"].replace(b"\n", b"\r\n"), "a CRLF copy was written with LF line ends"
+
+        # GithubMaster's own history is not one line of commits as the made-up one above is: a second one with a branch
+        # merged in, a rename on the branch, a move that rewrote the file, and a row that two commits print
+        up, yard = Path(tmp) / "up", Path(tmp) / "yard" / ".claude" / "hooks"
+        hours = iter(range(99))
+
+        def then(*words: str, **files: bytes) -> None:
+            """Write the files under up/kit, stage them, and run one git command there, dated an hour after the last:
+            the walk goes by date, and what these cases show is which commit it meets first."""
+            for name, data in files.items():
+                (up / "kit" / f"{name}.py").write_bytes(data)
+            when = f"{1767268800 + 3600 * next(hours)} +0000"                      # from 2026-01-01 12:00 UTC
+            # git lends names of its own to the hooks it runs, and the gate is one. Under `git merge` that is
+            # GIT_REFLOG_ACTION, and with it `checkout -` finds no branch to go back to: this selftest failed in the gate
+            # of a merge that had no conflict (2027-01-01). None is passed on, as hookkit.git passes none. `lent` is such
+            # an environment on any machine, so the scene below is built only while that holds
+            lent = {**os.environ, "GIT_REFLOG_ACTION": "merge side"}
+            own = {name: value for name, value in lent.items() if not name.startswith("GIT_")}
+            for args in (["add", "-A"], list(words)) if files else (list(words),):
+                subprocess.run(["git", *calm, *args], cwd=up, capture_output=True, check=True,
+                               env={**own, "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when})
+        # the branch edits a file's top line and the main line its foot, so git joins the two with no conflict
+        side = lambda data: data.replace(b"import sys\n", b"import sys  # side\n")  # noqa: E731
+        foot = lambda data: data.replace(b" one\n", b" two\n")                        # noqa: E731
+        j1, b1, w1, m1, f1 = (body(f"# {name} one") for name in ("joined", "based", "walked", "moved", "flip"))
+        m2 = b"import os\nprint(os.name)\n"                                         # moved.py after its move: rewritten
+        for folder in (up / "kit" / "shelf", up / "config", yard):
+            folder.mkdir(parents=True)
+        (up / "config" / "renames.txt").write_bytes(b"# kit/note.py -> kit/joined.py\nkit/shelf -> kit/rack\n"
+                                                    b"kit/flip.py -> kit/rack/moved.py\nkit/rack/old.py -> (deleted)\n")
+        (up / "kit" / "shelf" / "moved.py").write_bytes(m1)
+        then("init", "-q", "--template=")
+        then("commit", "-q", "-m", "one", joined=j1, based=b1, walked=w1, flip=f1)
+        then("checkout", "-q", "-b", "side")
+        then("mv", "kit/walked.py", "kit/walked_on.py")
+        then("commit", "-q", "-m", "the branch: its edit, and walked.py renamed", joined=side(j1), based=side(b1))
+        then("commit", "-q", "-m", "the branch: the renamed file edited", walked_on=side(w1))
+        then("checkout", "-q", "-")
+        then("commit", "-q", "-m", "the main line, later than the rename", joined=foot(j1), based=foot(b1), walked=foot(w1))
+        then("merge", "-q", "--no-ff", "-m", "the branch merged in", "side")
+        joint = {name: side(foot(data)) for name, data in (("joined", j1), ("based", b1), ("walked_on", w1))}
+        assert {name: (up / "kit" / f"{name}.py").read_bytes() for name in joint} == joint, "git merged the two edits another way"
+        (up / "kit" / "shelf" / "moved.py").unlink()                               # the move: git sees a delete and an add
+        (up / "kit" / "rack").mkdir()
+        (up / "kit" / "rack" / "moved.py").write_bytes(m2)
+        now = {name: joint[name].replace(b"# side", b"# three") for name in ("joined", "based")}
+        then("commit", "-q", "-m", "three, and moved.py moved and rewritten", flip=foot(f1), **now)
+        then("commit", "-q", "-m", "flip back", flip=f1)
+        then("commit", "-q", "-m", "flip again", flip=foot(f1))
+        # a copy that is the version the merge made is behind, not unruled, and a ruling whose base the merge made is
+        # merged, its base not lost; so is a copy from before the move behind
+        (yard / "joined.py").write_bytes(joint["joined"])
+        (yard / "based.py").write_bytes(joint["based"].replace(b"y = 0", b"y = 7  # ruled"))
+        (yard / "moved.py").write_bytes(m1)                                        # the version from before the move
+        (yard / "kept-local.txt").write_text(f"based.py {mark(joint['based'])} y is seven\n", encoding="utf-8", newline="\n")
+        where = lambda path: up / "kit" / ("rack" if path.name == "moved.py" else "") / path.name  # noqa: E731
+        found = {row["name"]: (row["kind"], row.get("back")) for row in plan(yard.parents[1], where, up)}
+        assert found == {"joined.py": ("behind", 1), "based.py": ("merge", None), "moved.py": ("behind", 1)}, found
+        # every name is followed: the merge row tells the rename first, yet the branch's edit of the new name is older
+        # than the merge, and the main line's edit of the old name is newer than the branch's rename
+        seen = [mark(data) for data in versions(up, "kit/walked_on.py")]
+        assert seen == [mark(data) for data in (joint["walked_on"], foot(w1), side(w1), w1)], seen
+        # renames.txt gives two old paths for moved.py, by a folder's line and by its own: only the one the commit of the
+        # move deletes is its past. flip.py lives on, and its versions are not moved.py's
+        assert former(up, "kit/rack/moved.py") == ["kit/shelf/moved.py", "kit/flip.py"], former(up, "kit/rack/moved.py")
+        assert [mark(data) for data in versions(up, "kit/rack/moved.py")] == [mark(m2), mark(m1)]
+        assert former(up, "kit/joined.py") == [] and former(Path(tmp), "kit/rack/moved.py") == []     # a comment; no list at all
+        flips = [row for changes in walk(up) for row in changes if row[1] == "kit/flip.py"]
+        assert len(flips) == 4 and flips[0] is flips[2], "a row two commits print is held twice"
+        # a git older than 2.31 refuses the word that asks for a merge's changes: the log is read again with -m and
+        # the verdicts are the same. The stand-in is such a git: it fails on that word, and is the real git for the rest
+        global GIT
+        stand_in = Path(tmp) / "git_2_30.py"
+        stand_in.write_text("import subprocess, sys\nif any(word.startswith('--diff-merges') for word in sys.argv):\n"
+                            "    sys.exit(128)\nrun = subprocess.run(['git', *sys.argv[1:]], capture_output=True)\n"
+                            "sys.stdout.buffer.write(run.stdout)\nsys.exit(run.returncode)\n", encoding="utf-8")
+        newer, GIT = GIT, (sys.executable, "-B", str(stand_in), *GIT[1:])
+        WALKS.clear()
+        try:
+            older = {row["name"]: (row["kind"], row.get("back")) for row in plan(yard.parents[1], where, up)}
+            assert older == found, older
+            assert [mark(data) for data in versions(up, "kit/walked_on.py")] == seen, "an older git's log gave other versions"
+        finally:
+            GIT = newer
+            WALKS.clear()
     import doctorGHM as doctor
     assert mark(Path(__file__).read_bytes()) == doctor.fingerprint(Path(__file__)), "not the doctor's fingerprint"
     assert shipped(Path("nothing_ships_this.py")) is None and shipped(Path("graph_fresh.py")) == doctor.SHIPPED["graph_fresh.py"]
