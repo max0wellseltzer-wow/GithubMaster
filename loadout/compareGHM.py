@@ -292,6 +292,11 @@ def selftest() -> int:
         found = fleet({n: read(w) for n, w in (("a", a), ("b", b), ("c", c))})
         assert found["a"]["settings"][0] == ['model="sonnet"'], found["a"]
         assert found["b"]["skills"] == ([], ["tdd"]) and "settings" not in found["b"], found["b"]
+        # the two last lines CONTRACT.md promises for a fleet: until 2026-12-26 no test held their words
+        said = render_fleet(found, False)
+        assert "\n  c  same as the fleet\n" in said and said.endswith("\nDRIFT: 2 of 3 folders differ from the fleet"), said
+        said = render_fleet(fleet({n: read(c) for n in ("c1", "c2", "c3")}), False)
+        assert said.endswith("\nSAME: the fleet agrees"), said
         assert brief("x", []) == "" and "skills +0/-1" in brief("x", diff(read(c), read(b)))
         f = Path(tmp, "f")
         (f / "config").mkdir(parents=True), git(f, "init", "-q")

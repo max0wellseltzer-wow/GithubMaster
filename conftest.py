@@ -6,9 +6,12 @@ test file with no `def test_` and no `class Test` is collected as one item that 
 `python -I -B` from the repository root and passes on exit 0. Files with real pytest tests are collected the normal
 way. The commands in config/checks.txt (the gate a commit and CI pass) are collected too, one item per line, so
 `pytest -q` here means what "the checks pass" means. Templates, bench fixtures and archived code are not
-collected (pyproject.toml, [tool.pytest.ini_options]).
+collected (pyproject.toml, [tool.pytest.ini_options]). A file in a folder of NOT_TESTS is named like a test and is
+none: it is collected as nothing, also when it is named on the command line.
 
 GHM_SCRIPT_TEST_TIMEOUT (seconds, default 600) bounds one script or one check.
+
+    python -B conftest.py --selftest     pytest takes no file of NOT_TESTS for a test, and still takes a script
 """
 import os
 import re
@@ -25,6 +28,15 @@ sys.dont_write_bytecode = True
 _PYTEST_STYLE = re.compile(r"^\s*(?:async\s+)?def test_|^class Test", re.M)
 _TIMEOUT = int(os.environ.get("GHM_SCRIPT_TEST_TIMEOUT", "600"))
 ROOT = os.path.dirname(os.path.abspath(__file__))
+# Folders whose .py files are no tests, whatever their names. livecases: the case lists liveGHM.py loads with its own
+# names handed in (S, LONGDIR). test_guide_starts.py there is named for its group (the test, guide and starts kits);
+# run as a script it stopped at `S = globals()["S"]`, a red test of nothing (2026-12-26).
+NOT_TESTS = ("workshop/bench/livecases",)
+
+
+def _place(path):
+    """A path as one spelling: links followed, and letter case folded where the system folds it (Windows)."""
+    return os.path.normcase(os.path.realpath(str(path)))
 
 
 def pytest_collect_file(parent, file_path):
@@ -36,6 +48,8 @@ def pytest_collect_file(parent, file_path):
 
 def pytest_pycollect_makemodule(module_path, parent):
     """Takes the place of pytest's Module for a script-style test file, so pytest never imports it."""
+    if os.path.dirname(_place(module_path)) in [_place(os.path.join(ROOT, folder)) for folder in NOT_TESTS]:
+        return NoTests.from_parent(parent, path=module_path)
     try:
         text = module_path.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -48,6 +62,13 @@ def pytest_pycollect_makemodule(module_path, parent):
 class ScriptFile(pytest.File):
     def collect(self):
         yield ScriptItem.from_parent(self, name="script")
+
+
+class NoTests(pytest.File):
+    """A file in a folder of NOT_TESTS: no item, so it is never run and never imported."""
+
+    def collect(self):
+        return []
 
 
 class ChecksFile(pytest.File):
@@ -105,3 +126,31 @@ class ScriptItem(pytest.Item):
 
     def reportinfo(self):
         return self.path, None, f"script {self.path.name}"
+
+
+def selftest() -> int:
+    """pytest, asked for the case lists by folder and by file, collects nothing from them; asked for a script-style
+    test file it still collects one item (the control: the rule did not swallow every script)."""
+    def collected(path):
+        done = subprocess.run([sys.executable, "-B", "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", path],
+                              cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=_TIMEOUT)
+        return [line for line in done.stdout.splitlines() if "::" in line], done.returncode
+
+    bad = []
+    for path in ("workshop/bench/livecases", "workshop/bench/livecases/test_guide_starts.py"):
+        items, code = collected(path)
+        if items or code != 5:               # 5 is pytest's "no tests collected"
+            bad.append(f"{path}: pytest collected {items or 'nothing'} and exited {code}; wanted nothing and exit 5")
+    control = "loadout/checks/conflict/conflict.markers/test_conflict_markers.py"
+    items, code = collected(control)
+    if items != [control + "::script"] or code != 0:
+        bad.append(f"{control}: pytest collected {items} and exited {code}; wanted its one script item and exit 0")
+    print("\n".join(bad + ["CONFTEST FAILED" if bad else "CONFTEST OK"]))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] != ["--selftest"]:
+        print(__doc__)
+        sys.exit(2)
+    sys.exit(selftest())

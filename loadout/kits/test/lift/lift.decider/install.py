@@ -23,6 +23,7 @@ Safe to run again.
 """
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -111,6 +112,12 @@ def selftest() -> int:
     with tempfile.TemporaryDirectory() as plain:
         bad += ["a folder git does not hold was not asked for a falsifier"] * ("Falsifier: <command>" not in ask(at=Path(plain)))
     bad += ["run from GithubMaster's own folder, not installed, it asks nothing"] * ("Falsifier: <command>" not in ask(HERE / "decider.py"))
+    # as the hook on the PC's console: stdin is cp1252 there, the prompt is UTF-8 bytes, and those of a closing curly quote
+    # hold 0x9D, which cp1252 cannot read. Read as text that raised, was swallowed, and the prompt was asked for nothing
+    told = json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(repo), "prompt": "fix the \u201cparser\u201d"}, ensure_ascii=False)
+    pc = subprocess.run([sys.executable, "-S", "-B", str(tool)], input=told.encode("utf-8"), capture_output=True, cwd=repo, timeout=60,
+                        env={**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"})
+    bad += ["on a cp1252 console a prompt with curly quotes in it was not asked for a falsifier"] * (b"Falsifier: <command>" not in pc.stdout)
     bad += ["an edit with no falsifier was let go"] * ('"block"' not in stop("done", [edit]))
     bad += ["a falsifier named and never run was let go"] * (
         "ran no command" not in stop("Falsifier: `python -m pytest -q tests/test_b.py`", [edit, run])

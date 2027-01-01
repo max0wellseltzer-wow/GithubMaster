@@ -93,6 +93,7 @@
 61-heard-typo | doctr
 62-sentence | update the docs
 63-haiku | haiku
+64-compare-fleet | compare {ws} {ws}/.. {ws}/../home
 64-ready-install   | ready {new}/nowhere --install-tools
 65-baton-start     | baton start nosuch
 66-spell-unsaid    | spell "fire-water=steam"
