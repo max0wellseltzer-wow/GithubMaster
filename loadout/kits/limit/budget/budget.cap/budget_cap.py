@@ -138,6 +138,9 @@ def reply(told: dict, env: dict) -> str | None:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["-h"], ["--help"]):
+        print(__doc__)
+        sys.exit(0)
     if sys.argv[1:]:
         print(spent(Path(sys.argv[1]), number(os.environ.get("GHM_CAP_USD_IN")), number(os.environ.get("GHM_CAP_USD_OUT"))))
         sys.exit(0)
