@@ -75,6 +75,9 @@ def fmt(xs: list[float], money: bool = False) -> str:
 
 
 def main() -> int:
+    if {"-h", "--help"} & set(sys.argv):    # asked how, not to spend: every other start is paid model runs
+        print(__doc__)
+        return 0
     arg = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d  # noqa: E731
     runs, jobs, model = int(arg("--runs", "3")), int(arg("-j", "6")), arg("--model", "sonnet")
     names = [c for g in arg("--chats", "short,mid").split(",") for c in GROUPS.get(g, [g])]
