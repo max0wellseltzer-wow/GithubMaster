@@ -96,7 +96,7 @@ IDLE_HOMES = ("loadout", ".claude", "install", "apps", "config", ".github", "wor
 IDLE_KINDS = {".py", ".json", ".txt", ".js", ".ts", ".sh", ".ps1", ".toml", ".yml", ".yaml", ""}
 # Files that list pieces and run none: the speed budget, what people say when they look for one, the needs a preset covers, and
 # the synth's picture of the repo, which name nearly every piece (they made `retireGHM idle` say 0 of 344, 2026-12-26).
-IDLE_LISTS = ("workshop/bench/speed/budget.json", "loadout/hear.txt", "workshop/bench/panelGHM.py", "apps/modular/")
+IDLE_LISTS = ("loadout/hear.txt", "workshop/bench/panelGHM.py", "apps/modular/")
 
 
 def idle_code(path: Path, text: str) -> str:
@@ -629,7 +629,7 @@ def retire_selftest() -> int:
         (root / "loadout/presets/use/p.json").write_text('{"pieces": ["a.used"]}', encoding="utf-8")
         (root / "workshop/maps").mkdir(parents=True)
         (root / "workshop/maps/PIECES.md").write_text("a.idle a.used a.rows a.proven a.silent", encoding="utf-8")   # docs name all
-        for listed in ("workshop/bench/speed/budget.json", "loadout/hear.txt", "apps/modular/page/modules.json"):    # lists run nothing
+        for listed in ("loadout/hear.txt", "apps/modular/page/modules.json"):    # lists run nothing
             (root / listed).parent.mkdir(parents=True, exist_ok=True)
             (root / listed).write_text("a.idle a.used a.rows a.proven a.silent", encoding="utf-8")
         got = retire_idle(root, '{"arm": "x~a.rows"}')
