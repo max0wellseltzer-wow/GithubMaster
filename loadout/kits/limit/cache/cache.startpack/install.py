@@ -15,37 +15,15 @@ Then move the repo's other SessionStart hooks into .claude/startpack.txt (`cache
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
-import settings_merge  # noqa: E402
+sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if p.name == "loadout")))
+from plain_install import installer  # noqa: E402
 
-
-def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "cache_startpack.py", {'SessionStart': ''}, "--hook")
+install = installer(__file__, "cache_startpack.py", {'SessionStart': ''}, "--hook")
 
 
 def selftest() -> int:
-    import json
-    import subprocess
-    import tempfile
-    with tempfile.TemporaryDirectory() as t:
-        repo = Path(t) / "repo"
-        repo.mkdir()
-        install(repo)
-        cfg = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
-        assert "cache_startpack.py\\\" --hook" in json.dumps(cfg["hooks"]["SessionStart"]), cfg
-        assert (repo / ".claude" / "hooks" / "cache_startpack.py").read_bytes() == (HERE / "cache_startpack.py").read_bytes()
-        snap = {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
-        install(repo)
-        assert {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()} == snap, "not safe to run twice"
-    done = subprocess.run([sys.executable, "-S", "-B", str(HERE / "cache_startpack.py"), "--selftest"],
-                          capture_output=True, text=True)
-    print(done.stdout.strip())
-    return done.returncode
+    return install.selftest()
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--selftest"]:
-        sys.exit(selftest())
-    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
-    print("cache.startpack installed")
+    install.main(__doc__)

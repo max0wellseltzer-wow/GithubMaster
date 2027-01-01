@@ -10,15 +10,15 @@ Grep|Glob. Changes what the session reads, never what runs. Safe to run again.
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
-import settings_merge  # noqa: E402
+sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if p.name == "loadout")))
+from plain_install import installer  # noqa: E402
+
+install = installer(__file__, "deny_widesearch.py", {"PreToolUse": "Grep|Glob"}, "--hook")
 
 
-def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "deny_widesearch.py", {"PreToolUse": "Grep|Glob"}, "--hook")
+def selftest() -> int:
+    return install.selftest()
 
 
 if __name__ == "__main__":
-    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
-    print("deny.widesearch installed")
+    install.main(__doc__)
