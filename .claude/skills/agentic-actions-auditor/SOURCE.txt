@@ -1,1 +1,2 @@
 source: https://github.com/trailofbits/skills (Attribution-ShareAlike 4.0 International), local copy C:\SLOPGITREPOS_andOtherpeoplesFormats\trailofbits_skills\plugins\agentic-actions-auditor\skills\agentic-actions-auditor, installed 2026-11-13
+changed 2026-12-31 (GithubMaster): the frontmatter description was shortened to fit the 250-byte listing cap; the original text is not repeated in the SKILL.md (its "When to Use" sections cover it); it is kept in git history: `git show e05d45791^:.claude/skills/agentic-actions-auditor/SKILL.md`.

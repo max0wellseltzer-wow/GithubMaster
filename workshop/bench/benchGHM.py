@@ -2917,8 +2917,11 @@ def startgate(names: list[str] | None = None, apply=None, known: dict | None = N
     tool = preset_tool()
     apply, known = apply or tool.apply, tool.presets() if known is None else known
     lines, faults, unmeasured = [], [], []
-    with lent_programs() as lent:
-        startgate_each(names or sorted(known), apply, known, lines, faults, unmeasured)
+    lent: list = []
+    for name in names or sorted(known):      # each with the stand-ins its own pieces need, and no other
+        with lent_programs(known.get(name, {}).get("pieces", [])) as gone:
+            startgate_each([name], apply, known, lines, faults, unmeasured)
+        lent += [program for program in gone if program not in lent]
     if lent:
         lines.append(f"not on this machine, stood in for: {', '.join(lent)}; what they would add at a start is not counted")
     tried = sum(name in known for name in names or known)
@@ -2927,12 +2930,19 @@ def startgate(names: list[str] | None = None, apply=None, known: dict | None = N
 
 
 @contextlib.contextmanager
-def lent_programs():
-    """ghmGHM.stand_ins on PATH while the block runs, a real program still first. Yields the names this machine lacks."""
+def lent_programs(pieces: list):
+    """ghmGHM.stand_ins on PATH while the block runs, for the programs PIECES run; a real program is still first. Yields
+    the names this machine lacks. Lending every program made the doctor report the stand-in `hc` as a program nothing
+    guards: 205 bytes more at the start of each preset without that guard, and three over their budget (2027-01-01)."""
     import ghmGHM
-    path, gone = os.environ.get("PATH", ""), [name for name in ghmGHM.ready_tool().PROGRAMS if not shutil.which(name)]
+    ready = ghmGHM.ready_tool()
+    needed = ready.needs([piece.split()[0] for piece in pieces])
+    path, gone = os.environ.get("PATH", ""), [name for name in needed if not shutil.which(name)]
     with tempfile.TemporaryDirectory(prefix="stand-ins-", ignore_cleanup_errors=True) as tmp:
         os.environ["PATH"] = ghmGHM.stand_ins(Path(tmp))
+        for name in set(ready.PROGRAMS) - set(needed):
+            for file in (name, f"{name}.bat"):
+                (Path(tmp) / file).unlink(missing_ok=True)
         try:
             yield gone
         finally:
@@ -3074,6 +3084,16 @@ def startgate_selftest() -> bool:
                 raise SystemExit("STOPPED at a piece")
         return startgate(["goes", "stops"], apply=halts, known={"goes": {}, "stops": {}})[0]
     lines, faults = startgate(["over", "within", "open"], apply=made, known={"over": {"start_bytes": 299}, "within": {"start_bytes": 300}, "open": {}})
+    from unittest import mock
+    import ghmGHM                                # a stand-in is lent for a piece that runs the program, and to no other preset
+    ready, found = ghmGHM.ready_tool(), {}
+    with mock.patch.dict(ready.PROGRAMS, {"ghm-made-up": (None, "", [])}), mock.patch.dict(ready.NEEDS, {"made.up": ["ghm-made-up"]}):
+        for name, pieces in (("none", []), ("needs it", ["made.up"])):
+            with lent_programs(pieces) as gone:
+                found[name] = (bool(shutil.which("ghm-made-up")), "ghm-made-up" in gone)
+    if found != {"none": (False, False), "needs it": (True, True)}:
+        print(f"stand-ins lent to the wrong preset: {found}", file=sys.stderr)
+        return False
 
     def stops(name, repo):      # an installer that says why on stderr and stops, as rtk.base does where rtk is not installed
         if name == "within":
