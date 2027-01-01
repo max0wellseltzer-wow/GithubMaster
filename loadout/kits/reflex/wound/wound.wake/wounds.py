@@ -71,9 +71,25 @@ def shared(top: Path) -> Path:
         return home
 
 
+def patient(act, *given, tries: int = 40):
+    """act(*given), again while Windows says no: there a file another process has open can be neither replaced nor taken away,
+    and the look back of the turn before may be at it just now (windows-latest, 2026-12-31). One second at most."""
+    for left in range(tries - 1, -1, -1):
+        try:
+            return act(*given)
+        except PermissionError:
+            if not left:
+                raise
+            time.sleep(0.025)
+
+
 def held(path: Path) -> dict:
+    data, until = kit.state_bytes(path), time.monotonic() + 1
+    while data is None and os.name == "nt" and path.is_file() and time.monotonic() < until:      # being replaced: not the same as empty
+        time.sleep(0.025)
+        data = kit.state_bytes(path)
     try:
-        got = json.loads((kit.state_bytes(path) or b"{}").decode("utf-8"))
+        got = json.loads((data or b"{}").decode("utf-8"))
     except ValueError:
         return {}
     return got if isinstance(got, dict) else {}
@@ -85,7 +101,7 @@ def woken(top: Path) -> dict:
 
 
 def keep(top: Path, state: dict) -> None:
-    kit.put(shared(top) / STATE, json.dumps(state, indent=1, sort_keys=True) + "\n")
+    patient(kit.put, shared(top) / STATE, json.dumps(state, indent=1, sort_keys=True) + "\n")
     for line in filter(None, map(LEAVES.get, state)):
         kit.exclude(top, line)
     raise_flag(top, state)
@@ -94,9 +110,9 @@ def keep(top: Path, state: dict) -> None:
 def raise_flag(top: Path, state: dict) -> None:
     flag = kit.home(top) / FLAG
     if state:
-        flag.touch()
+        patient(flag.touch)
     else:
-        flag.unlink(missing_ok=True)
+        patient(flag.unlink, True)
 
 
 def tosses() -> Path:
@@ -177,7 +193,7 @@ def weigh() -> dict:
         if look != mine.get("looked", 0):
             found[piece], changed = {"looked": look, "says": says, "numbers": numbers, "day": time.strftime("%Y-%m-%d")}, True
     if changed:
-        kit.put(tosses() / "verdicts.json", json.dumps(found, indent=1, sort_keys=True) + "\n")
+        patient(kit.put, tosses() / "verdicts.json", json.dumps(found, indent=1, sort_keys=True) + "\n")
     return found
 
 
@@ -207,7 +223,7 @@ def look(path: str, sid: str, top: Path) -> list:
         mine = {piece: {"in": not left_out(piece, sid), "chance": seen[piece][0], "failed": len(seen[piece][1]), "cost": cost}
                 for piece in on_trial(found, [p for p in before if p not in fresh]) if piece in seen}      # from the session after the one it woke in
         if mine:
-            kit.put(page, json.dumps({"day": today, "pieces": mine}) + "\n")
+            patient(kit.put, page, json.dumps({"day": today, "pieces": mine}) + "\n")
             weigh()
     return fresh
 
@@ -216,7 +232,7 @@ def later(ev: dict, top: Path) -> None:
     """look(), in a process of its own that the session does not wait for."""
     if not ev.get("transcript_path"):
         return
-    (kit.home(top) / BUSY).touch()
+    patient((kit.home(top) / BUSY).touch)
     apart = {"creationflags": 0x08000008} if os.name == "nt" else {"start_new_session": True}      # no window, no parent
     subprocess.Popen([sys.executable, "-S", "-B", str(HERE / "wounds.py"), "look", str(ev["transcript_path"]), str(ev.get("session_id") or ""), str(top)],
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(top), **apart)
@@ -247,7 +263,7 @@ def news(top: Path, state: dict) -> str:
                      + (f" To switch it off: ghm moments off {piece}" if piece in ADVICE and found[piece]["says"] != "helps" else ""))
         found[piece]["told"] = True
     if told:
-        kit.put(tosses() / "verdicts.json", json.dumps(found, indent=1, sort_keys=True) + "\n")
+        patient(kit.put, tosses() / "verdicts.json", json.dumps(found, indent=1, sort_keys=True) + "\n")
     return "\n".join(lines)
 
 
@@ -334,7 +350,7 @@ def main(words: list) -> int:
         except Exception as wrong:                         # nobody reads this process: the owner hears of it from watch.swallowed
             kit.swallowed({"hook_event_name": "Stop", "cwd": words[3]}, wrong)
         finally:
-            (kit.home(Path(words[3])) / BUSY).unlink(missing_ok=True)
+            patient((kit.home(Path(words[3])) / BUSY).unlink, True)
         return 0
     if words[:1] == ["sleep"] and words[1:]:
         state = woken(top)
@@ -346,7 +362,7 @@ def main(words: list) -> int:
         print("asleep again: " + ", ".join(words[1:]))
         return 0
     if words[:1] == ["toss"] and words[1:] in (["on"], ["off"]):
-        kit.put(tosses() / "verdicts.json", json.dumps({**verdicts(), "": {"says": words[1]}}, indent=1, sort_keys=True) + "\n")
+        patient(kit.put, tosses() / "verdicts.json", json.dumps({**verdicts(), "": {"says": words[1]}}, indent=1, sort_keys=True) + "\n")
         print(f"the coin is {words[1]}")
         return 0
     if words[:1] == ["list"]:
@@ -415,6 +431,14 @@ def selftest() -> int:
         keep(top, {"deny.junk": {"day": "2020-01-01", "last": "2020-01-01", "why": "x"}})
         session(calm, "1")
         says("a wound that healed stays awake", woken(top) == {})
+        real, no = os.replace, [PermissionError("in use")] * 3
+        os.replace = lambda *pair: real(*pair) if not no else (_ for _ in ()).throw(no.pop())
+        try:
+            keep(top, {"deny.junk": {"day": "2026-01-01", "why": "x"}})
+        finally:
+            os.replace = real
+        says("a file in use was given up at once", list(woken(top)) == ["deny.junk"] and not no)
+        keep(top, {})
         (shared(top) / STATE).write_text("[1", encoding="utf-8")
         says("a torn file broke it", woken(top) == {} and session(hurt, "1") == ["rescue.reflog"])
         toss = [judged([(True, False, 1.0)] * 10 + [(False, True, 1.0)] * 10, 0), judged([(True, False, 1.0)] * 9 + [(False, True, 1.0)] * 30, 0),

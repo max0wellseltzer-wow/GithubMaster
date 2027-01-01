@@ -116,6 +116,7 @@ def answers(repo: Path) -> list:
     import wounds
     bad, scripts = [], repo / ".claude/hooks"
     wounds.HERE, was = scripts, wounds.HERE
+    wounds.later, looks = lambda *_: None, wounds.later       # no look back from a made-up Stop: it would write its own finding over the next piece's
     try:
         for piece, events in staged_for(repo).items():
             wounds.keep(repo, {piece: {"day": "2026-01-01", "why": "a test", "told": True}})
@@ -130,7 +131,7 @@ def answers(repo: Path) -> list:
                 (repo / "__pycache__").mkdir(exist_ok=True)
                 bad += [f"{piece}: awake, and " + ("it answers in a session the coin left it out of" if left else "silent at its moment")] * (spoke is left)
     finally:
-        wounds.HERE = was
+        wounds.HERE, wounds.later = was, looks
     return bad
 
 
