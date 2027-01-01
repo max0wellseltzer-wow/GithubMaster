@@ -1118,11 +1118,7 @@ def main(argv: list) -> int:
         judge(Path(argv[1]), Path(argv[2]), argv[3])
         return 0
     if argv[:1] == ["--selftest"]:
-        try:
-            import maps_test
-        except ImportError:
-            print("the selftest is in GithubMaster: loadout/kits/find/maps/maps.base")
-            return 2
+        import maps_test                                                  # beside this file in GithubMaster; an installed copy has none
         return maps_test.selftest()
     if not argv or argv[0].startswith("-"):
         print(__doc__)
