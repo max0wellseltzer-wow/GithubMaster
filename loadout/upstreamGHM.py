@@ -384,8 +384,9 @@ def selftest_of(ws: Path, path: Path, limit: float = WAIT) -> tuple[bool | None,
     # whenever a project is named. Nor is it handed the repository of a git command the sync was started under:
     # memory_cloud.py's selftest commits, and with GIT_DIR set its commit landed in the workspace.
     calm = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR" and k not in LENT}
-    # And its output goes nowhere, for only its exit code is read. Handed pipes, Windows' subprocess.run stops the selftest at
-    # its limit and then reads them to their end, which comes only when the last child that still holds one has ended.
+    # And its output goes nowhere, for only its exit code is read. Handed pipes, a selftest that had ended was still read
+    # while a child of it held one, and so counted as not ended at the limit; and Windows' subprocess.run, having stopped
+    # a selftest at its limit, reads the pipes to their end, which comes only when the last such child has ended.
     quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     began = time.monotonic()
     try:

@@ -124,15 +124,19 @@ def selftest() -> int:
     import shutil
     # no project of the session's: with one named, every answer below was about that project (reply() asks it first)
     os.environ.pop("CLAUDE_PROJECT_DIR", None)
-    # Nor the repository a git command lends what it starts (`git rebase --exec`, `git bisect run`, a hook): with GIT_DIR
-    # set, every git call below and the hook's own worked in that repository, so the selftest committed its fixture
-    # there and pushed it to that repository's origin. `lent` stands for one such here, and must end as it began.
+    # Nor the repository a git command lends what it starts (a hook, `git rebase --exec`, `git bisect run`): with GIT_DIR
+    # or GIT_INDEX_FILE set, the fixture's git calls in `work` and the hook's own worked in that repository, so the
+    # selftest committed its fixture there and pushed it to that repository's origin. The names that tie git to one
+    # repository go: git's own list, less GIT_CONFIG*, which carry settings (the bench's hostile machine is such
+    # settings, and stays). `lent` is a lent repository on any machine, and must end as it began.
     lent = Path(tempfile.mkdtemp()) / "lent.git"
-    subprocess.run(["git", "init", "-q", "--bare", "--template=", str(lent)], check=True,
-                   env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
-    os.environ["GIT_DIR"] = str(lent)
-    for name in [k for k in os.environ if k.startswith("GIT_")]:
-        del os.environ[name]
+    os.environ.update(GIT_DIR=str(lent), GIT_INDEX_FILE=str(lent / "index"))
+    for name in subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True, check=True).stdout.split():
+        if not name.startswith("GIT_CONFIG"):
+            os.environ.pop(name, None)
+    subprocess.run(["git", "init", "-q", "--bare", "--template=", str(lent)], check=True)
+    inside = lambda: sorted(p.relative_to(lent).as_posix() for p in lent.rglob("*"))   # noqa: E731
+    began = inside()
     bad, root = [], Path(tempfile.mkdtemp())
     home, origin, work = root / "state", root / "origin.git", root / "work"
 
@@ -238,8 +242,7 @@ def selftest() -> int:
     done = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve())], input=json.dumps({"hook_event_name": "Stop", "session_id": "m1"}),
                           capture_output=True, text=True, cwd=work, env={**os.environ, "CLAUDE_PROJECT_DIR": str(work), "TMPDIR": str(root)})
     bad += ["its own process did not exit 0"] * (done.returncode != 0)
-    held = subprocess.run(["git", "--git-dir", str(lent), "for-each-ref"], capture_output=True, text=True).stdout
-    bad += ["the selftest worked in the repository a git command had lent it"] * bool(held.strip() or (lent / "index").exists())
+    bad += ["the selftest worked in the repository a git command had lent it"] * (inside() != began)
     for root_ in (root, plain, lent.parent):
         shutil.rmtree(root_, ignore_errors=True)
     for item in bad:
