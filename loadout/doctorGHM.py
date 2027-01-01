@@ -221,7 +221,7 @@ def remedy(fault: str, repo: Path | None = None) -> tuple[bool, str]:
     if kind == "disarmed" and "core.hooksPath" in fault:
         return False, "git -C {ws} config core.hooksPath .githooks"
     if kind == "disarmed" and repo and (installer := own_installer(fault, Path(repo))):
-        return False, f"python {installer} {{ws}}"
+        return False, f'python -B "{installer}" {{ws}}'          # {ws} is quoted where it is used
     if kind == "cloud" and "old:" in fault:
         return False, f"python3 -B {(G / 'cloudGHM.py').as_posix()} {G.parent.parent.as_posix()}"
     if kind == "cloud" and "no receipt" in fault:
@@ -755,7 +755,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
             source = None                      # the workspace's own file under the same name (brain's repo-kit one)
         if source and (mine := path.read_bytes().replace(b"\r\n", b"\n")) != source.read_bytes().replace(b"\r\n", b"\n"):
             merged = kept.get(path.name)
-            if merged is None and blob_id(mine) in past_copies():
+            if merged is None and old_version(source, mine):
                 behind.append(path.name)       # an older GithubMaster copy, byte for byte: nothing local to lose
             elif merged is None:
                 out.append(f"differs     {path.name} is not the copy GithubMaster holds ({source.relative_to(G).as_posix()})")
@@ -914,8 +914,8 @@ PAST = "doctor-past.json"          # in GithubMaster's git folder: blob_id of ev
 
 @functools.cache
 def past_copies(root: Path | None = None) -> frozenset:
-    """blob_id of every version of every .py under loadout/ that GithubMaster's history holds: a workspace copy among
-    them is GithubMaster's own, as it was, and `differs` only by being behind. Kept per HEAD in its git folder, and a
+    """blob_id of every version of every .py under loadout/ that GithubMaster's history holds, with no path: the quick
+    first test of old_version(), so the walk by path runs only for a copy that may be behind. Kept per HEAD in its git folder, and a
     newer HEAD reads only the commits since: the whole walk is under a second. Empty where there is no history.
     `root`: another checkout's (the selftest's)."""
     root = root or G.parent
@@ -941,6 +941,24 @@ def past_copies(root: Path | None = None) -> frozenset:
     except OSError:
         pass
     return frozenset(blobs)
+
+
+def old_version(source: Path, data: bytes, root: Path | None = None) -> bool:
+    """data is byte for byte a version GithubMaster's history holds of source's own file, through its renames: the
+    copy is only behind, and `ghm upstream --write` (upstreamGHM.versions(), the same walk) brings it level. A version
+    of another file is not: brain's retired read_outline.py hook equals old blobs of kits/reads/, none of the helper
+    that ships under that name now, and was told `behind` while upstream called it `unruled` (2027-01-01)."""
+    root = root or G.parent
+    if blob_id(data) not in past_copies(root):
+        return False
+    try:
+        rel = Path(source).resolve().relative_to(Path(root).resolve()).as_posix()
+    except ValueError:
+        return False
+    if str(G) not in sys.path:
+        sys.path.insert(0, str(G))
+    import upstreamGHM
+    return blob_id(data) in upstreamGHM.version_ids(Path(root), rel)
 
 
 HOOK_FILE = re.compile(r"(?:CLAUDE_PROJECT_DIR\}?|\.claude)[\\/]hooks[\\/]([\w.+-]+\.py)")
@@ -1207,9 +1225,12 @@ def held_below(repo: Path) -> list[Path]:
     runs in /home/user, above GithubMaster and the workspaces): GithubMaster's own, and each that records a stack or a
     preset. Until 2026-12-31 a session start repaired and caught up only the folder it was given, so in such a session
     catch_up() never fired, GithubMaster's own settings.local.json twin stayed 12 days, and a reused container kept a
-    12-day-old setup. [] for a checkout, or a folder that holds none."""
+    12-day-old setup. The session folder may be a checkout itself: /home/user holds an empty repository GithubMaster
+    keeps ghm-goal in, and a `.git` test here made this [] in the very container it was written for (2027-01-01).
+    [] for GithubMaster or a worktree of it (it works on itself), or a folder that holds none."""
     repo = Path(repo)
-    if (repo / ".git").exists() or not repo.is_dir():
+    if not repo.is_dir() or repo.resolve() == G.parent.resolve() or all(
+            (repo / name).is_file() for name in ("workshop/bench/checkupGHM.py", "loadout/doctorGHM.py")):
         return []
     try:
         children = sorted(child for child in repo.iterdir() if child.is_dir() and (child / ".git").exists())
@@ -1618,14 +1639,6 @@ def lost_duels(top: Path) -> list[tuple]:
 def selftest_more(tmp: Path) -> list[tuple]:
     """The cases of 2026-12-31: an old cloud setup, the checkouts below a session folder, a retired hook, a guard the
     record does not install, a copy that is only behind, and the checkup kept between starts."""
-    hidden = {name: os.environ.pop(name) for name in list(os.environ) if name.startswith("GIT_")}   # a commit's hook sets
-    try:                                                    # GIT_INDEX_FILE and the like: the throwaway repos are not that one
-        return selftest_new(tmp)
-    finally:
-        os.environ.update(hidden)
-
-
-def selftest_new(tmp: Path) -> list[tuple]:
     cases = []
     aged = tmp / "aged"
     aged.mkdir()
@@ -1647,7 +1660,17 @@ def selftest_new(tmp: Path) -> list[tuple]:
             (top / name / record).parent.mkdir(parents=True, exist_ok=True)
             (top / name / record).write_text("x\n", encoding="utf-8")
     cases += [("a session folder above its checkouts repairs each one GithubMaster manages", [p.name for p in held_below(top)] == ["stacked", "ws"]),
-              ("and a checkout repairs only itself", held_below(top / "ws") == []),
+              ("and a checkout with none below it repairs only itself", held_below(top / "ws") == [])]
+    subprocess.run(["git", "init", "-q"], cwd=top, capture_output=True)        # /home/user: an empty repository of its own
+    ghm = top / "ws" / "ghmtree"
+    for name in ("workshop/bench/checkupGHM.py", "loadout/doctorGHM.py", "below/.git/x"):
+        (ghm / name).parent.mkdir(parents=True, exist_ok=True)
+        (ghm / name).write_text("", encoding="utf-8")
+    (ghm / "below" / ".claude").mkdir()
+    (ghm / "below" / ".claude" / "preset.txt").write_text("x\n", encoding="utf-8")
+    cases += [("a session folder that is an empty repository itself still repairs the checkouts below it",
+               (top / ".git").is_dir() and [p.name for p in held_below(top)] == ["stacked", "ws"]),
+              ("GithubMaster or a worktree of it repairs only itself", held_below(ghm) == []),
               ("GithubMaster's branch is not told in a session folder it is not below", ghm_behind(top, remote=True) == ""),
               ("nor in a workspace's own session", ghm_behind(top / "ws", remote=True) == "")]
     retired = tmp / "retired"
@@ -1669,7 +1692,7 @@ def selftest_new(tmp: Path) -> list[tuple]:
     deaf = "disarmed    cut_ask.py cannot refuse Monitor, PowerShell at PreToolUse"
     mends = remedy(deaf, guard)
     cases += [("a disarmed guard the preset does not install names its own installer, not the preset (it never mended it)",
-               mends[0] is False and mends[1].endswith("cut.ask/install.py {ws}") and mends[1].startswith("python ")),
+               mends[0] is False and mends[1].endswith('cut.ask/install.py" {ws}') and mends[1].startswith('python -B "')),
               ("and one with no record is left to ghm fit", remedy(deaf, tmp / "aged")[1].startswith("ghm fit"))]
     cases += [("blob_id is git's own name for the bytes", blob_id(b"print('x')\n") == "4b5d2cb5f374cc5e66de7a2ebdf35ff1d210654f")]
     (aged / "loadout").mkdir()
@@ -1680,17 +1703,27 @@ def selftest_new(tmp: Path) -> list[tuple]:
     held = past_copies(aged)
     cases += [("every version a checkout's history holds is a past copy", {blob_id(b"v1\n"), blob_id(b"v2\n")} <= held
                and blob_id(b"v3\n") not in held and (aged / ".git" / PAST).is_file())]
+    (aged / "loadout" / "b.py").write_text("b\n", encoding="utf-8")
+    for args in (["add", "-A"], ["mv", "loadout/a.py", "loadout/c.py"],
+                 ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "moved"]):
+        subprocess.run(["git", *args], cwd=aged, capture_output=True)
+    past_copies.cache_clear()
+    cases += [("a copy that is an old version of its own file, through a rename, is behind",
+               old_version(aged / "loadout" / "c.py", b"v1\n", aged)),
+              ("one that is an old version of another file is not (it would be `unruled` to ghm upstream)",
+               not old_version(aged / "loadout" / "b.py", b"v1\n", aged)),
+              ("nor one no version ever held", not old_version(aged / "loadout" / "c.py", b"v3\n", aged))]
     ws, old = tmp / "behindws", b"# an older GithubMaster copy\n"
     (ws / ".claude" / "hooks").mkdir(parents=True)
     (ws / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
     (ws / ".claude" / "hooks" / "switchboard.py").write_bytes(old)
     (ws / ".claude" / "hooks" / "fractal.py").write_bytes(b"# a local edit\n")
-    real = globals()["past_copies"]
-    globals()["past_copies"] = lambda root=None: frozenset({blob_id(old)})     # GithubMaster's own walk: a second, once per HEAD
+    real = globals()["old_version"]
+    globals()["old_version"] = lambda source, data, root=None: blob_id(data) == blob_id(old)   # GithubMaster's own walk: a second
     try:
         found = faults(ws)
     finally:
-        globals()["past_copies"] = real
+        globals()["old_version"] = real
     cases += [("a copy that is an older GithubMaster version is one `behind` line with the upstream command, not `differs`",
                any(f.startswith("behind") and "switchboard.py" in f and "ghm upstream" in f for f in found)
                and not any(f.startswith("differs") and "switchboard.py" in f for f in found)),
@@ -1709,6 +1742,17 @@ def selftest_new(tmp: Path) -> list[tuple]:
 
 
 def selftest() -> int:
+    """selftest_all() with no GIT_* in the environment: a commit's hook sets GIT_DIR, GIT_INDEX_FILE and the like, and
+    every throwaway repository below then wrote into that one. GithubMaster kept a branch `tree` at a commit `x` and a
+    worktree of a temp folder from it (2026-12-31): the init, commit and `worktree add -b tree` of selftest_all()."""
+    hidden = {name: os.environ.pop(name) for name in list(os.environ) if name.startswith("GIT_")}
+    try:
+        return selftest_all()
+    finally:
+        os.environ.update(hidden)
+
+
+def selftest_all() -> int:
     """What a session start is told about the same faults, start after start. The faults are made up: this
     tests the telling, not the examining. Then settings_shape() on made-up settings."""
     import tempfile
@@ -2216,7 +2260,8 @@ if __name__ == "__main__":
             at = Path(os.path.abspath(str(event.get("cwd") or repo)))
             repo = repo and next((tree for tree in ((note.parent / note.read_text(encoding="utf-8", errors="replace").strip()).resolve().parent
                                                     for note in (repo / ".git" / "worktrees").glob("*/gitdir")) if tree == at.resolve() or tree in at.resolve().parents), repo)
-            caught = (catch_up(repo) or "".join(catch_up(each) for each in held_below(repo))) if repo else ""
+            caught = (catch_up(repo) or "".join(catch_up(each) for each in held_below(repo))
+                      or (catch_up(G.parent) if G.parent.resolve() != repo.resolve() else "")) if repo else ""
             put, unrun, gone = [], [], []
             for each in ([repo, *held_below(repo)] if repo else []):     # a session folder above its checkouts: /home/user
                 where = "" if each == repo else f"{each.name}/"

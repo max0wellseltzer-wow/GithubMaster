@@ -101,19 +101,26 @@ WALKS: dict = {}       # (checkout, its HEAD) -> every commit's changes, newest 
 def walk(root: Path) -> list[list[tuple]]:
     """Each commit's file changes as (old path, new path, new blob), newest commit first, renames told as such. A merge's
     own result counts too (--cc: where it is neither parent's, as a resolved conflict is): brain's cut_ask.py was such a
-    version of GithubMaster's, byte for byte, and was called `unruled` because no single-parent commit wrote it (2026-12-31)."""
+    version of GithubMaster's, byte for byte, and was called `unruled` because no single-parent commit wrote it (2026-12-31).
+    The merges are a second walk with no rename search: one `log --cc -M` over the whole history took 12 s of CPU
+    here against 0.3 s before it; the two walks take 0.4 s (3,973 commits, 1,593 merges, 2027-01-01)."""
     head = git(root, "rev-parse", "HEAD")[1].strip()
     if (str(root), head) not in WALKS:
-        code, raw = git(root, "log", "--raw", "--cc", "-M", "--no-abbrev", "--format=%x01")
+        code, raw = git(root, "log", "--raw", "-M", "--no-abbrev", "--format=%x01%H")
+        failed, both = git(root, "log", "--merges", "--cc", "--raw", "--no-renames", "--no-abbrev", "--format=%x01%H")
+        merges = {}
+        for block in both.decode("utf-8", "replace").split("\x01") if not failed else []:
+            name, _, body = block.partition("\n")
+            merges[name.strip()] = [(path, path, meta.split()[-2]) for meta, _, path in (line.partition("\t") for line in body.splitlines())
+                                    if meta.startswith("::") and len(meta.split()) >= 7 and path]   # n+1 modes, n+1 blobs, status
         commits = []
         for block in raw.decode("utf-8", "replace").split("\x01") if not code else []:
-            changes = []
-            for line in block.splitlines():
+            name, _, body = block.partition("\n")
+            changes = list(merges.get(name.strip(), ()))
+            for line in body.splitlines():
                 meta, _, names = line.partition("\t")
                 parts = meta.split()
-                if line.startswith("::") and len(parts) >= 7 and names:      # a merge: n+1 modes, n+1 blobs, its status
-                    changes.append((names.split("\t")[-1], names.split("\t")[-1], parts[-2]))
-                elif line.startswith(":") and len(parts) == 5 and names:
+                if line.startswith(":") and len(parts) == 5 and names:
                     old, _, new = names.partition("\t")
                     changes.append((old, new or old, parts[3]))
             commits.append(changes)
@@ -121,8 +128,8 @@ def walk(root: Path) -> list[list[tuple]]:
     return WALKS[(str(root), head)]
 
 
-def versions(root: Path, rel: str) -> list[bytes]:
-    """Every version of root/rel that git holds, newest first, through its renames; each once."""
+def version_ids(root: Path, rel: str) -> list[str]:
+    """git's blob id of every version of root/rel it holds, newest first, through its renames; each once."""
     blobs: list[str] = []
     for changes in walk(root):
         for old, new, blob in changes:
@@ -131,6 +138,12 @@ def versions(root: Path, rel: str) -> list[bytes]:
                     blobs.append(blob)
                 rel = old
                 break
+    return blobs
+
+
+def versions(root: Path, rel: str) -> list[bytes]:
+    """Every version of root/rel that git holds, newest first, through its renames; each once."""
+    blobs = version_ids(root, rel)
     if not blobs:
         return []
     try:

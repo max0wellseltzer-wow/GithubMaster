@@ -85,7 +85,7 @@ def remembered_times(top: Path, paths: list, folder: str = "cards") -> dict:
         times = kept
     elif kept and was and subprocess.run(["git", "-C", str(top), "merge-base", "--is-ancestor", was, head], capture_output=True).returncode == 0:
         text = git_text(top, "log", "--no-renames", "--cc", "--format=%x01%ct", "--name-only", "-z", f"{was}..{head}", "--", *paths)
-        times = {**kept, **newest(text, paths)}
+        times = {**kept, **{path: max(when, kept.get(path, 0)) for path, when in newest(text, paths).items()}}   # a side branch's old commit is no newer time
     else:
         times = last_commit_times(top, paths)
     try:
@@ -167,6 +167,20 @@ def selftest() -> int:
     bad += [f"kept times {first} are not one walk's {walk}"] * (first != walk)
     bad += [f"kept times after a new commit {later} are not a whole walk's {again}"] * (later != again or later == first)
     bad += ["the kept times were not written in the git folder"] * (not (top / ".git" / TIMES).is_file())
+    # a side branch with an older commit to a card, merged keeping the newer card: the kept time stays the newer one
+    git("checkout", "-q", "-b", "late", "HEAD~1")
+    (top / "cards" / "new.md").write_text("late side\n", encoding="utf-8")
+    (top / "cards" / "c.md").write_text("c\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "late side", env=dict(os.environ, GIT_AUTHOR_DATE="2001-01-01T00:00:00", GIT_COMMITTER_DATE="2001-01-01T00:00:00"))
+    git("checkout", "-q", base)
+    subprocess.run(["git", "-C", str(top), "merge", "-q", "late"], capture_output=True)
+    (top / "cards" / "new.md").write_text("newer\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "merged late")
+    paths = card_paths(top, "cards")
+    merged, whole = remembered_times(top, paths), last_commit_times(top, paths)
+    bad += [f"kept times after a merged side branch {merged} are not a whole walk's {whole}"] * (merged != whole or "cards/c.md" not in merged)
     bad += ["a whole history was called cut off"] * bool(cut_off(top, 30))
     short = Path(tempfile.mkdtemp()) / "short"
     subprocess.run(["git", "clone", "-q", "--depth", "1", top.as_uri(), str(short)], check=True, capture_output=True)
