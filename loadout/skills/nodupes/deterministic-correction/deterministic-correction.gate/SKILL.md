@@ -1,6 +1,6 @@
 ---
 name: deterministic-correction-gate
-description: Turn a repeated correction into a check the gate runs - a script that fails while the banned pattern is in the repo, added to the gate's list so a session cannot end with it. Use after deterministic-correction-scan shows the pattern and the owner has said yes. Writes a file and changes the gate's list, so ask first.
+description: Turns a repeated correction into a gate check. Use after deterministic-correction-scan shows the pattern and the owner said "yes". Changes the gate's list, so asks first.
 ---
 
 # Deterministic correction (gate)
@@ -38,3 +38,7 @@ the files. Nothing is written until the owner has seen the scan and said yes.
 - Never edit `config/checks.txt` by hand. Sessions are denied it, and the writer above is the only route.
 - The check is only as good as its pattern. A pattern that flags allowed uses fails the gate for nothing: narrow it first.
 - Do not remove a check to get a pass. If it is wrong, say so and let the owner change it.
+
+## When
+
+Turn a repeated correction into a check the gate runs - a script that fails while the banned pattern is in the repo, added to the gate's list so a session cannot end with it. Use after deterministic-correction-scan shows the pattern and the owner has said yes. Writes a file and changes the gate's list, so ask first.

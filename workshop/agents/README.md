@@ -30,6 +30,8 @@ sharpen comes after wake because both touch selftests. door-keeper and skill-tun
 one after the other, not together. undone-sweeper and fleet-keeper can run at any point. clinic-rounds needs Max's PC.
 
 All ten at full caps cost at most $320 of model time plus $60 of bench runs. Each one stops at its first cap.
+The bench cap covers every paid run an agent starts, wherever its rows go: its `claude` is paid.py, which gives each run its share of one
+spend book (`~/.githubmaster/agents/books/`) and starts nothing when the book is empty.
 
 ## Run one
 
@@ -67,6 +69,15 @@ When that session has ended, back in this folder: `python -B workshop/agents/age
 The same code judges it and writes the same receipt a launch would (DONE, STOPPED, or VOID if a judge was touched),
 so `next` moves on. The one difference: nothing stops a plain session at its caps; the brief tells it to keep them.
 
+## Nothing is done twice
+
+- A launch puts "Earlier work" under the agent's first message: its own last report, the other agents' reports, and every
+  `agents/` branch whose work is not in master, with the command that takes it up (`earlier` in agentsGHM.py).
+- The agents workflow saves what an agent made whatever way it ended. Work the gate refuses goes to its branch as
+  `reports/NAME-refused.diff`, with the report beside it, in a draft pull request.
+- What a run found out goes into three places in the same pull request: its report, the agent's `first.md` ("What I already
+  found") when that is out of date, and a round in `workshop/bench/PROOF.md`, which is read before anything is tested.
+
 ## When a launch stops
 
 The line after `FAILED` or `STOPPED` says why, in the stop's own words, and the one step that fixes it: log in,
@@ -85,8 +96,8 @@ verifies. SEED.svg draws them as a Seed of Life around article 16 (Max's own wor
 - Goal: the targets in agent.json. Done: `agentsGHM.py` measures them after the session. The agent's own word
   does not count, and neither does a meter it changed: the meters are protected, and a branch that touches one ends
   VOID (JUDGES in agentsGHM.py).
-- Stops: max_turns and max_budget_usd (enforced by the SDK), wall-clock minutes (asyncio), and bench dollars (summed
-  from the usage.d rows written since launch; the policy hook refuses the next bench command).
+- Stops: max_turns and max_budget_usd (enforced by the SDK), wall-clock minutes (asyncio), and bench dollars (one spend
+  book for every paid run it starts, paid.py; the policy hook refuses the next bench command too).
 - One run: a DONE receipt refuses a relaunch. CAPPED, STOPPED or FAILED needs --resume (same session) or
   --again "why".
 - Never recurring. The policy hook denies crontab, schtasks, launchctl, nightshift setup/schedule/loop/run, chain on,

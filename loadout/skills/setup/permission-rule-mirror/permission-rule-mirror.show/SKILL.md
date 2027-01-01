@@ -1,6 +1,6 @@
 ---
 name: permission-rule-mirror-show
-description: Show which forms of one Bash permission rule a repo's Claude settings hold, for Bash, PowerShell and git -C, and which are missing. Use when a deny or ask rule seems not to work on Windows or with git -C, or when someone asks "is this rule in every form" or "does this rule cover PowerShell". Reads only and changes nothing; to add the missing forms, use permission-rule-mirror-add.
+description: Shows which forms of a permission rule exist. Use when a rule seems not to work on Windows or with git -C, or on "does this rule cover PowerShell". Read only.
 ---
 
 # Permission rule mirror (show)
@@ -30,3 +30,7 @@ same command typed in PowerShell, or as `git -C <folder> push`. This check lists
 - Read only. Do not add a rule from this version.
 - A rule that is not a Bash rule has one form. The check says so by listing a single line.
 - A missing form is a gap, not an error in the file: say which command would slip through.
+
+## When
+
+Show which forms of one Bash permission rule a repo's Claude settings hold, for Bash, PowerShell and git -C, and which are missing. Use when a deny or ask rule seems not to work on Windows or with git -C, or when someone asks "is this rule in every form" or "does this rule cover PowerShell". Reads only and changes nothing; to add the missing forms, use permission-rule-mirror-add.

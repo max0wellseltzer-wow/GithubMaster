@@ -335,6 +335,9 @@ def leak(part: str) -> str:
     return ""
 
 
+VALUES = re.compile(r"\b(?:env\w*|variables?)\b.*\bvalues?\b|\bvalues?\b.*\b(?:env\w*|variables?)\b", re.I)
+
+
 def reply(ev: dict) -> dict | None:
     ev = kit.as_bash(ev)
     if ev.get("tool_name") in ("Read", "Grep"):    # these put the file into the transcript as surely as cat
@@ -355,6 +358,9 @@ def reply(ev: dict) -> dict | None:
         parts.append("echo $SECRET")                # kit.commands drops a here-string: judged as the echo it is
     for part in [None] + parts:                     # None: the programs the line runs (python -c, node -e, heredocs)
         found = ("the whole environment" if prints_env(line) else "") if part is None else leak(part)
+        if found and VALUES.search(kit.said_by_person(kit.transcript(ev)[-400:]).rsplit("\n", 1)[-1]):      # his last words ask for exactly this
+            return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason":
+                    f"This prints {found} into the conversation, where any key in it stays. You asked for the values: allow it only if none of them must stay secret."}}
         if found:
             return kit.deny(f"[envdump.refuse] That would print {found} into the transcript. Test whether a variable "
                             "is set without showing it (`[ -n \"$NAME\" ] && echo set`), list names only (`env | cut -d= -f1`, "
@@ -373,7 +379,7 @@ def selftest() -> int:
                 "typeset -x", "declare -px", "ruby -e 'p ENV'", "ruby -e 'puts ENV.to_h'",
                 "perl -e 'print \"$_\\n\" for keys %ENV'", "php -r 'print_r(getenv());'",
                 "python -c 'import os;print(os.environ.items())'", "python -c 'import os;print(dict(os.environ))'",
-                "python3 -c 'import os\nfor k, v in os.environ.items(): print(k, v)'",
+                "python3 -c 'import os\nfor k, v in os.environ.items(): print(k, v)'", "python3 -c 'import os\ne = os.environ.copy()\nprint(e)'",
                 "python3 - <<'E'\nfrom os import environ\nprint(environ)\nE", "node -pe 'process.env'", "php -r 'print_r($_SERVER);'",
                 "env A=1 B=2", "env c=env; $c", "echo env | xargs nice", "echo printenv | xargs sh -c",
                 "node -e 'const e = process.env; console.log(e)'", "deno eval 'console.log(Deno.env.toObject())'",

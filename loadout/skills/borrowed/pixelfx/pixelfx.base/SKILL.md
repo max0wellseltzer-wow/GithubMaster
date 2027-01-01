@@ -1,6 +1,6 @@
 ---
 name: pixelfx
-description: "Make pixel art effects and sprite animations in code with the pixelfx library (244 ready-made: fire, explosions, ice, lightning, impacts, pickups, critters), recolor them, export sprite sheets, or draw new ones by a draft, render, look, refine loop. Use for pixel art VFX, sprite sheets, game juice, 'a coin pickup sparkle', or effects for Godot, Unity, Phaser or a canvas game. Needs Node 18."
+description: Makes pixel art effects and sprite animations in code with pixelfx (244 ready-made). Use for pixel art VFX, sprite sheets, game juice, "a coin pickup sparkle", or canvas, Godot, Unity or Phaser effects. Needs Node 18.
 license: MIT
 ---
 
@@ -113,3 +113,7 @@ Then:
    that teleport. Fix until it passes clean. Delete the drafts you didn't keep.
 
 What to look for in a render with the usual fix for each, and how to port an effect to native code: [references/making-new-ones.md](references/making-new-ones.md).
+
+## When
+
+See references/when.md.
