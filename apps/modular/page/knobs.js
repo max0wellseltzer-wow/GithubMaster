@@ -24,6 +24,7 @@ const KNT={
 "fractal.LAYOUT_LOW":["Plain-file drop","","How far down the search list a file goes when nothing is known about its code.","Those files sink lower in the results."],
 "fractal.TOP":["Lines graded","lines","How many lines of an answer count when the search grades itself.","-"],
 "fractal.SMALL":["Smallest folder","files","How many files a folder needs to be listed at the start.","More small folders are left off the list."],
+"fractal.KIN":["Sibling repos","repos","How many sibling repos the start card names.","More sibling repos are named."],
 "graph_fresh.QUEUE":["Longest wait","seconds","How long the map waits for other heavy work before it gives up for now.","It waits longer for its turn."],
 "graph_map.NAMES":["Names per file","names","How many functions it lists for each file.","The map says more, and takes more reading."],
 "graph_map.COMMON":["Too common at","files","In how many files a name may appear before it is left off the map.","More everyday names stay on the map."],
