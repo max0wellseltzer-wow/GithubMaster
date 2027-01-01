@@ -69,9 +69,10 @@ ASKS = {
               "of earlier ones, answer AGAIN and that rule's number. If it is no correction, or holds for this one moment only, answer NONE. " + KEPT,
     "spark": "One command keeps failing. Read the tries and their errors as someone who sees them for the first time. Name "
              "the most likely cause that the tries did NOT look at, and the one quick check that would show it. If you see none, answer NONE. " + KEPT,
-    "ends": "Below are a person's message and the end of the reply to it. List what the person asked for that the reply does not mention "
-            "at all, in the person's own words, separated by semicolons. What it did or refused counts as mentioned. "
-            "Then add what the reply itself says it will do later and has not done, if anything. If nothing is missing, answer NONE. " + KEPT,
+    "ends": "Below are a person's message and the end of the reply to it. Write one line for each thing the person asked for, in their own "
+            "words, with one of these marks in front:\nDONE: the reply says or shows it did this\nTOLD: the reply says it could not or "
+            "will not do this\nOPEN: the reply says nothing about this\nThen one line for each thing the reply itself promises to do "
+            "later, in its words; an offer that waits for the person's yes is no promise:\nLATER: what it promises\nOnly these lines, nothing else.",
     "thread": "Below is the page of one working session: what the person asked, how each reply ended, and what was noted. Answer in five "
               "lines and nothing else.\nWas: what was being done and how far it got, one sentence.\nNext: the one thing to do first now, "
               "one sentence.\nthen a haiku of three lines (5, 7, 5 syllables) about what was really made or found there: concrete, no cliches."}
@@ -119,10 +120,39 @@ def call(voice: str, text: str, system: str) -> str:
         pass
     read = sum(used.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
     row = (time.strftime("%Y-%m-%dT%H:%M:%S"), voice, read, used.get("output_tokens") or 0, f"{cost:.6f}", "ok" if said else "failed")
-    store().mkdir(parents=True, exist_ok=True)
-    with open(store() / "haiku-calls.tsv", "a", encoding="utf-8") as ledger:
-        ledger.write("\t".join(map(str, row)) + "\n")
+    note("\t".join(map(str, row)) + "\n")
     return said.strip()
+
+
+def note(row: str) -> None:
+    """Add a row to the ledger, one writer at a time: on Windows two that append at once lose a row (27 calls left 26,
+    2026-12-31). A turn is a folder only one can make; one older than 5 s was left by a process that died."""
+    store().mkdir(parents=True, exist_ok=True)
+    turn, end = store() / "haiku-calls.turn", time.monotonic() + 10
+    mine = False
+    while not mine and time.monotonic() < end:
+        try:
+            turn.mkdir()
+            mine = True
+        except OSError:                                  # taken; Windows says "denied" while one is being removed
+            try:
+                if time.time() - turn.stat().st_mtime > 5:
+                    turn.rmdir()
+            except OSError:
+                pass
+            time.sleep(0.01)
+    try:
+        with open(store() / "haiku-calls.tsv", "a", encoding="utf-8") as ledger:
+            ledger.write(row)
+    finally:
+        if mine:
+            turn.rmdir()
+
+
+def left(said: str) -> str:
+    """What an `ends` answer marks as not mentioned or put off. Haiku marks every ask, done ones too: asked only for the
+    missing ones, it listed finished work as missing in 3 of 6 cases (a real run, 2026-12-31)."""
+    return "; ".join(re.findall(r"^\W*(?:OPEN|LATER)\W+(\w.*?)\s*$", said, re.M))
 
 
 # ---------------------------------------------------------------- which voice wakes (fixed words, no call)
@@ -185,9 +215,11 @@ def answered(task: dict) -> tuple:
     if voice == "hint":
         return voice, hint(task["words"], top, task["hinted"])
     said = call(voice, task["text"], ASKS[voice])
+    if voice == "ends":
+        return voice, left(said)
     again = re.match(r"AGAIN\D{0,3}(\d+)", said) if voice == "lesson" else None
-    if not again:
-        return voice, said
+    if not again:                                        # Haiku sometimes numbers the new rule like those on the list
+        return voice, re.sub(r"^\d+[.):]?\s+", "", said) if voice == "lesson" else said
     old = task["lessons"][int(again[1]) - 1] if 0 < int(again[1]) <= len(task["lessons"]) else ""
     return "hint", hint(f"{task['words']} (said before: {old})", top, task["hinted"]) if old and not resting() else ""
 
@@ -307,11 +339,11 @@ def tried() -> int:
     def one(case: dict) -> tuple:
         began, voice = time.monotonic(), case["voice"]
         said = call("try", hearGHM.put(case["text"]), hearGHM.JUDGE) if voice == "hint" and tools else call("try", case["text"], ASKS.get(voice, KEPT))
-        return case, said, time.monotonic() - began
+        return case, left(said) or "NONE" if said and voice == "ends" else said, time.monotonic() - began
 
     done = [one(cases[0])]                               # one alone first: signed out, the rest would only fail too
     if not done[0][1]:
-        print("REFUSED: Haiku did not answer: is `claude` signed in here? Type claude in a terminal and see")
+        print(f"REFUSED: Haiku did not answer: {kit.ask.why or 'claude gave an empty answer'}")
         return 1
     with ThreadPoolExecutor(4) as pool:
         done += pool.map(one, cases[1:])
@@ -357,9 +389,9 @@ def selftest() -> int:
         told = turn("now make the title bigger", "Bigger.")
         bad += [f"the lesson was not told: {told!r}"] * ("[chorus lesson]" not in told or "front page" not in told)
         bad += ["a lesson was told twice"] * bool(turn("and the footer smaller please", "Smaller."))
-        turn("Fix the menu on the phone. Then write the help page for it. Also check that every link works.", "The menu is fixed.", stub="the help page; the links")
+        turn("Fix the menu on the phone. Then write the help page for it. Also check that every link works.", "The menu is fixed.", stub="DONE: the menu\nOPEN: the help page\nLATER: the links")
         told = turn("thank you", "Welcome.")
-        bad += [f"the loose ends were not told: {told!r}"] * ("[chorus ends]" not in told or "help page" not in told)
+        bad += [f"the loose ends were not told: {told!r}"] * ("[chorus ends]" not in told or "the help page; the links" not in told or "the menu" in told)
         os.environ["GHM_ASK_STUB"] = "The port is taken: look who listens on it."
         told = ""
         for at in range(3):
@@ -400,6 +432,11 @@ def selftest() -> int:
             os.environ["GHM_ASK_STUB"] = pick
             bad += ["a piece was offered twice"] * bool(hint("you keep deleting my files", top, [pick]))
             os.environ.pop("GHM_CHORUS", None)
+        from concurrent.futures import ThreadPoolExecutor
+        had = len(calls_today())
+        with ThreadPoolExecutor(8) as pool:
+            list(pool.map(lambda n: note(time.strftime("%Y-%m-%dT%H:%M:%S") + f"\ttry\t{n}\t1\t0\tok\n"), range(80)))
+        bad += [f"80 rows written at once left {len(calls_today()) - had}"] * (len(calls_today()) - had != 80)
         ledger, off = Path(data) / "haiku-calls.tsv", Path(data) / "haiku-off"
         stamp = lambda ago: time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - ago))  # noqa: E731
         for name, row, rests in (("after two failures", f"{stamp(0)}\thint\t0\t0\t0\tfailed\n" * 2, True),
