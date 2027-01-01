@@ -1,7 +1,7 @@
 # The core's seals: piece, hash of its files, day, the owner's yes, why. Written by coreGHM.py seal, never by hand.
 shared	7ca53c400f33f99a	2027-01-01	Yes, lock and merge (the owner, 2026-12-31)	ask(): the reason of a failed Haiku call is kept, plugins stay out of the call; the walk for pieces stops at pieces and skills (4,200 folders fewer)
 moments.base	c7ca66f86bf7fad0	2026-12-31	Double check we shouldn't include something else in the core and if you approve after one more thinking session lock and merge (the owner, 2026-12-31)	master's changes up to 838db4ccb (2026-12-31, #664 and #567): more tests, long commands read faster, the table built without this PC's chats
-keel.os	32dd97fe8f2ef26e	2026-12-31	Merge both (the owner, 2026-12-31)	wrong stops and noise real sessions of 2026-12-31 met: an rm -rf the owner had asked for, a hold for a note when he put nothing off, 'added x to .gitignore' read as a file, caches in the list of copies
+keel.os	57a0b87059aa2b8b	2027-01-01	Without my words (the owner, 2026-12-31)	a goal said once more sets the earlier asks beside it, and a line about what the owner wants carries their own words or says there are none
 tools.core	7f55c5d072c431c2	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 tools.ultra	bfa7f306d2d3deaa	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 trim.pointer	368c9b7a0924d566	2026-12-31	Add it, lock and merge (the owner, 2026-12-31)	the last look of 2026-12-31: work that is not committed can be got back; two repairs a real session showed; on master 04f8b8c13
