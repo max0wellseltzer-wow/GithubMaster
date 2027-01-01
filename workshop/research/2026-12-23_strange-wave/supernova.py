@@ -70,7 +70,10 @@ def fire(command: str, ev: dict, repo: Path, home: Path) -> tuple[float, str]:
         try:
             out, err = run.communicate(json.dumps(ev), timeout=LIMIT)
         except subprocess.TimeoutExpired:
-            os.killpg(run.pid, 9)
+            if os.name == "nt":                       # no process groups on Windows: end the tree by pid
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(run.pid)], capture_output=True)
+            else:
+                os.killpg(run.pid, 9)
             run.communicate()
             return LIMIT, "no answer in ten seconds"
     took = time.monotonic() - begun
