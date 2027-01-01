@@ -17,7 +17,8 @@ A git worktree has its own graph (aim): its first one is built in the background
 wait, and until it is there the map (graph_map.py) is drawn from the main checkout's.
 A folder with no code of its own that holds git repos (a cloud session's /home/user, with one checkout per
 repo) has no graph of its own: graphify finds nothing there and stops. Each repo's graph is kept instead, all
-rebuilt at once, and the session is told which are fresh (repos). One graph across repos is graphify.base+repos.
+rebuilt at once (repos); at a session start that runs in a process of its own and the start is not held (REPOS).
+One graph across repos is graphify.base+repos.
 """
 
 from __future__ import annotations
@@ -44,6 +45,7 @@ HOME = GRAPH      # the graph of the checkout this file is in: what a new worktr
 # Seconds: a session start waits WAIT for a rebuild; graphify is stopped after LONGEST; a lock older than STUCK
 # is a dead one. STUCK is longer than LONGEST, so a lock is never taken from a rebuild that is still running.
 WAIT, LONGEST, STUCK = 20, 1500, 1800
+REPOS = "--repos"                    # keep() hands a folder of repos' checks to a process of its own (no start waits)
 QUEUE = 1500     # seconds a rebuild waits for another heavy job before it leaves the graph for the next start or commit
 SOURCE = {".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".kt", ".c", ".h", ".cpp", ".cs", ".rb",
           ".php", ".swift", ".sh", ".ps1", ".sql"}
@@ -330,17 +332,34 @@ def start_wait() -> int:
 
 def keep(wait: int | None = None) -> str:
     """Rebuild the graph if it is behind and say what happened in one line ('' when there is nothing to say).
-    In a folder of repos with no code of its own, each repo's graph instead, one line for each.
+    In a folder of repos with no code of its own, each repo's graph instead, one line for each; at a session start
+    (no `wait` given, no GHM_GRAPH_WAIT) that check runs in a process of its own (REPOS) and the start goes on:
+    asking git whether each of seven repos was behind took 1.3 to 5 s of every /home/user start (2026-12-31), to say
+    that the folder has no code. What each repo's last rebuild left (refused, waiting, rebuilding) is still said
+    there, read from its marker files (marked). Each repo's own start and its git hooks still keep it fresh.
     A subagent's start (GHM_SUBAGENT=1, set by subagent_start.py) rebuilds nothing and says nothing: the
     session that started it keeps the graph fresh, and ten subagents must not start ten rebuilds. When the graph is
     behind it says so in one line: a skipped rebuild that is needed is never silent (handoff 2026-12-13)."""
     if os.environ.get("GHM_SUBAGENT") == "1":
         why = stale() if own_code(ROOT) else ""
         return f"The code graph is behind ({why}); a subagent does not rebuild it, so it may miss the newest files." if why else ""
+    at_start = wait is None and "GHM_GRAPH_WAIT" not in os.environ
     wait = start_wait() if wait is None else wait
     if not shutil.which("graphify"):
         return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy[mcp]). Tell " + OWNER + "."
     home, kids = ROOT, repos()
+    if kids and at_start:
+        # what each repo's last rebuild left (no git: a file read each) is said now, as told() says it: a refused or
+        # waiting graph is never silent (handoff 2026-12-13); only the slow question "is it behind?" goes on alone
+        news = [f"  {kid.name}: {said}" for kid in kids for said in [marked(kid / "graphify-out")] if said]
+        try:                           # not DETACHED_PROCESS, and no window: as begin()'s rebuild (Windows)
+            subprocess.Popen([sys.executable, "-S", "-B", str(Path(__file__).resolve()), REPOS, str(home)],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             **({"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
+                                if os.name == "nt" else {"start_new_session": True}))
+        except OSError:
+            pass
+        return "\n".join([f"{home.name or home} has no code of its own; the code graphs of the repos in it are kept in the background:"] + news) if news else ""
     if not kids:
         why, first = begin()
         return told(why, first, wait)
@@ -360,6 +379,22 @@ def keep(wait: int | None = None) -> str:
     # was said at every start of the cloud folder of repos (2026-12-12), beside graph_map's line about the same repos.
     head = f"{home.name or home} has no code of its own; the code graphs of the repos in it were kept instead:"
     return "\n".join([head] + news) if news else ""
+
+
+def marked(out: Path) -> str:
+    """What a repo's graphify-out says of its last rebuild, read from its marker files alone (no git), worded as
+    told() words it: rebuilding now, waiting for another heavy job, or refused ('' for none of these)."""
+    try:
+        if (out / ".fresh.lock").is_file() and time.time() - (out / ".fresh.lock").stat().st_mtime <= STUCK:
+            return "The code graph is rebuilding in the background; it may miss the newest files."
+        if (out / ".fresh.deferred").is_file():
+            return (f"The code graph is behind and waits: one heavy job at a time on this PC, and "
+                    f"{(out / '.fresh.deferred').read_text(encoding='utf-8', errors='replace')[:120]} holds it. It rebuilds at the next start or commit.")
+        if (out / ".fresh.refused").is_file():
+            return "THE CODE GRAPH WAS NOT REBUILT: " + (out / ".fresh.refused").read_text(encoding="utf-8", errors="replace") + ". Tell " + OWNER + "."
+    except OSError:
+        pass
+    return ""
 
 
 def slow(kid: Path, wait: int) -> bool:
@@ -505,6 +540,33 @@ def selftest() -> int:
         bad += ["a repo's graph was not built"] * (not all((top / name / "graphify-out" / "graph.json").is_file() for name in ("one", "two")))
         bad += [f"a folder of fresh graphs was not silent: {again!r}"] * (again != "")
         bad += ["the folder itself was given a graph"] * (top / "graphify-out").exists()
+    # a session start in a folder of repos (no wait given) hands the repos' checks to a process of its own and says
+    # nothing: asking each repo's git took 1.3 to 5 s of every /home/user start (2026-12-31)
+    handed, popen, held = [], subprocess.Popen, os.environ.pop("GHM_GRAPH_WAIT", None)
+    subprocess.Popen = lambda cmd, **kw: handed.append(list(cmd)) if REPOS in cmd else popen(cmd, **kw)
+    try:
+        turn(top)
+        at_start = keep() if shutil.which("graphify") else ""
+    finally:
+        subprocess.Popen = popen
+        if held is not None:
+            os.environ["GHM_GRAPH_WAIT"] = held
+    if shutil.which("graphify"):
+        bad += [f"a folder of repos at a start said something or did not hand its check on: {at_start!r} {handed}"] * (
+            at_start != "" or len(handed) != 1 or REPOS not in handed[0] or handed[0][-1] != str(top))
+        # ...but what a repo's last rebuild left is still said there: a refused graph is never silent
+        (top / "one" / "graphify-out" / ".fresh.refused").write_text("graphify lost half the graph", encoding="utf-8")
+        subprocess.Popen, held = (lambda cmd, **kw: handed.append(list(cmd)) if REPOS in cmd else popen(cmd, **kw)), os.environ.pop("GHM_GRAPH_WAIT", None)
+        try:
+            turn(top)
+            alarm = keep()
+        finally:
+            subprocess.Popen = popen
+            (top / "one" / "graphify-out" / ".fresh.refused").unlink(missing_ok=True)
+            if held is not None:
+                os.environ["GHM_GRAPH_WAIT"] = held
+        bad += [f"a refused graph in a folder of repos was silent at a start: {alarm!r}"] * (
+            "  one: THE CODE GRAPH WAS NOT REBUILT: graphify lost half" not in alarm or "two:" in alarm or len(handed) != 2)
     sub, os.environ["GHM_SUBAGENT"] = os.environ.get("GHM_SUBAGENT"), "1"     # a subagent skips the rebuild: one line
     try:                                                                       # when it is needed, none when it is not
         turn(repo(Path(tempfile.mkdtemp()) / "sub"))
@@ -646,6 +708,13 @@ def heavy_selftest(tempfile) -> list:
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         sys.exit(selftest())
+    if REPOS in sys.argv:              # a folder of repos, from keep() at a session start: each repo's check, unseen
+        try:
+            turn(Path(sys.argv[-1]))
+            keep(wait=0)
+        except Exception:              # noqa: BLE001 nobody reads this process; the next start asks again
+            pass
+        sys.exit(0)
     if "--after-git" in sys.argv:      # a guarded git hook: start a rebuild if one is due, say nothing
         try:
             turn(Path(sys.argv[-1]))
