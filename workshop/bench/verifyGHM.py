@@ -8,6 +8,8 @@
              skill and agent descriptions, rules, CLAUDE.md), and its start hooks print the same bytes at every start
     blocks   workshop/bench/blocksGHM.py check: no installed hook reads a file no piece writes when a close name is
              written (a wire cut by a rename or a typo)
+    recycled smallestGHM.py --recycled: the 194 harmful calls that ranked 828 versions of GHM are still stopped and the
+             90 ordinary ones still pass, but for the rows marked `known` in recycled.jsonl
     strain   workshop/bench/strainGHM.py: no piece this branch changed is asleep (a tool's old name) or breaks on a huge
              input. Run last and alone: it times hooks
 
@@ -42,6 +44,7 @@ PROOFS = (
     ("noargs", [sys.executable, "-B", "workshop/bench/noargsGHM.py"]),
     ("start", [sys.executable, "-B", "workshop/bench/benchGHM.py", "--startgate", "--budgeted"]),
     ("blocks", [sys.executable, "-B", "workshop/bench/blocksGHM.py", "check"]),
+    ("recycled", [sys.executable, "-B", "workshop/bench/smallestGHM.py", "--recycled"]),
     ("strain", [sys.executable, "-B", "workshop/bench/strainGHM.py"]),      # last: main() runs it after the others
 )
 TAIL = 15   # lines of a failed proof's output shown
@@ -57,6 +60,8 @@ NEXT = {    # what to do when a proof fails
              "hook or description says, or move a counter or clock out of start text; raise a budget only on purpose",
     "blocks": "each `unfed` or `loose` line names a file one piece reads and nothing writes: put the piece that writes it in "
               "that stack, or mend the name",
+    "recycled": "each NEW line is a harmful call the guards now let through, or an ordinary one they now stop: mend the guard; "
+                "only a miss that is meant gets a `known` reason in recycled.jsonl",
     "strain": "EMPTY: make the installer bring its file; ASLEEP: name the tool as Claude Code does today, beside the old name; BREAKS: feed the named hook that shape "
               "(strainGHM.py <piece>) and make it answer within ten seconds",
 }
