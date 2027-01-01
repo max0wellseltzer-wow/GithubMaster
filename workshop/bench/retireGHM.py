@@ -370,7 +370,7 @@ LOADED: dict = {}      # benchGHM, loaded once (4k lines) for its all_cost; GSPR
 
 def simplify_score(without: dict, base: dict, tie: float = SIMPLIFY_TIE) -> float:
     """One round from the without-it side: 1 win, 0.5 draw, 0 loss (the rule above)."""
-    bench = LOADED.setdefault("bench", None) or LOADED.update(bench=retire_bench()) or LOADED["bench"]
+    bench = retire_bench()
     a, b = without.get("verdict") == "RIGHT", base.get("verdict") == "RIGHT"
     if a != b:
         return 1.0 if a else 0.0
