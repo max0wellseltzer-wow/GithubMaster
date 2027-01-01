@@ -278,6 +278,7 @@ def selftest() -> int:
         return 0
     ask = subprocess.run if mac else pocket
     bad = 0
+    for k in [k for k in os.environ if k.startswith("GIT_")]: del os.environ[k]      # run by a commit's gate, git's GIT_DIR names the real repository: the two commits below landed on its branch
     for name, cmd, code, out in CLAIMS:
         r = ask(["sh", "-c", cmd], capture_output=True, text=True, stdin=subprocess.DEVNULL)
         good = (r.returncode == code or (code == 127 and r.returncode in (1, 127))) and (out is None or r.stdout == out); bad += not good
