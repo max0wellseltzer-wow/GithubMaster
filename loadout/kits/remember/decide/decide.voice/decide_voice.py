@@ -80,7 +80,7 @@ def reply(ev: dict) -> dict | None:
     if not path.is_file():
         path.write_text("# The audience's own words\n\nPains, dreams and doubts, word for word. Copy says these back.\n\n",
                         encoding="utf-8")
-    with path.open("a", encoding="utf-8") as out:
+    with path.open("a", encoding="utf-8", errors="replace") as out:
         out.write(f"- {kind}: {' '.join(body.split())} ({datetime.date.today().isoformat()})\n")
     return kit.context("UserPromptSubmit", f"[decide.voice] kept as {kind} in {FILE.as_posix()}. Use their words in copy.")
 

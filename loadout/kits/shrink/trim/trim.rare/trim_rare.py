@@ -40,7 +40,7 @@ STATE, MIN, K, LIKE, KEEP = "ghm-rare.json", 400, 24, 0.6, 12
 def fingerprint(text: str) -> list:
     once = [g for g, n in Counter(text[i:i + 3] for i in range(min(len(text), 60_000) - 2)).items()
             if n == 1 and sum(c.isalnum() for c in g) >= 2]
-    return sorted({zlib.crc32(g.encode("utf-8")) for g in once})[:K]
+    return sorted({zlib.crc32(g.encode("utf-8", "replace")) for g in once})[:K]
 
 
 def folder(top: Path) -> Path:
@@ -55,9 +55,9 @@ def reply(ev: dict) -> dict | None:
         return None
     resp = ev.get("tool_response")
     out = resp.get("stdout") if isinstance(resp, dict) else None
-    if ev.get("tool_name") not in ("Bash", "PowerShell") or not isinstance(out, str) or len(out.encode("utf-8")) < MIN:
+    if ev.get("tool_name") not in ("Bash", "PowerShell") or not isinstance(out, str) or len(out.encode("utf-8", "replace")) < MIN:
         return None
-    new, state = hashlib.sha256(out.encode("utf-8")).hexdigest()[:12], kit.load(top, STATE)
+    new, state = hashlib.sha256(out.encode("utf-8", "replace")).hexdigest()[:12], kit.load(top, STATE)
     if state.get("session") != ev.get("session_id"):
         shutil.rmtree(folder(top), ignore_errors=True)
         state = {"session": ev.get("session_id")}
@@ -65,7 +65,7 @@ def reply(ev: dict) -> dict | None:
     seen, mark = state.get(who, []), fingerprint(out)
     best = max(seen, key=lambda s: len(set(s["print"]) & set(mark)), default=None)
     folder(top).mkdir(parents=True, exist_ok=True)
-    (folder(top) / f"{new}.txt").write_bytes(out.encode("utf-8"))
+    (folder(top) / f"{new}.txt").write_bytes(out.encode("utf-8", "replace"))
     seen = [s for s in seen if s["id"] != new] + [{"id": new, "print": mark}]
     state[who] = seen[-KEEP:]
     held = {s["id"] for key, kept in state.items() if key.startswith("seen ") for s in kept}
