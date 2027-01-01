@@ -6,7 +6,7 @@
     "deny.base",
     "tools.lean",
     "rtk.base",
-    "plugins.lean",
+    "plugins.lean --off frontend-design@claude-plugins-official --fit",
     "graphify.base",
     "fractal.base",
     "fractal.rules",

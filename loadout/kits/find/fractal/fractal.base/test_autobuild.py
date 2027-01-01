@@ -23,6 +23,8 @@ HERE = Path(__file__).resolve().parent
 FRACTAL = os.environ.get("FRACTAL_PY") or str(HERE / "fractal.py")
 GRAPH, OUT = "graphify-out/graph.json", "graphify-out/fractal-cards.db"
 LOG = "graphify-out/fractal-build.log"
+BUSY = "graphify-out/.fractal-building"
+SESSION = ("CLAUDE_PROJECT_DIR", "GHM_SUBAGENT", "GHM_START")   # what a session tells its hooks: a test says its own
 SAYS = ".claude/fractal-says.json"
 SYMBOL = "pkg/a.py#Thing7x3x1@L11"
 
@@ -111,8 +113,7 @@ class Autobuild(unittest.TestCase):
         before = (folder / GRAPH).stat()
         (folder / GRAPH).write_text(graph([new_symbol("BrandNewQzx")]), encoding="utf-8")
         os.utime(folder / GRAPH, ns=(before.st_atime_ns, before.st_mtime_ns))
-        stdin = json.dumps({"cwd": str(folder), "source": "startup", "session_id": "t-equal-mtime"})
-        got = run("hook", stdin=stdin)
+        got = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t-equal-mtime"})
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn("being rebuilt", got.stdout)
         for _ in range(100):                               # the hook rebuilds in the background; wait for it before cleanup
@@ -390,14 +391,14 @@ class BreaksRound3(unittest.TestCase):
 
 def start_hook_output(payload: dict, script=None, env=None):
     """The SessionStart hook as Claude Code runs it: `python -S -B <script> hook`, the JSON on stdin, UTF-8."""
-    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"} if env is None else env
+    env = {k: v for k, v in os.environ.items() if k not in SESSION} if env is None else env
     return subprocess.run([sys.executable, "-S", "-B", script or FRACTAL, "hook"], text=True, encoding="utf-8", errors="replace",
                           input=json.dumps(payload, ensure_ascii=False), capture_output=True, env=env)
 
 
 # the whole root card at start (GHM_START=full): the short start card leaves off the `=` gist and the small children,
 # and two cases below read those from the first start
-FULL_START = {**{k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}, "GHM_START": "full"}
+FULL_START = {**{k: v for k, v in os.environ.items() if k not in SESSION}, "GHM_START": "full"}
 
 
 class BreaksRound4(unittest.TestCase):
@@ -616,6 +617,115 @@ class BreaksRound5(unittest.TestCase):
         self.assertIn("@ .  ", got.stdout)
         self.assertIn("cannot be written", got.stdout)
         self.assertNotIn("cards are being rebuilt", got.stdout)
+
+    def stale(self):
+        """(folder, its cards, a process that runs): cards built, then the graph changed, so the next start finds them stale."""
+        folder = repo(graph())
+        run("build", str(folder))
+        (folder / GRAPH).write_text(graph([new_symbol("BrandNewQzx")]), encoding="utf-8")
+        alive = subprocess.Popen([sys.executable, "-S", "-c", "import time; time.sleep(120)"])
+        self.addCleanup(alive.wait)
+        self.addCleanup(alive.kill)
+        return folder, (folder / OUT).read_bytes(), alive
+
+    def rebuilt(self, folder, cards):
+        """Wait for the background build a start began: it ends, takes its mark away, and the new symbol is found."""
+        for _ in range(150):
+            if not (folder / BUSY).exists() and (folder / OUT).read_bytes() != cards:
+                break
+            time.sleep(0.1)
+        self.assertFalse((folder / BUSY).exists(), "a build that ended left its mark")
+        self.assertNotEqual((folder / OUT).read_bytes(), cards, "no build ran")
+        self.assertIn("pkg/a.py#BrandNewQzx@L40", run("find", "BrandNewQzx", str(folder)).stdout)
+
+    def test_a_start_while_a_build_is_under_way_starts_no_second_build(self):
+        # 2026-12-31: every start that found the cards stale began a build of its own, with nothing to say one was running.
+        # Five at once over brain's 27,000 files (400 MB each) did not end on a 4 GB PC.
+        folder, cards, alive = self.stale()
+        mark = folder / BUSY
+        mark.write_text(f"{alive.pid} theirs\n", encoding="utf-8")       # a build is under way: its mark names a process that runs
+        seen = (mark.read_bytes(), mark.stat().st_mtime_ns)
+        for session in ("t-one-build-1", "t-one-build-2"):
+            got = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": session})
+            self.assertEqual(got.returncode, 0, got.stderr)
+            self.assertIn("cards are being rebuilt", got.stdout)
+            # a start that begins a build writes the mark anew, with its own word: the mark untouched is no build begun
+            self.assertEqual((mark.read_bytes(), mark.stat().st_mtime_ns), seen, "a second build began beside the one under way")
+        for _ in range(30):                                # a hook that never looks at the mark has built by now
+            if (folder / OUT).read_bytes() != cards:
+                break
+            time.sleep(0.1)
+        self.assertEqual((folder / OUT).read_bytes(), cards, "a build ran beside the one under way")
+
+    def test_a_build_that_was_killed_holds_no_later_build_off(self):
+        # the first one-build rule went by the mark's age alone: a build that was killed (a shutdown, the sync's two
+        # minutes) held every rebuild off for half an hour, where a start used to rebuild at once
+        folder, cards, alive = self.stale()
+        alive.kill()
+        alive.wait()
+        (folder / BUSY).write_text(f"{alive.pid} theirs\n", encoding="utf-8")   # the mark of a build that is gone
+        got = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t-killed"})
+        self.assertIn("cards are being rebuilt", got.stdout)
+        self.rebuilt(folder, cards)
+
+    def test_a_build_that_runs_past_the_limit_is_taken_over(self):
+        folder, cards, alive = self.stale()
+        mark = folder / BUSY
+        mark.write_text(f"{alive.pid} theirs\n", encoding="utf-8")
+        long_ago = time.time() - 3600
+        os.utime(mark, (long_ago, long_ago))               # an hour on, that process still runs: stuck, or not a build at all
+        got = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t-stuck"})
+        self.assertIn("cards are being rebuilt", got.stdout)
+        self.rebuilt(folder, cards)
+
+    def test_a_build_by_hand_leaves_the_background_builds_mark(self):
+        # only the build a mark names takes it away: a find that builds for itself and ends first must not free it
+        folder, cards, alive = self.stale()
+        mark = folder / BUSY
+        mark.write_text(f"{alive.pid} theirs\n", encoding="utf-8")
+        self.assertIn("pkg/a.py#BrandNewQzx@L40", run("find", "BrandNewQzx", str(folder)).stdout)
+        self.assertEqual(run("build", str(folder)).returncode, 0)
+        self.assertEqual(mark.read_text(encoding="utf-8"), f"{alive.pid} theirs\n")
+
+    def test_a_build_mark_that_is_a_folder_is_said_and_the_card_is_still_printed(self):
+        folder, cards, alive = self.stale()
+        (folder / BUSY).mkdir()                            # a folder where the mark of a running build goes
+        got = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t-mark-dir"})
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertIn("@ .  ", got.stdout)
+        self.assertIn("is not a file", got.stdout)
+        self.assertNotIn("cards are being rebuilt", got.stdout)
+        self.assertEqual((folder / OUT).read_bytes(), cards)
+        self.assertEqual(run("find", "BrandNewQzx", str(folder)).returncode, 0)      # a find still builds and answers
+
+    def test_a_stopped_builds_half_written_cards_file_is_swept_away_once_old(self):
+        # a build stopped mid-way left `fractal-cards.db.<pid>-<number>.new` (42 MB) and its journal in brain for ever
+        folder = repo(graph())
+        old, young = folder / (OUT + ".11-22.new"), folder / (OUT + ".33-44.new")
+        journal = old.with_name(old.name + "-journal")
+        for left in (old, journal, young):
+            left.parent.mkdir(exist_ok=True)
+            left.write_bytes(b"half a cards file")
+        long_ago = time.time() - 3600
+        for left in (old, journal):
+            os.utime(left, (long_ago, long_ago))
+        self.assertEqual(run("build", str(folder)).returncode, 0)
+        self.assertFalse(old.exists() or journal.exists(), "an old half-written cards file was left")
+        self.assertTrue(young.exists(), "a file another build may still be writing was swept away")
+
+    def test_selftest_keeps_to_its_own_folders_when_the_session_names_a_project(self):
+        # upstreamGHM ran each copy's selftest with CLAUDE_PROJECT_DIR naming the workspace, and the start hook asks that
+        # folder before the one its event names: the selftest's starts read the workspace's cards, wrote its told file
+        # and began rebuilds of it (2026-12-31)
+        folder = repo(graph())
+        run("build", str(folder))
+        held = lambda: sorted((p.name, p.read_bytes()) for p in (folder / "graphify-out").iterdir())  # noqa: E731
+        before = held()
+        got = subprocess.run([sys.executable, "-S", "-B", FRACTAL, "--selftest"], capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", cwd=folder, env={**os.environ, "CLAUDE_PROJECT_DIR": str(folder)})
+        self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+        self.assertEqual([name for name, _ in held()], [name for name, _ in before])
+        self.assertEqual(held(), before, "the selftest changed a file of the session's project")
 
     def test_kept_words_file_with_a_typo_fails_loudly_and_a_valid_one_is_used(self):
         # a trailing comma silently dropped every kept word from the cards; a null value was written onto the card as "None"

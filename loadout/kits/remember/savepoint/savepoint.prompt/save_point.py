@@ -65,6 +65,11 @@ def tree_now(repo: Path) -> str:
         return ""
     side = Path(folder) / "ghm-savepoint.index"
     git(repo, "add", "-A", index=side)
+    # tracked although .gitignore covers it: add -A into an index of its own passes it by, so an edit to one had no way back (2026-12-31)
+    top = Path(git(repo, "rev-parse", "--show-toplevel", path=True) or repo)
+    also = [name for name in git(top, "ls-files", "-z", "-ci", "--exclude-standard", path=True).split("\0") if name and os.path.lexists(top / name)]
+    for start in range(0, len(also), 500):
+        git(top, "--literal-pathspecs", "add", "-f", "--", *also[start:start + 500], index=side)
     return git(repo, "write-tree", index=side)
 
 
@@ -122,7 +127,10 @@ def selftest() -> int:
     (repo / ".gitignore").write_text("secret.env\n", encoding="utf-8")
     (repo / "a.py").write_text("one\n", encoding="utf-8")
     bad += ["a repo with no commit yet was not saved"] * (take(repo, "first prompt") != 1)
-    git(repo, "add", "-A")
+    (repo / "out").mkdir()
+    (repo / "out" / "r.txt").write_text("one\n", encoding="utf-8")
+    (repo / "out" / ".gitignore").write_text("r.txt\n", encoding="utf-8")
+    git(repo, "add", "-A"), git(repo, "add", "-f", "out/r.txt")
     git(repo, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "start")
     for ref in [row[0] for row in points(repo)]:
         git(repo, "update-ref", "-d", f"{REFS}{ref}")
@@ -130,6 +138,7 @@ def selftest() -> int:
     (repo / "a.py").write_text("two\n", encoding="utf-8")
     (repo / "new.txt").write_text("untracked\n", encoding="utf-8")
     (repo / "secret.env").write_text("KEY=1\n", encoding="utf-8")
+    (repo / "out" / "r.txt").write_text("two\n", encoding="utf-8")
     status = git(repo, "status", "--porcelain")
     bad += ["a changed tree was not saved"] * (take(repo, "fix the\nparser " + "x" * 200) != 1)
     bad += ["the repo's own index, branch or stash was touched"] * (
@@ -137,6 +146,7 @@ def selftest() -> int:
     bad += ["an unchanged tree was saved twice"] * (take(repo, "again") != 0)
     held = git(repo, "ls-tree", "-r", "--name-only", f"{REFS}1").splitlines()
     bad += ["an untracked file is not in the savepoint"] * ("new.txt" not in held)
+    bad += ["an edit to a tracked file that .gitignore covers is not in the savepoint"] * (git(repo, "show", f"{REFS}1:out/r.txt") != "two")
     bad += ["an ignored file is in the savepoint"] * ("secret.env" in held)
     label = points(repo)[0][3]
     bad += ["the label is not the prompt on one line, cut"] * (not label.startswith("fix the parser xxx") or len(label) > 100)

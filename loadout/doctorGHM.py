@@ -21,7 +21,8 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
                   install, or an edit made in the workspace that never came back here. A copy kept
                   different on purpose is listed in .claude/hooks/kept-local.txt ("file.py sha12 why",
                   sha12 of the GithubMaster copy it was merged from) and told again once that one changes
-    not run       a hook file is there, and no hook and no check in the workspace runs it
+    not run       a hook file is there, and no hook and no check in the workspace runs it; or it runs, and not at an
+                  event its installer wires, such as the start (half_wired())
     off           a GUARD's hook file is there and its .claude/switchboard.json slot is switched off. Any other slot
                   switched off is somebody's choice, not a fault: it is said in one `resting` line and counted nowhere
     broken        a hook in the settings runs a file that is not there
@@ -213,6 +214,8 @@ def remedy(fault: str, repo: Path | None = None) -> tuple[bool, str]:
         return False, 'add "timeout": 1800 to that hook in .claude/settings.json' if kind == "no limit" else "ghm fit {ws}, then ghm apply {ws} <stack>"
     if kind == "twice" and fault.endswith(".claude/settings.local.json"):
         return True, "ghm fix {ws}"          # untwin() takes it out (an untracked settings.local.json only)
+    if kind == "differs" and "keeps local edits" in fault:
+        return False, "ghm upstream {ws} --write"          # apply leaves a copy the kept list names
     if kind == "disarmed" and "core.hooksPath" in fault:
         return False, "git -C {ws} config core.hooksPath .githooks"
     if kind == "cloud" and "no receipt" in fault:
@@ -384,7 +387,8 @@ def switched_off(repo: Path) -> dict[str, str]:
             if isinstance(s, dict) and s.get("mode") == "off"} if isinstance(slots, list) else {}
 
 
-EVENT = re.compile(r"SessionStart|SessionEnd|UserPromptSubmit|P(?:re|ost)ToolUse|P(?:re|ost)Compact|Subagent|Stop|PreModelSwitch|statusLine")
+EVENT = re.compile(r"SessionStart|SessionEnd|UserPromptSubmit|P(?:re|ost)ToolUse(?:Failure)?|PostToolBatch|P(?:re|ost)Compact|Subagent(?:Start|Stop)?|Stop(?:Failure)?"
+                   r"|PreModelSwitch|PermissionRequest|Notification|statusLine")
 
 
 def asked_by_hand(repo: Path) -> set:
@@ -459,8 +463,9 @@ def flags(node, names: dict) -> str | None:
 
 @functools.cache
 def meant(source: Path) -> dict:
-    """{event: (the tools a guard is meant to hear there, what its line may say after the script, {} when unknown)}, read from the dicts its installer wires (or its own code, when it
-    wires itself: rule_guard.py). Read, not run: an installer writes. Empty when nothing there can be read."""
+    """{event: (the tools a hook is meant to hear there, {} when unknown, what its line may say after the script, {} when
+    unknown, whether it is wired there whatever was asked: under no `if`)}, read from the dicts its installer wires (or
+    its own code, when it wires itself: rule_guard.py). Read, not run: an installer writes. Empty when nothing there can be read."""
     out: dict = {}
     for place in (source.parent / "install.py", source):
         try:
@@ -469,6 +474,7 @@ def meant(source: Path) -> dict:
             continue
         tree.body = [node for node in tree.body if not (isinstance(node, ast.FunctionDef) and node.name == "selftest")]
         nodes = list(ast.walk(tree))
+        asked = {id(part) for node in nodes if isinstance(node, (ast.If, ast.IfExp)) for part in ast.walk(node)}
         names = {node.targets[0].id: node.value for node in nodes if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)}
         kits = {id(call.args[3]): flags(call.args[4], {}) if len(call.args) > 4 and not isinstance(call.args[4], ast.Constant) else
                 call.args[4].value if len(call.args) > 4 else "" for call in nodes
@@ -476,11 +482,15 @@ def meant(source: Path) -> dict:
         kits |= {id(names[call.args[3].id]): kits[id(call.args[3])] for call in nodes if isinstance(call, ast.Call) and len(call.args) > 3
                  and id(call.args[3]) in kits and isinstance(call.args[3], ast.Name) and call.args[3].id in names}
         for node in nodes:
-            for key, value in zip(node.keys, node.values) if isinstance(node, ast.Dict) else []:
-                if not isinstance(key, ast.Constant) or key.value not in BLOCKS:
-                    continue
-                value = names.get(value.id, value) if isinstance(value, ast.Name) else value
-                tools, said = out.setdefault(key.value, (set(), set()))
+            rows = list(zip(node.keys, node.values)) if isinstance(node, ast.Dict) else []
+            if isinstance(node, ast.DictComp) and isinstance(node.generators[0].iter, ast.Tuple):      # {event: ... for event in ("Stop", ...)}
+                rows = [(key, node.value) for key in node.generators[0].iter.elts]
+            for key, given in rows:
+                key, value = (names.get(part.id, part) if isinstance(part, ast.Name) else part for part in (key, given))
+                if not isinstance(key, ast.Constant) or not EVENT.fullmatch(str(key.value)) or isinstance(value, ast.ListComp) and value is not given:
+                    continue               # the last: a list filtered first is what an installer leaves there, not what it wires
+                tools, said, sure = out.setdefault(key.value, (set(), set(), set()))
+                sure.add(id(node) not in asked)
                 if isinstance(value, ast.Constant) and isinstance(value.value, str):
                     tools.update(heard(value.value))
                     said.add(kits.get(id(node)))
@@ -495,7 +505,7 @@ def meant(source: Path) -> dict:
                             line = next((v for k, v in zip(hook.keys, hook.values) if isinstance(k, ast.Constant) and k.value == "command"), None) \
                                 if isinstance(hook, ast.Dict) else None
                             said.add(flags(line, names) if line is not None else None)
-        out = {event: (tools, set() if None in said else said) for event, (tools, said) in out.items() if tools}
+        out = {event: (tools, set() if None in said else said, any(sure)) for event, (tools, said, sure) in out.items()}
         if out:
             return out
     return out
@@ -528,7 +538,7 @@ def disarmed(repo: Path, tables: list) -> list[str]:
         mine = [row for row in rows if name.search(str(row[2].get("command", "")))]
         if not mine or any(name.search(command) for command in off):
             continue
-        why, hears, plan = [], {}, meant(source)
+        why, hears, plan = [], {}, {event: row for event, row in meant(source).items() if event in BLOCKS and row[0]}
         plan = {"Stop": plan["Stop"]} if gate and "Stop" in plan else plan
         for event, group, hook in mine:
             command = str(hook["command"])
@@ -555,7 +565,7 @@ def disarmed(repo: Path, tables: list) -> list[str]:
             if not bad:
                 hears.setdefault(event, []).append(group.get("matcher") or "")
         deaf = []
-        for event, (tools, _) in plan.items():
+        for event, (tools, *_) in plan.items():
             got = hears.get(event, [])
             if not all(any(EVERY in heard(m) or tool in heard(m) or tool != EVERY and not re.fullmatch(r"[\w\- ,|]*", m) and by_regex(m, tool)
                            for m in got) for tool in tools):
@@ -563,6 +573,45 @@ def disarmed(repo: Path, tables: list) -> list[str]:
                 deaf.append(f"{', '.join(missed)} at {event}")
         if deaf:
             out.append(f"disarmed    {path.name} cannot refuse {'; '.join(deaf)}" + (f" ({', '.join(dict.fromkeys(why))})" if why else ""))
+    return out
+
+
+def file_text(file: Path) -> str:
+    return file.read_text(encoding="utf-8-sig", errors="replace") if file.is_file() else ""
+
+
+def recorded(repo: Path) -> set:
+    """The names of the pieces the workspace's recorded stacks and preset bring."""
+    named, preset = [piece for piece, _, _ in apply.lineup(*apply.chosen(repo))], file_text(Path(repo) / ".claude" / "preset.txt").split("\n")[0].strip()
+    if preset and not preset_fault(repo):        # which puts presets/ on the path
+        import presetGHM
+        named += json.loads(presetGHM.preset_path(preset).read_text(encoding="utf-8"))["pieces"] + list(apply.FLOOR)
+    return {piece.split()[0].rsplit("/", 1)[-1] for piece in named}
+
+
+def half_wired(repo: Path, wired: str) -> list[str]:
+    """Hooks not run at every event their installer wires: with the autosave's and the state packet's start entries taken
+    out of the settings a workspace was ALIVE, since each file still ran at Stop (2026-12-24), and so it was with the
+    gate's one Stop entry gone, since a deny rule names its file. A slot switched off, a hook a list holds (briefs.json,
+    startpack.txt, flow.mod's) and a copy kept different are choices. Only the pieces the workspace records are asked:
+    tests.prefetch lends a file of tests.autotest and wires it elsewhere. What disarmed() and not_run() tell is not told again."""
+    claude, out = repo / ".claude", []
+    rows = [(row["event"], row["command"]) for row in in_force(repo)] + [("SessionStart", file_text(claude / "briefs.json") + file_text(claude / "startpack.txt"))]
+    chosen = "\n".join([*kept_local(claude / "hooks"), *switched_off(repo), file_text(claude / "hooks" / "flow-mod.json")])
+    for path in sorted((claude / "hooks").glob("*.py")):
+        source, name = SHIPPED.get(path.name), re.compile(r"(?<![\w.+-])" + re.escape(path.name))
+        if not source or name.search(chosen):
+            continue
+        gate, runs = path.name == "check_gate.py", {event for event, command in rows if name.search(command)}
+        ran = re.escape(path.name) + '"'       # as a hook's line names it (gate.base: by its FILE), or a call of settings_merge.kit
+        if not runs and (not_run(path, wired) or not re.search(
+                rf"PROJECT_DIR/(?:\.claude/hooks/{ran}|\{{FILE\}})|\b(?:kit|installer)\([^)]*\"{ran}", file_text(source.parent / "install.py"))):
+            continue
+        judged = BLOCKS if runs and (gate or source.is_relative_to(G / "guards")) else ()         # disarmed() has these
+        gone = [event for event, (*_, sure) in meant(source).items() if sure and event not in runs and event not in judged]
+        # each check brings the gate itself, and gate.still runs it in its own hook
+        if gone and ("still_gate.py" not in wired if gate else source.parent.name in recorded(repo)):
+            out.append(f"not run     {path.name} is not run at {', '.join(gone)}, where its installer wires it{wired_by(source)}")
     return out
 
 
@@ -630,6 +679,17 @@ def session_env(repo: Path) -> dict:
         except (OSError, ValueError, AttributeError):
             pass
     return out
+
+
+def does_nothing(program: str) -> bool:
+    """Whether a program on PATH is one of ghmGHM.stand_ins' empty ones, judged by its whole text: it only exits 0.
+    The start gate lends one for each program a machine lacks, and was told at every start that it is unguarded: 212
+    bytes, which put three presets over their budget (2027-01-01)."""
+    try:
+        with open(program, "rb") as file:
+            return file.read(64).split() in ([b"#!/bin/sh", b"exit", b"0"], [b"@exit", b"/b", b"0"])
+    except OSError:
+        return False
 
 
 def imposters(repo: Path) -> list[str]:
@@ -770,13 +830,13 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     except (OSError, ValueError):
         local = {}
     out += disarmed(repo, [parsed, local if isinstance(local, dict) and isinstance(local.get("hooks", {}), dict) else {}])
-    out += gate_open(repo, wired) + git_guards_off(repo) + imposters(repo)
+    out += half_wired(repo, runs) + gate_open(repo, wired) + git_guards_off(repo) + imposters(repo)
     out += preset_fault(repo)
     out += night_faults(repo)
     out += cloud_fault(repo) if itself else []        # the cloud setup is GithubMaster's own (cloudGHM.py)
     if "rtk_guard.py" in wired and not (shutil.which("rtk") and "rtk hook claude" in wired):
         out.append("tool        RTK is off: rtk is not installed, or `rtk hook claude` is not among the hooks")
-    if shutil.which("hc") and "herdr_guard.py" not in wired:
+    if (found := shutil.which("hc")) and not does_nothing(found) and "herdr_guard.py" not in wired:
         out.append("tool        herdr-core (hc) is on this PC and nothing here guards it: `hc exec` runs any command "
                    "unasked (guards/herdr/herdr.verbs)")
     graph = repo / "graphify-out" / "graph.json"
@@ -1016,6 +1076,14 @@ def catch_up(repo: Path, remote: bool | None = None, run=None) -> str:
             "running it again in the background (cloudGHM.py). Its hooks reach the next session")
 
 
+def held_jobs(repo: Path) -> str:
+    """The jobs git holds that wait for the owner or can go on (batonGHM), one line; "" in the many repos that hold none."""
+    if not git(repo, ("for-each-ref", "--format=%(refname)", "refs/heads/baton-held", "refs/remotes/origin/baton-held"))[0]:
+        return ""
+    import batonGHM
+    return batonGHM.held_note(str(repo))
+
+
 def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
     """In a cloud session (CLAUDE_CODE_REMOTE=true), what the setup's receipt says (cloudGHM.py writes it in the
     repo's git folder): no receipt means the environment's setup script never ran cloudGHM.py; a receipt naming a
@@ -1097,14 +1165,7 @@ def fingerprint(source: Path) -> str:
     return hashlib.sha256(source.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:12]
 
 
-def kept_local(hooks: Path) -> dict:
-    """KEPT's lines, file name to the fingerprint of the GithubMaster copy its local edits were merged onto. A copy
-    kept on purpose (brain's owner-only start reports, Max 2026-12-05) is no fault while GithubMaster's copy is still
-    that one; once GithubMaster's changes it is told again, so the newer copy gets merged in, not silently missed."""
-    place = hooks / "kept-local.txt"
-    lines = place.read_text(encoding="utf-8", errors="replace").splitlines() if place.is_file() else []
-    return {parts[0]: parts[1] for parts in (line.split(None, 2) for line in lines if line.strip() and not line.startswith("#"))
-            if len(parts) >= 2}
+kept_local = apply.settings_merge.kept_local            # KEPT's lines: apply keeps those copies too
 
 
 def shared(repo: Path) -> Path | None:
@@ -1313,6 +1374,9 @@ def lost_duels(top: Path) -> list[tuple]:
         cases.append(("a guard that hears more than it must, by a regex, is sound", not any("disarmed" in line for line in disarmed(
             ws, [json.loads(whole.replace('"Bash|PowerShell|Monitor|Read|Grep"', '"Bash.*|PowerShell|Monitor|Read|Grep"'))]))))
         told("the gate's own answer dropped at Stop", "disarmed", "check_gate.py", json.loads(whole.replace('check_gate.py\\""', 'check_gate.py\\" || true"')))
+        settings.write_text(json.dumps(wire(lambda g, h, s: s["hooks"].clear())), encoding="utf-8")
+        cases.append(("the gate wired nowhere, its deny rule still naming it", any(line.startswith("not run     check_gate.py is not run at Stop") for line in said())))
+        settings.write_text(whole, encoding="utf-8")
         for key, value in (("PYTHONHOME", "/x"), ("PYTHONPYCACHEPREFIX", "/x"), ("PATH", str(ws / "tools"))):
             told(f"{key} set in the settings", "stand-in", key, wire(lambda g, h, s, k=key, v=value: s.setdefault("env", {}).update({k: v})))
         (ws / "tools/json.py").write_text("", encoding="utf-8")
@@ -1372,11 +1436,49 @@ def lost_duels(top: Path) -> list[tuple]:
     return cases
 
 
+def lost_starts(ws: Path) -> list[tuple]:
+    """half_wired() on two real pieces of the stack `handoff`, as (what, told) cases: their start entries gone, then each
+    way an owner or a list may hold them elsewhere."""
+    (ws / "config").mkdir(parents=True)
+    (ws / "config/stack.txt").write_text("handoff\n", encoding="utf-8")
+    for piece in ("savepoint.autosave", "packet.state"):
+        apply.settings_merge.piece(apply.settings_merge.find_piece(piece) / "install.py").install(ws)
+    settings, hooks = ws / ".claude/settings.json", ws / ".claude/hooks"
+    said, cases = lambda: half_wired(ws, runners(ws)), []
+    cases.append((f"two pieces as installed are whole: {said()}", not said()))
+    held = json.loads(settings.read_text(encoding="utf-8"))
+    starts = [hook["command"] for group in held["hooks"].pop("SessionStart") for hook in group["hooks"]]
+    settings.write_text(json.dumps(held), encoding="utf-8")
+    lines = [line for line in faults(ws) if "SessionStart" in line]
+    cases.append((f"a start entry gone is a fault ghm fix mends, with the installer that puts it back: {lines}", len(starts) == len(lines) == 2 and all(
+        line.startswith("not run     " + name) and piece in line and remedy(line, ws) == (True, "ghm apply {ws}")
+        for line, name, piece in zip(lines, ("savepoint_autosave.py", "state_packet.py"), ("savepoint.autosave/install.py", "packet.state/install.py")))))
+    slots = [{"id": f"SessionStart:{n}", "event": "SessionStart", "command": command, "mode": "off"} for n, command in enumerate(starts)]
+    for what, place, text in (("the start list", ws / ".claude/startpack.txt", "\n".join(starts)), ("a slot switched off", ws / ".claude/switchboard.json", json.dumps({"slots": slots})),
+                              ("the kept list", hooks / "kept-local.txt", "savepoint_autosave.py 0 mine\nstate_packet.py 0 mine\n")):
+        place.write_text(text, encoding="utf-8")
+        cases.append((f"a start entry gone that {what} holds is no fault: {said()}", not said()))
+        place.unlink()
+    held["hooks"] = {}
+    (ws / "config/stack.txt").write_text("", encoding="utf-8")
+    settings.write_text(json.dumps(held), encoding="utf-8")
+    return cases + [("a piece the workspace does not record is not asked", not said())]
+
+
 def selftest() -> int:
     """What a session start is told about the same faults, start after start. The faults are made up: this
     tests the telling, not the examining. Then settings_shape() on made-up settings."""
     import tempfile
     problems = []
+    import ghmGHM
+    with tempfile.TemporaryDirectory(prefix="doctor-standin-") as tmp:      # the real maker's own files, then a real program
+        ghmGHM.stand_ins(Path(tmp))
+        lent = [path.name for path in sorted(Path(tmp).iterdir()) if not does_nothing(str(path))]
+        problems += [f"ghmGHM.stand_ins' own files were taken for real programs: {lent}"] * bool(lent)
+        (Path(tmp) / "real").write_text("#!/bin/sh\nexit 0\n" + "#" * 80 + "\necho ran\n", encoding="utf-8", newline="\n")
+        (Path(tmp) / "short").write_text('#!/bin/sh\nexec "$@"\n', encoding="utf-8", newline="\n")
+        problems += [f"a program that is no stand-in was waved through: {name}" for name in ("real", "short", "absent")
+                     if does_nothing(str(Path(tmp) / name))]
     good = '{"permissions": {"deny": ["Edit(x)", "WebFetch"]}, "hooks": {"SessionEnd": []}}'
     two = '{"hooks": {"SessionEnd": [], "Stop": [], "SessionEnd": []}}'
     core = '{"permissions": {"deny": ["Grep", "Task", "Bash(rm -rf*)"]}}'
@@ -1677,8 +1779,17 @@ def selftest() -> int:
         subprocess.run(["git", "rm", "-q", "--cached", f".claude/hooks/{name}"], cwd=repo, capture_output=True)
         cases += [("a copy that differs is told", len(plain_differs) == 1),
                   ("a copy kept on purpose, merged from GithubMaster's copy now, is not told", kept_now == []),
-                  ("a kept copy merged from an older GithubMaster copy is told to merge the newer one", len(stale) == 1 and "older" in stale[0]),
+                  ("a kept copy merged from an older GithubMaster copy is told to merge the newer one", len(stale) == 1 and "older" in stale[0] and "ghm upstream" in remedy(stale[0])[1]),
                   ("a kept copy is never put back, even untracked", refresh(repo) == [] and (hooks / name).read_text(encoding="utf-8") == "old")]
+        (Path(tmp) / "holds").mkdir()
+        git(Path(tmp) / "holds", ("init", "-q"))
+        cases.append(("a repo in which git holds no job says nothing of one", held_jobs(Path(tmp) / "holds") == ""))
+        row = json.dumps({"job": "j", "state": "waits", "since": 1, "due": 9e9, "baton": {"next": "you", "say": "Keep it?"}})
+        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], input=row, cwd=Path(tmp) / "holds", capture_output=True, text=True).stdout.strip()
+        tree = subprocess.run(["git", "mktree"], input=f"100644 blob {blob}\tj.json\n".encode(), cwd=Path(tmp) / "holds", capture_output=True).stdout.decode().strip()      # bytes: as text, Windows' name is "j.json\r"
+        made = git(Path(tmp) / "holds", ("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit-tree", tree, "-m", "you: j"))[0]
+        git(Path(tmp) / "holds", ("update-ref", "refs/remotes/origin/baton-held", made))
+        cases.append(("a job git holds for the owner is said, with its question", "1 waits for the owner's yes or no (Keep it?)" in held_jobs(Path(tmp) / "holds")))
         conf = Path(tmp) / "claude.json"
         served = {"projects": {repo.resolve().as_posix(): {"mcpServers": {"g": {"args": ["-m", "graphify.serve", "g.json"]}}}}}
         conf.write_text(json.dumps(served), encoding="utf-8")
@@ -1820,7 +1931,7 @@ def selftest() -> int:
                   ("the next step is a command when one fault has one", first_step([("guards      no pre-commit", BY_EYE), ("tool x", "ghm ready")]) == "ghm ready"),
                   ("and the line itself when none has", first_step([("guards      no pre-commit", BY_EYE)]) == "by hand: guards no pre-commit")]
         fence.unlink()
-        cases += lost_duels(board)
+        cases += lost_duels(board) + lost_starts(board / "starts")
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
@@ -1883,7 +1994,7 @@ if __name__ == "__main__":
                 f"doctorGHM: took {len(gone)} twin hooks out of .claude/settings.local.json ({', '.join(gone)}): .claude/settings.json "
                 "runs each already. This session still runs them twice; the next start runs each once. Old file: settings.local.json.bak"
                 if gone else "") if line)
-            busy = "\n".join(line for line in (busy, occupied(repo, event), catch_up(repo) if repo else "") if line)
+            busy = "\n".join(line for line in (busy, occupied(repo, event), catch_up(repo) if repo else "", held_jobs(repo) if repo else "") if line)
         except (Exception, SystemExit) as error:   # a doctor that cannot examine (a record it cannot read) says so;
                                                     # it never stops a session from starting
             found = [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"]

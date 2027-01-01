@@ -131,7 +131,7 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
         raise SystemExit("nothing was changed:\n  " + "\n  ".join(missing))
     said = []
     import warmrun      # each in a child forked from one warm interpreter: ~60 ms less a piece (warmrun.py)
-    with warmrun.Runner(settings_merge.unsigned()) as run:
+    with settings_merge.keeping(repo), warmrun.Runner(settings_merge.unsigned()) as run:
         for folder, options in found:
             # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
             if run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options]):
@@ -266,7 +266,10 @@ def forget(mine: dict, before: dict, now: dict, trimmed) -> list[str]:
     that apply wrote; a value the owner set by hand stays. Found 2026-11-24: lean-long dropped
     CAVEMAN_DEFAULT_MODE, and every re-apply kept it, because what was already there always won."""
     said = []
-    for table, old_kv, new_kv in (("env", before["env"], now["env"]), (None, before["other"], now["other"])):
+    plugins = "enabledPlugins"                            # one switch at a time, as env: the owner's own switch never holds ours back
+    rest = [{key: value for key, value in side["other"].items() if key != plugins} for side in (before, now)]
+    for table, old_kv, new_kv in (("env", before["env"], now["env"]), (None, *rest),
+                                  (plugins, before["other"].get(plugins) or {}, now["other"].get(plugins) or {})):
         have = mine.get(table, {}) if table else mine
         for key, old in old_kv.items():
             if key not in have or have[key] != old or new_kv.get(key) == old:
@@ -331,6 +334,8 @@ def merge_wanted(mine: dict, wanted: dict, trimmed) -> None:
                     have.extend(item for item in items if item not in have)
             elif key == "env":
                 mine["env"] = {**value, **mine.get("env", {})}
+            elif key == "enabledPlugins":
+                mine[key] = {**value, **mine.get(key, {})}
             elif key != "$schema":
                 mine.setdefault(key, value)
 
@@ -479,7 +484,12 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         stage = Path(tmp) / "stage"
         subprocess.run(["git", "init", "-q", "--template=", str(stage)], check=True)
-        said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
+        outer = os.environ.get("GHM_APPLY_FOR")
+        os.environ["GHM_APPLY_FOR"] = str(repo)           # for a piece that fits itself to the folder (plugins.lean --fit)
+        try:
+            said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
+        finally:
+            os.environ.pop("GHM_APPLY_FOR") if outer is None else os.environ.update(GHM_APPLY_FOR=outer)
         local = repo / ".claude" / "settings.local.json"
         import lensGHM
         mine = local_paths(lensGHM.back(json.loads(local.read_text(encoding="utf-8-sig"))) if local.is_file() else {}, repo, fixed=False)
@@ -515,6 +525,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         # would run for nothing, a doctor fault in every folder a cloud setup applies to (/home/user, 2026-12-13). Unless
         # this folder's own .mcp.json, or a hook carried here, runs it.
         read = lambda path: path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""   # noqa: E731
+        kept = settings_merge.kept_local(repo / ".claude" / "hooks")
         serves, theirs = read(stage / ".mcp.json"), read(repo / ".mcp.json") + json.dumps(mine)
         for item in sorted(p for p in (stage / ".claude").rglob("*") if p.is_file() and not p.name.startswith("settings")):
             rel_name = item.relative_to(stage).as_posix()
@@ -529,7 +540,10 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
                     said.append(f"kept       {rel_name}: git tracks it here, so a local apply leaves it (the preset's copy differs)")
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(item, target)
+            if rel_name.startswith(".claude/hooks/") and item.name in kept and target.is_file():
+                said.append(f"kept       {rel_name}: your own copy, named in .claude/hooks/kept-local.txt")
+            else:
+                shutil.copyfile(item, target)
             carried.append(rel_name)
         said += remove_left_hooks(name, repo, stage, root, without)   # carrying only adds: what a later piece took out goes
         # and what an earlier preset carried that this one does not run (obsidian_inbox.py after frugal, 2026-12-13)
@@ -707,6 +721,17 @@ def selftest() -> int:
     bad += ["a script the folder's own .mcp.json runs was not carried"] * (not (kept / ".claude" / "hooks" / "serve.py").exists())
     for path in (kept / ".mcp.json", kept / ".claude" / "hooks" / "serve.py"):
         path.unlink(missing_ok=True)
+    # a hook copy the owner keeps different (kept-local.txt) stays, applied --local or not
+    serve.write_text(plain + "(Path(sys.argv[1]) / '.claude' / 'hooks').mkdir(parents=True, exist_ok=True)\n"
+                     "(Path(sys.argv[1]) / '.claude' / 'hooks' / 'own.py').write_text('x')\n", encoding="utf-8")
+    for name, applied in (("own-local", apply_local), ("own-whole", apply)):
+        hooks = tmp / name / ".claude" / "hooks"
+        hooks.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", "--template=", str(tmp / name)], check=True)
+        (hooks / "own.py").write_text("mine", encoding="utf-8")
+        (hooks / "kept-local.txt").write_text("own.py 000000000000 mine\n", encoding="utf-8")
+        applied("one", tmp / name, root)
+        bad += [f"{applied.__name__} wrote over a hook copy kept-local.txt names"] * ((hooks / "own.py").read_text(encoding="utf-8") != "mine")
     serve.write_text(plain, encoding="utf-8")
     own = tmp / "own"                                     # a repo that tracks a file the preset also carries
     (own / ".claude").mkdir(parents=True)

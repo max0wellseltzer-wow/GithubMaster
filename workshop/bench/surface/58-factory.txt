@@ -9,5 +9,9 @@
                                          `add` commands; files nothing unless --yes
     ghm factory say N "<text>"            answer or steer job N from a terminal (a comment as you)
     ghm factory events N                  job N's ledger, one JSON line an event
+    ghm factory mirror [--json | --file]  what past jobs cost and which faults repeat; --file makes the
+                                         costliest repeated one a ticket (needs factory.mirror)
+    ghm factory wonder [--json | --file]  what the repo's own text admits it does not know; --file makes
+                                         the best one a ticket: an experiment (needs factory.wonder)
     (--hub DIR or FACTORY_HUB=DIR: tickets as files in DIR, no GitHub: to try it, and what the selftests use)
 [exit 0]

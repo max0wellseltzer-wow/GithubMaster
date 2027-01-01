@@ -60,8 +60,10 @@ class World:
         self.tree, self.folder, self.top, self.home = tree, folder, folder / "shop", folder / "home"
         self.home.mkdir(parents=True)
         (self.home / ".gitconfig").write_text('[protocol "file"]\n\tallow = always\n', encoding="utf-8")      # some machines forbid it: `thin` fetches so
+        # TMPDIR is enough: Python looks there first. TEMP and TMP stay the machine's: Git's sh on Windows takes its /tmp from
+        # them and shares it with every sh started after, so a world's own TEMP, once removed, had the next sh warn on stderr
         self.env = {**{k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "CLAUDE"))}, **WHO, "HOME": str(self.home), "USERPROFILE": str(self.home),
-                    **dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(self.home)), "CLAUDE_PROJECT_DIR": str(self.top), "PYTHONDONTWRITEBYTECODE": "1", "GIT_TERMINAL_PROMPT": "0", "GH_TOKEN": "", "PATH": os.environ.get("PATH", "")}
+                    "TMPDIR": str(self.home), "CLAUDE_PROJECT_DIR": str(self.top), "PYTHONDONTWRITEBYTECODE": "1", "GIT_TERMINAL_PROMPT": "0", "GH_TOKEN": "", "PATH": os.environ.get("PATH", "")}
         self.top.mkdir()
         self.git("init", "-q", "-b", "main")
         now = time.time()
@@ -109,7 +111,7 @@ class World:
         shutil.copytree(self.folder, new.folder, symlinks=True)
         new.top, new.home = new.folder / "shop", new.folder / "home"
         new.scripts = new.top / ".claude" / "moments"
-        new.env = {**self.env, "HOME": str(new.home), "USERPROFILE": str(new.home), **dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(new.home)), "CLAUDE_PROJECT_DIR": str(new.top)}
+        new.env = {**self.env, "HOME": str(new.home), "USERPROFILE": str(new.home), "TMPDIR": str(new.home), "CLAUDE_PROJECT_DIR": str(new.top)}
         projects = new.home / ".claude" / "projects"
         for old in list(projects.iterdir()):
             old.rename(projects / re.sub(r"[^A-Za-z0-9]", "-", str(new.top)))
@@ -325,6 +327,16 @@ def level(text: str) -> str:
     return re.sub(r"\d+(?:\.\d+)?", "N", re.sub(r"\bAgent\b|\bTask\b", "TOOL", text))
 
 
+def apart(a: tuple, b: tuple) -> str:
+    """Where two answers (piece, exit code, stdout, stderr) part, from a little before the first letter that is not the same."""
+    told = []
+    for what, x, y in zip(("exit code", "stdout", "stderr"), map(str, a[1:]), map(str, b[1:])):
+        if x != y:
+            at = max(0, next((i for i, (one, other) in enumerate(zip(x, y)) if one != other), min(len(x), len(y))) - 40)
+            told.append(f"{what} {x[at:at + 160]!r} / {y[at:at + 160]!r}")
+    return "; ".join(told)
+
+
 def same(world: World) -> list:
     bad = []
 
@@ -334,7 +346,7 @@ def same(world: World) -> list:
             here = world.copy(f"{name}-{side}")
             set_up(here)
             got.append([[(p, c, level(o), level(e)) for p, c, o, e in here.hear(ev)] for ev in evs])
-        return [f"{a[0]}: another answer when only {name} differs: {a[2][:120] or 'nothing'!r} / {b[2][:120] or 'nothing'!r}" for left, right in zip(*got)
+        return [f"{a[0]}: another answer when only {name} differs: {apart(a, b)}" for left, right in zip(*got)
                 for a, b in zip(left, right) if a != b] + [f"{name}: other pieces wake: {sorted({x[0] for x in left} ^ {x[0] for x in right})}" for left, right in zip(*got) if [x[0] for x in left] != [x[0] for x in right]]
 
     def capped(here: World) -> None:

@@ -27,6 +27,10 @@ the arm (14 must-say facts a session; numbered steps on the steps turn).
 | 2 | cave | 0.153 0.135 0.157 0.151 0.148 | 0.151 (+30%) | 4,990 | 1,079 | 70/70 | 25/25 |
 
 In both sets every raw run is under every cave run: a LOSS for caveman by the bench's verdict rule, not a TIE.
+The pieces both sets ran on: spark-long as commit 68768d7b has it, which holds these rows and was made two minutes after
+the last run. The later tables ran on pieces still being written that day, so they carry no stamp.
+
+pieces_sha: spark-long 685deeffa1b6
 
 Where the extra goes:
 - Typing `/caveman:caveman` costs about $0.03 a session (the skill's text joins the context and is re-read each
