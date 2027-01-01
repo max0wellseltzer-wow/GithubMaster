@@ -147,7 +147,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/physiotherapistGHM.py` | the clinic: times each hook on a probe event; per-tool-call hooks that are stiff, slow or crash; `--prefix`: start hooks whose bytes change between starts |
 | `loadout/allergistGHM.py` | the clinic: the same tool error recurring across sessions, what it cost, and the kind of fix |
 | `loadout/coronerGHM.py` | the clinic: why the last session here died (cut mid-action, a limit, failing calls, a question left open, edits left uncommitted) |
-| `loadout/somnologistGHM.py` | the clinic: worktrees asleep for days, ghosts, merged or gone branches, leftover copies |
+| `loadout/somnologistGHM.py` | the clinic: worktrees asleep for days, ghosts, merged or gone branches, leftover copies; `--end` (SessionEnd here) quietly removes a session's own finished worktrees |
 | `loadout/audiologistGHM.py` | the clinic: which start and prompt hook messages sessions acted on, and the ones nobody heeds (`--aid`: draft one-line rewrites) |
 | `loadout/gastroenterologistGHM.py` | the clinic: files sessions read and never used again, and the sessions that read most for nothing |
 | `loadout/orthopedistGHM.py` | the clinic: where in the repo sessions waste tokens (trimmed outputs, errors, re-reads, retries), as a heat map |
