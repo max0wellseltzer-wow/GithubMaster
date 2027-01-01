@@ -1,6 +1,6 @@
 ---
 name: bench-stack-custom
-description: Check that a chosen list of GithubMaster pieces installs in order into a throwaway repo without a clash, and say whether the stack holds. Use before adding a piece to a preset, or when asked whether two or more pieces can go in one repo together. No tokens; writes nothing into any repo.
+description: Checks that chosen GHM pieces install together in a throwaway repo without a clash. Use before adding a piece to a preset, or on "can these pieces go in one repo together". No tokens, writes into no repo.
 ---
 
 # Bench stack (custom)
@@ -37,3 +37,7 @@ TRY:     <next order or drop, or none>
 
 - A stack that holds here is proven only for the pieces named. Its forever-costs need `bench-stack-named` or a real session.
 - Pieces that install a start must be the start's first piece: say so if the order matters.
+
+## When
+
+Check that a chosen list of GithubMaster pieces installs in order into a throwaway repo without a clash, and say whether the stack holds. Use before adding a piece to a preset, or when asked whether two or more pieces can go in one repo together. No tokens; writes nothing into any repo.

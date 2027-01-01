@@ -1,6 +1,6 @@
 ---
 name: githubmaster
-description: Use when the user wants to set up a folder for Claude sessions with GithubMaster, check or repair one (hooks not running, a piece missing, a program like rtk or graphify not installed), choose or apply a stack, read what sessions spent, update GithubMaster, or take it out of a workspace. Runs the `ghm` command.
+description: Runs GHM's `ghm` command. Use when the user wants to set up, check or repair a folder (hooks not running, rtk or graphify missing), choose a stack, see what sessions spent, update GHM or remove it.
 ---
 
 # GithubMaster with `ghm`
@@ -36,3 +36,7 @@ parsing text.
   programs. `plan`, `doctor`, `api`, `usage` and `uninstall` without `--yes` change nothing.
 - Explain in plain, short words. Name a piece by its last part (`rtk.base`).
 - A start (`--kind seed|project|prototype`) needs a new or empty folder.
+
+## When
+
+Use when the user wants to set up a folder for Claude sessions with GithubMaster, check or repair one (hooks not running, a piece missing, a program like rtk or graphify not installed), choose or apply a stack, read what sessions spent, update GithubMaster, or take it out of a workspace. Runs the `ghm` command.

@@ -524,6 +524,34 @@ def receipt_of(name: str, root: Path = ROOT) -> dict:
     return {}
 
 
+def earlier(name: str, root: Path = ROOT) -> str:
+    """What earlier runs left, put under an agent's first message so that no work is done twice: its own last report,
+    the pages of the others, and every agents/ branch whose work never reached master. On 2026-12-31 three agents'
+    work was refused at the last commit and kept nowhere the next run looked."""
+    git(root, "fetch", "-q", "origin", "+refs/heads/agents/*:refs/remotes/origin/agents/*")
+    lines, home = [], root / "workshop/agents/reports"
+    pages = sorted(p.stem for p in home.glob("*.md") if p.name != "README.md")
+    if name in pages:
+        old = receipt_of(name, root)
+        lines.append(f"- Your last run ended {old.get('status', '?')} ({str(old.get('ended', '?'))[:10]}): read workshop/agents/reports/{name}.md "
+                     "first. It is newer than \"What I already found\" above: what it calls finished, tried without gain or left on "
+                     "purpose stays so.")
+    if pages and pages != [name]:
+        lines.append("- Other agents' reports, in the same folder: " + ", ".join(p for p in pages if p != name)
+                     + ". Look for your subject there before you start on it.")
+    for ref in git(root, "for-each-ref", "--format=%(refname:short)", "--no-merged", "origin/master", "refs/remotes/origin/agents/").splitlines():
+        whose = re.sub(r"-\d{8}$", "", ref.split("agents/", 1)[1])
+        refused = f"workshop/agents/reports/{whose}-refused.diff"
+        kept = bool(git(root, "ls-tree", "--name-only", ref, refused))
+        if whose != name:
+            lines.append(f"- {ref}: {whose}'s work, not in master yet. Do not make it again; `git diff --stat origin/master...{ref}` shows what it holds.")
+            continue
+        lines.append(f"- {ref} holds your own work that never reached master. Take it up before anything else: "
+                     + (f"`git show {ref}:{refused} | git apply --3way`, then mend what the gate refused (the report on that branch, or the gate, says what)."
+                        if kept else f"`git diff --binary origin/master...{ref} | git apply --3way`."))
+    return "\n\nEarlier work. Read it before you start; never do any of it again:\n" + "\n".join(lines) + "\n" if lines else ""
+
+
 # ---------------------------------------------------------------- the policy hook (what no agent may do)
 
 def rel_to(path: str, cwd: Path) -> str:
@@ -879,7 +907,7 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
               "REPORT": f"workshop/agents/reports/{name}.md", "PUSH": ", ".join(cfg.get("push_prefixes", [f"agents/{name}"])),
               "BENCH": f"{cfg.get('bench_usd', 0):.0f}"}
     system = fill((HERE / "RULES.md").read_text(encoding="utf-8") + "\n\n" + (cfg["dir"] / "system.md").read_text(encoding="utf-8"), values)
-    first = fill((cfg["dir"] / "first.md").read_text(encoding="utf-8"), values)
+    first = fill((cfg["dir"] / "first.md").read_text(encoding="utf-8"), values) + earlier(name)
     if plain:
         return write_brief(cfg, wt, branch, system, first, before)
     if dry_run:
@@ -1140,6 +1168,37 @@ def selftest() -> int:
         stray.mkdir()
         check(empty and work and not own_checkout(stray),
               "a failed launch's receipt is no work; a real file is; a folder without its .git is no worktree")
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+
+        def step(*args: str) -> None:
+            done = subprocess.run(["git", "-C", tmp, "-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false",
+                                   "-c", "core.hooksPath=off", *args], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            check(done.returncode == 0, f"git {args[0]}: {done.stderr.strip()[-200:]}")
+
+        def branch(ref: str, **files: str) -> None:
+            step("checkout", "-q", "-B", "b", "start")
+            for file, text in files.items():
+                (t / "workshop/agents/reports").mkdir(parents=True, exist_ok=True)
+                (t / "workshop/agents/reports" / file.replace("__", "-").replace("_md", ".md").replace("_diff", ".diff")).write_text(text, encoding="utf-8")
+            step("add", "-A")
+            step("commit", "-qm", ref)
+            step("update-ref", f"refs/remotes/origin/{ref}", "HEAD")
+        step("init", "-q")
+        step("commit", "-q", "--allow-empty", "-m", "start")
+        step("branch", "start")
+        step("update-ref", "refs/remotes/origin/master", "HEAD")
+        check(earlier("wake", t) == "", "with no earlier work the first message stays as it is")
+        branch("agents/wake-20260101", wake__refused_diff="x")
+        branch("agents/loom-20260101", loom_md="x")
+        branch("agents/done-20260101", done_md="x", wake_md="x")
+        step("update-ref", "refs/remotes/origin/master", "HEAD")          # done's work is merged, and wake has a page on master
+        told = earlier("wake", t)
+        check("reports/wake.md first" in told and "folder: done." in told, "an agent is sent to its own last report and the others'")
+        check("wake-refused.diff | git apply" in told and "origin/agents/wake-20260101 holds your own" in told,
+              "an agent's own refused work is named with the command that takes it up")
+        check("loom's work, not in master yet" in told and "agents/done" not in told, "another agent's unmerged branch is named, a merged one is not")
+        check("git diff --binary origin/master...origin/agents/loom-20260101 | git apply" in earlier("loom", t), "own unmerged work without a refusal is applied from its branch")
     check(next_agent([("a", "DONE"), ("b", ""), ("c", "")])[0] == "b" and next_agent([("a", "CAPPED"), ("b", "")])[0] == ""
           and next_agent([("a", "NOTHING TO DO")])[1].startswith("ALL DONE"), "next: launch order, a stopped agent waits")
     with tempfile.TemporaryDirectory() as tmp:

@@ -1,6 +1,6 @@
 ---
 name: promote-prototype-project
-description: Promote a prototype that proved its idea into a coding project, a new folder with the project layout, starter files, tests and the project stack, by starting a project and copying the prototype's code in. Use when a prototype should grow into a project with its own layout, or when someone says "turn this prototype into a project". Creates a new folder; the prototype itself is never changed.
+description: Copies a proven prototype into a new project folder with tests and stack. Use when a prototype should grow, or on "turn this prototype into a project". Original unchanged.
 ---
 
 # Promote a prototype (project)
@@ -44,3 +44,7 @@ it was.
 - Never change the prototype file. The promotion is a copy.
 - Never commit or push.
 - A copy that fails the test is reported, not fixed silently. The owner decides the next change.
+
+## When
+
+Promote a prototype that proved its idea into a coding project, a new folder with the project layout, starter files, tests and the project stack, by starting a project and copying the prototype's code in. Use when a prototype should grow into a project with its own layout, or when someone says "turn this prototype into a project". Creates a new folder; the prototype itself is never changed.

@@ -6,6 +6,9 @@ Targets:
 Caps: {{CAPS}}. Report: {{REPORT}}.
 
 What I already found, so you do not re-read it:
+- The run of 2026-12-31 ran 134 pieces in real sessions with `liveGHM.py all` and the `wake-task` sheets, for $3.22. Its rows were
+  lost, so the ladder still counts those pieces as unproven: `workshop/bench/LIVE.md` and workshop/agents/reports/wake.md say which
+  work. Do not run them again for the rows alone. Everything below is from before that run.
 - Ladder at 7ee64536: P-1 6, P0 91, P1 18, P2 217, P3 13, P5 2, of 347. Only 15 pieces (4%) ever ran in a paid session.
 - 91 pieces sit at P0 only because their selftest has no speed budget (verify printed "85 with no budget yet").
 - The ladder's advice for P3 was "an arm x+<piece> on a sheet", but benchGHM could not run a + arm (only `p~piece` and

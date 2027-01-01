@@ -1,7 +1,8 @@
 # The ghm surface: one case per line, `<name> | <ghm arguments>`, run IN ORDER in one sandbox (so apply comes before
 # the doctor that checks it). {ws} is a fresh git workspace, {new} a folder that does not exist yet.
-# Each case's saved output is surface/<name>.txt. Only offline, quick, non-interactive commands belong here:
-# not init, update, serve, setup, shell-integration, ready --install-tools, run.
+# Each case's saved output is surface/<name>.txt. Only offline, quick, non-interactive commands belong here: one that
+# would ask, stay running, reach the network, install or spend is pinned by its refusal or its --help alone.
+# `<<< <line>` after the arguments: that line is its stdin.
 # Run: python -B workshop/bench/surfaceGHM.py      Accept a deliberate change: ... surfaceGHM.py update <name>
 01-where          | where
 02-version        | version
@@ -92,3 +93,35 @@
 61-heard-typo | doctr
 62-sentence | update the docs
 63-haiku | haiku
+64-ready-install   | ready {new}/nowhere --install-tools
+65-baton-start     | baton start nosuch
+66-spell-unsaid    | spell "fire-water=steam"
+67-run-lab         | run lab nosuch
+68-run-flow        | run flow {new}/nowhere.js
+69-run-report      | run claims --help
+70-away-repo       | away "a surface test" --repo {new}/nowhere
+71-away-cap        | away "a surface test" --max-usd abc
+72-cpu-halt        | cpu halt "a surface test"
+73-cpu-go          | cpu go
+74-cpu-tell        | cpu tell all "a surface test"
+75-cpu-wait        | cpu wait port --max 1
+76-fit-nowhere     | fit {new}/nowhere
+77-prune           | prune --days 1
+78-law-ask         | law ask
+79-sync-compare    | sync --compare {new}/nowhere.json
+80-shelf-help      | shelf --help
+81-compare-pr      | compare {ws} --pr 1
+82-baseline-set    | compare --set-baseline {new}
+83-baseline-drift  | compare {ws} --baseline --brief
+84-bisect          | bisect {ws}
+85-surface-add     | surface {ws} add hello -- python -c "print('hello')"
+86-surface-holds   | surface {ws} check
+87-surface-update  | surface {ws} update hello
+88-surface-propose | surface {ws} propose
+89-quarantine      | quarantine {ws} -- python -c "print('hi from the copy')"
+90-rhythm          | rhythm {ws}
+91-upstream        | upstream {new}
+92-gauntlet-list   | gauntlet --list
+93-workbench       | workbench --help
+94-workbench-forget | workbench forget {new}/nowhere
+95-mcp             | mcp <<< {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}

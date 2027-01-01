@@ -1,6 +1,6 @@
 ---
 name: cheap-wrong-ranking
-description: Rank bench arms by cost from usage.txt, counting only arms where every run was RIGHT, so a cheap but wrong arm is shown as a loss and never a saving. Use when choosing the cheapest arm for a task, or when a ranking shows a cheap arm that gets questions wrong. Reads only.
+description: Ranks bench arms by cost, counting only all-RIGHT arms, so a cheap wrong arm shows as a loss. Use when choosing the cheapest arm, or when a ranking shows a cheap arm that answers wrong. Read only.
 ---
 
 # Cheap wrong ranking
@@ -40,3 +40,7 @@ RUNS:     <n> per arm: enough | lead only
 
 - Never call a cheap-but-wrong arm a saving.
 - Cost is shown beside the verdict, never instead of it.
+
+## When
+
+Rank bench arms by cost from usage.txt, counting only arms where every run was RIGHT, so a cheap but wrong arm is shown as a loss and never a saving. Use when choosing the cheapest arm for a task, or when a ranking shows a cheap arm that gets questions wrong. Reads only.
