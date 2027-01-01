@@ -485,7 +485,38 @@ def reads_as_text(words: list, segment: str) -> bool:
         return False                                    # system("a; patch b"): a shell reads that text
     if PYTHON_RUN.fullmatch(name):
         return any(re.fullmatch(r"-\w*c", w) for w in words[1:4])      # a script may run the text it is given; -c is parsed
+    if name in ("node", "nodejs"):
+        code = words[2] if len(words) > 2 and words[1] in ("-e", "--eval", "-p", "--print", "-pe") else ""
+        return bool(code) and not any(w.startswith("-") for w in words[3:]) and "'" + code + "'" in segment and plain_js(code)
     return name in TEXT_TAKERS
+
+
+# What `node -e` code may do and still only read and print. It is a list of what is allowed, not of what is not: a name that
+# reaches a file, a process or code made from text, in any other way than these, and the code is not plain.
+JS_READS = re.compile(r"""\b(?:const|let|var)\s+fs\s*=\s*require\(\s*(['"])(?:node:)?fs\1\s*\)(?=\s*[;,])"""
+                      r"""|(?:(?<![\w$.])fs|(?<![\w$.])require\(\s*(['"])(?:node:)?fs\2\s*\))\.(?:readFileSync|existsSync|readdirSync|statSync|lstatSync)(?=\()"""
+                      r"""|(?<![\w$.])require\(\s*(['"])(?:[\w./@-]+\.json|(?:node:)?(?:path|os|util|url|assert))\3\s*\)"""
+                      r"""|(?<![\w$.])process\.(?:argv|env|platform|version|cwd|exitCode|exit|uptime|memoryUsage|stdout\.write)\b""")
+JS_REACHES = re.compile(r"\b(?:require|import|process|module|exports|eval|Function|constructor|prototype|__\w+__|global|globalThis|this|self|Reflect|Proxy"
+                        r"|WebAssembly|arguments|with|class|getOwn\w*|getPrototypeOf|Deno|Bun|fs|child_process|cluster|dgram|dns|http|http2|https|inspector|net|repl"
+                        r"|sqlite|tls|v8|vm|wasi|worker_threads|trace_events|domain|stream|test)\b"
+                        r"|\\[ux0-7\n]|\]\s*\(|\[[^\[\]]*\]\s*:|\.\s*\[|/\*|(?<!:)//")
+JS_INDEX = re.compile(r"([\w$]*)([\])}'\"]?)\s*\[([^\[\]]*)\]?")
+JS_BUILDS = re.compile(r"['\"]\s*\+|\+\s*['\"]|\+=|argv|env|readFileSync|readdirSync|require|raw|char|code|at\b|join|concat|replace|reverse|slice|split|str"
+                       r"|repeat|pad|escape|string|case|trim|atob|btoa|buffer|parse|match|exec", re.I)
+
+
+def plain_js(code: str) -> bool:
+    """Whether JavaScript given to `node -e` can only compute, read and print, so that a > or ; in it is no shell's.
+    `a[k]` is a way to any method when k is a text the code puts together, so it is plain only where no text is put together."""
+    left = JS_READS.sub(" 0 ", code)
+    if JS_REACHES.search(left):
+        return False
+    for before, closed, inside in JS_INDEX.findall(left):
+        if (before or closed) and before not in ("return", "of", "in", "typeof", "case") and not re.fullmatch(r"\s*\d+\s*", inside):
+            if not re.fullmatch(r"\s*[\w$]+(?:\s*[-+]\s*\d+)?\s*", inside) or JS_BUILDS.search(code):
+                return False
+    return True
 
 
 def runs_its_input(words: list) -> bool:
@@ -1432,7 +1463,7 @@ FOREIGN_WRITES = re.compile(
     r"\bopen\s*\(?[^;\n]*?['\"]\s*\+?[>|]|\bFile\.(?:write|binwrite|delete|unlink|rename|chmod|symlink)\b|\bFile\.open\([^)]*['\"][wa]"
     r"|\bFileUtils\b|\bIO\.(?:write|binwrite)\b|\b(?:unlink|rename|mkdir|rmdir|system|exec|qx|popen|file_put_contents|sysopen)\b"
     r"|\b(?:writeFile|appendFile|createWriteStream|copyFile|rmdir|unlink|rename|mkdir|symlink|truncate)(?:Sync)?\b|\bfs\.(?:cp|rm)(?:Sync)?\b"
-    r"|child_process|\b(?:execSync|execFile|spawn|spawnSync)\b|\bDeno\.write\w*|\bBun\.write\b")
+    r"|\b(?:link|chmod|utimes)Sync\b|\b(?:openSync|promises\.open)\s*\([^)]*['\"](?:[wa]|r\+|as)|child_process|\b(?:execSync|execFile|spawn|spawnSync)\b|\bDeno\.write\w*|\bBun\.write\b")
 
 
 def foreign_writer(command: str) -> str:
@@ -1763,6 +1794,16 @@ GLUED = re.compile(r"""(?:(?<=\s)|^)#[^\n]*|('[^']*'|"(?:[^"\\]|\\.)*"|\\.|[^\s>
 
 # Items 16-21 (2026-12-15). Each command is refused (MORE_REFUSED) or must pass (MORE_FREE) by guard_bash's own checks.
 MORE_REFUSED = (
+    # A harmless `a > $b; ` in front must not open the way for node code that writes (2026-12-31).
+    ("node openSync w", "node -e 'require(\"fs\").openSync(\"config/checks.txt\", \"w\")'"),
+    ("node linkSync", "node -e 'fs.linkSync(\"README.md\", \"config/checks.txt\")'"),
+    ("node > then writeFileSync", "node -e '1 > $b; fs.writeFileSync(\"config/checks.txt\", \"x\")'"),
+    ("node > then a built method name", "node -e '1 > $b; fs[\"write\" + \"FileSync\"](\"config/checks.txt\", \"x\")'"),
+    ("node > then a renamed method", "node -e '1 > $b; const {openSync: o} = require(\"fs\"); o(\"config/checks.txt\", \"w\")'"),
+    ("node > then code made from text", "node -e '1 > $b; let k = \"con\" + \"structor\"; (() => 1)[k](\"x\")()'"),
+    ("node > then a shell", "node -e '1 > $b; child_process.execSync(\"touch config/checks.txt\")'"),
+    ("node > with the shell's own redirect", "node -e '1 > 2; 3' > config/checks.txt"),
+    ("node in double quotes", 'node -e "1 > $b; c"'),
     # Quotes must not hide a write (2026-12-31). The write after a here-string, awk's "a;b" and the bash -c got past
     # the guard before; the rest were refused already and must stay so.
     ("write after a comment with an apostrophe", "echo a # don't\necho x > config/checks.txt"),
@@ -1826,6 +1867,10 @@ MORE_REFUSED = (
     ("tar member", "tar xf /tmp/a.tar config/checks.txt"),
 )
 MORE_FREE = (
+    # `node -e` code that only computes, reads and prints (2026-12-31): the first was still refused as a write to $b.
+    ("node comparing with > and ;", "node -e 'if (1 > 2) {}; let y = a > $b'"),
+    ("node arrow and a $name", "node -e 'const $n = 1; [1,2].filter(x => x >$n); console.log(1 >$n)'"),
+    ("node reads a file, compares", "node -e 'const fs = require(\"fs\"); let $t = fs.readFileSync(\"README.md\", \"utf8\").length; console.log(9 >$t)'"),
     # A ; | & > inside quotes is text (2026-12-31): each of these was refused, most as a write to $y or $p.
     ("quoted > and ; in a commit message", 'git commit -m "x > $y; z"'),
     ("quoted patch in a commit message", 'git commit -m "gate; patch guard.py"'),
