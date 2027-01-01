@@ -384,10 +384,13 @@ def selftest_of(ws: Path, path: Path, limit: float = WAIT) -> tuple[bool | None,
     # whenever a project is named. Nor is it handed the repository of a git command the sync was started under:
     # memory_cloud.py's selftest commits, and with GIT_DIR set its commit landed in the workspace.
     calm = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR" and k not in LENT}
+    # And its output goes nowhere, for only its exit code is read. Handed pipes, a selftest that had ended was still read
+    # while a child of it held one, and so counted as not ended at the limit; and Windows' subprocess.run, having stopped
+    # a selftest at its limit, reads the pipes to their end, which comes only when the last such child has ended.
+    quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     began = time.monotonic()
     try:
-        passed = subprocess.run([sys.executable, "-B", str(path), "--selftest"], cwd=ws, capture_output=True, stdin=subprocess.DEVNULL,
-                                timeout=limit, env=calm).returncode == 0
+        passed = subprocess.run([sys.executable, "-B", str(path), "--selftest"], cwd=ws, timeout=limit, env=calm, **quiet).returncode == 0
     except subprocess.TimeoutExpired:
         return False, LATE
     except OSError:
@@ -706,6 +709,10 @@ def selftest() -> int:
                 os.environ.pop(name, None)
                 if value is not None:
                     os.environ[name] = value
+        # nor a pipe for what it prints: on Windows a child of the selftest that still holds one keeps the sync past the limit
+        probe.write_text("import os, stat, sys\n# --selftest\nsys.exit(1 if any(stat.S_ISFIFO(os.fstat(n).st_mode) for n in (1, 2)) else 0)\n",
+                         encoding="utf-8")
+        assert selftest_of(ws, probe)[0] is True, "a copy's selftest was handed a pipe for its output"
         probe.write_bytes(body(*endless))
         assert selftest_of(ws, probe, 0.1) == (False, LATE)
         probe.write_bytes(failing)                           # one that fails by itself has ended, however near its limit
