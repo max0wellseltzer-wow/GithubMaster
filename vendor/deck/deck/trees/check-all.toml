@@ -1,0 +1,9 @@
+about = "Deck's tests, then Forge's when Forge is checked out (one retry), then refresh stale code graphs"
+tree = { seq = [
+  { run = "deck-selftest", text = "Deck's own tests" },
+  { sel = [
+    { when = "not:repo:forge", text = "no Forge checkout here: skip it" },
+    { run = "forge-check", retry = 1, text = "Forge's tests" },
+  ] },
+  { run = "graph-update", text = "refresh stale code graphs" },
+] }

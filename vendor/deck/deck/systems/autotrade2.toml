@@ -1,0 +1,46 @@
+about = "autotrade.2: falsification-first trading research (market conditions, checks); research only, no orders"
+folders = ["autotrade.2", "autotrade2"]
+names = ["autotrade.2", "autotrade", "at2"]
+python_min = "3.13"
+env = { PYTHONPATH = "src" }
+words = ["market", "markets", "trading", "research", "conditions", "regime", "bars", "sharpe", "strategy", "autotrade"]
+probe = "list"
+
+[actions.now]
+about = "the state of every market: CURRENT, STALE or NO DATA, with its conditions"
+cmd = "{python} -m autotrade.conditions now"
+kind = "read"
+words = ["state", "now", "market", "markets", "current", "stale", "regime", "conditions"]
+
+[actions.list]
+about = "every market condition and its rule, one line each"
+cmd = "{python} -m autotrade.conditions list"
+kind = "read"
+words = ["list", "rules", "condition", "conditions"]
+
+[actions.on]
+about = "a market's conditions on a past date: MARKET TIMEFRAME YYYY-MM-DD"
+cmd = "{python} -m autotrade.conditions on {args}"
+kind = "read"
+args = "MARKET TIMEFRAME DATE"
+words = ["date", "past", "history", "on", "when", "was"]
+
+[actions.filing]
+about = "fails if anything is filed outside the repo's system"
+cmd = "{python} tools/filing_check.py"
+kind = "read"
+words = ["filing", "filed", "layout", "misfiled"]
+
+[actions.test]
+about = "every autotrade.2 test (about 3 minutes, 4,600 tests)"
+cmd = "{python} -m pytest -q -x"
+kind = "heavy"
+timeout = 1200
+words = ["test", "tests", "pytest", "check"]
+
+[actions.pull]
+about = "download fresh closed bars from Kraken's public data (free, no account) and classify them: MARKET TIMEFRAME"
+cmd = "{python} -m autotrade.conditions pull {args}"
+kind = "net"
+args = "MARKET TIMEFRAME"
+words = ["fetch", "download", "fresh", "kraken", "bars", "refresh", "pull"]

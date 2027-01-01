@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<title>Deck</title>
+<style>
+  :root { --bg:#111; --fg:#eee; --mute:#999; --card:#1d1d1d; --ok:#2e7d32; --no:#8e2a2a; --warn:#b8860b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.35 system-ui, sans-serif; background:var(--bg); color:var(--fg); padding:env(safe-area-inset-top) 0 90px; }
+  header { position:sticky; top:0; background:#000; padding:10px 14px; border-bottom:1px solid #333; z-index:2; }
+  #glance { font-weight:600; }
+  #glance.andon { color:#ff6b6b; }
+  #sub { color:var(--mute); font-size:13px; }
+  main { padding:10px; }
+  .card { background:var(--card); border-radius:12px; padding:12px; margin:0 0 10px; touch-action:pan-y; transition:transform .15s; }
+  .card.urgent { border-left:4px solid #ff6b6b; }
+  .card .k { color:var(--mute); font-size:12px; text-transform:uppercase; }
+  .card pre { white-space:pre-wrap; font-size:12px; max-height:240px; overflow:auto; display:none; background:#000; padding:8px; }
+  .card.open pre { display:block; }
+  .btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  button { font:inherit; border:0; border-radius:10px; padding:10px 14px; background:#333; color:var(--fg); }
+  button.ok { background:var(--ok); } button.no { background:var(--no); }
+  #andon { position:fixed; right:14px; bottom:14px; width:64px; height:64px; border-radius:50%; background:#c62828; font-weight:700; }
+  #bar { position:fixed; left:0; right:90px; bottom:0; padding:10px; background:#000; display:flex; gap:6px; }
+  #bar input { flex:1; font:inherit; padding:10px; border-radius:10px; border:1px solid #333; background:#1a1a1a; color:var(--fg); }
+  #steer { display:flex; gap:6px; overflow-x:auto; padding:0 10px 8px; }
+  #steer button { white-space:nowrap; font-size:13px; padding:8px 10px; }
+  #toast { position:fixed; left:10px; right:10px; bottom:84px; background:#222; padding:10px; border-radius:10px; display:none; white-space:pre-wrap; }
+  #settings { display:none; padding:12px; }
+  #settings label { display:block; margin:8px 0 2px; color:var(--mute); font-size:13px; }
+  #settings input, #settings textarea, #settings select { width:100%; font:inherit; padding:8px; background:#1a1a1a; color:var(--fg); border:1px solid #333; border-radius:8px; }
+  body.glance header { font-size:28px; padding:30px 16px; } body.glance main, body.glance #bar, body.glance #steer { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <div id="glance">Deck</div>
+  <div id="sub">open settings (gear) to connect</div>
+</header>
+<div id="steer"></div>
+<main id="list"></main>
+<section id="settings">
+  <label>Connect by</label>
+  <select id="mode"><option value="direct">Same Wi-Fi (deck control serve --lan)</option><option value="github">GitHub (deck phone sync on the PC)</option></select>
+  <label>Phone token (deck phone token)</label><input id="tok" autocomplete="off">
+  <label>Direct: Deck address (blank = this page's)</label><input id="base" placeholder="http://192.168.1.20:8767">
+  <label>GitHub: repo (owner/name)</label><input id="repo">
+  <label>GitHub: branch</label><input id="branch" value="deck-state">
+  <label>GitHub: folder of state.json</label><input id="dir" value="deck">
+  <label>GitHub: fine-grained token (contents read/write, this repo only)</label><input id="gh" autocomplete="off">
+  <label>Steer presets, one per line (tell the slot holder)</label><textarea id="presets" rows="5"></textarea>
+  <div class="btns"><button class="ok" id="save">Save</button><button id="close">Close</button></div>
+</section>
+<div id="toast"></div>
+<div id="bar">
+  <button id="gear" title="settings">⚙</button>
+  <input id="words" placeholder="say it: hold the cloud session, approve Q4">
+  <button id="mic" title="speak">🎤</button>
+  <button id="send">Go</button>
+</div>
+<button id="andon" title="stop every working session">STOP</button>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const cfg = JSON.parse(localStorage.getItem("deck") || "{}");
+const q = new URLSearchParams(location.search);
+if (q.get("token")) { cfg.tok = q.get("token"); localStorage.setItem("deck", JSON.stringify(cfg)); history.replaceState(null, "", location.pathname); }
+if (q.has("glance")) document.body.classList.add("glance");
+let last = null, steerSrv = [];
+
+function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = "none", 4000); }
+function b64(s) { return btoa(String.fromCharCode(...new TextEncoder().encode(s))); }
+function unb64(s) { return new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, "")), c => c.charCodeAt(0))); }
+function ghHead() { return { "Authorization": "Bearer " + cfg.gh, "Accept": "application/vnd.github+json" }; }
+function apiBase() { return (cfg.base || location.origin).replace(/\/$/, ""); }
+
+async function load() {
+  if (!cfg.tok) { $("sub").textContent = "no phone token yet: open settings"; return; }
+  try {
+    let snap;
+    if (cfg.mode === "github") {
+      const r = await fetch(`https://api.github.com/repos/${cfg.repo}/contents/${cfg.dir || "deck"}/inbox.json?ref=${cfg.branch || "deck-state"}&t=${Date.now()}`, { headers: ghHead() });
+      if (!r.ok) throw new Error("GitHub " + r.status);
+      snap = JSON.parse(unb64((await r.json()).content));
+    } else {
+      const r = await fetch(apiBase() + "/api/inbox", { headers: { "X-Deck-Control": cfg.tok } });
+      if (!r.ok) throw new Error("Deck " + r.status);
+      snap = await r.json();
+    }
+    render(snap);
+  } catch (e) { $("sub").textContent = "not connected: " + e.message; }
+}
+
+function render(snap) {
+  last = snap;
+  const g = snap.glance || {};
+  $("glance").textContent = (g.andon ? "ANDON  " : "") + (g.task ? `${g.task} ${g.step} ${g.title || ""}` : "no active task");
+  $("glance").className = g.andon ? "andon" : "";
+  $("glance").title = (snap.sitrep || []).join("\n");
+  $("sub").textContent = `slot: ${g.slot || "free"} · ${g.needs_you || 0} for you · ${snap.t || ""}` + (cfg.mode === "github" ? " (via GitHub)" : "");
+  steerSrv = snap.steer || [];
+  drawSteer();
+  const list = $("list"); list.innerHTML = "";
+  if (!snap.items || !snap.items.length) list.innerHTML = '<p style="color:#999">Nothing waits on you.</p>';
+  for (const it of snap.items || []) list.appendChild(card(it));
+  const res = (snap.results || []).slice(-3).reverse();
+  if (res.length && cfg.mode === "github") { const p = document.createElement("p"); p.style.color = "#999"; p.style.fontSize = "12px"; p.textContent = "last applied: " + res.map(r => `${r.verb} ${r.ok ? "ok" : "NO"}: ${r.text}`).join(" | "); list.appendChild(p); }
+}
+
+function card(it) {
+  const el = document.createElement("div");
+  el.className = "card" + (it.urgent ? " urgent" : "");
+  el.innerHTML = `<div class="k">${it.kind} · ${it.id}</div><div class="t"></div><pre></pre><div class="btns"></div>`;
+  el.querySelector(".t").textContent = it.text;
+  if (it.body) { el.querySelector("pre").textContent = it.body; el.querySelector(".t").onclick = () => el.classList.toggle("open"); }
+  const bs = el.querySelector(".btns");
+  it.actions.forEach((a, i) => {
+    const b = document.createElement("button");
+    b.textContent = a.label; b.className = i === 0 ? "ok" : (/drop|hold/.test(a.verb) ? "no" : "");
+    b.onclick = () => act(a.verb, a.params.choice === "" ? { ...a.params, choice: prompt(it.text) || "" } : a.params, el);
+    bs.appendChild(b);
+  });
+  // swipe: right = first button, left = the last button when it is a drop/hold, else nothing
+  let x0 = null;
+  el.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+  el.addEventListener("touchmove", e => { if (x0 !== null) el.style.transform = `translateX(${e.touches[0].clientX - x0}px)`; }, { passive: true });
+  el.addEventListener("touchend", e => {
+    const dx = e.changedTouches[0].clientX - x0; x0 = null; el.style.transform = "";
+    const acts = it.actions;
+    if (dx > 90 && acts[0] && acts[0].params.choice !== "") act(acts[0].verb, acts[0].params, el);
+    else if (dx < -90 && acts.length > 1) act(acts[acts.length - 1].verb, acts[acts.length - 1].params, el);
+  });
+  return el;
+}
+
+async function act(verb, params, el) {
+  const c = { verb, params, token: cfg.tok, t: new Date().toISOString(), key: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random()) };
+  try {
+    if (cfg.mode === "github") {
+      const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.json`;
+      const r = await fetch(`https://api.github.com/repos/${cfg.repo}/contents/${cfg.dir || "deck"}/cards/${name}`, {
+        method: "PUT", headers: ghHead(),
+        body: JSON.stringify({ message: "deck phone card", branch: cfg.branch || "deck-state", content: b64(JSON.stringify(c)) }) });
+      if (!r.ok) throw new Error("GitHub " + r.status);
+      toast(`${verb} sent; the PC applies it at its next sync`);
+      if (el) el.style.opacity = .4;
+    } else {
+      const r = await fetch(apiBase() + "/api/card", { method: "POST", headers: { "X-Deck-Control": cfg.tok, "Content-Type": "application/json" }, body: JSON.stringify(c) });
+      const j = await r.json();
+      toast((j.ok ? "" : "NO: ") + j.text + (j.unblock ? "\nunblock: " + j.unblock : "") + (j.undo ? "\n(undo for 10 min)" : ""));
+      if (j.undo) undoOffer(j.cid);
+      load();
+    }
+  } catch (e) { toast("failed: " + e.message); }
+}
+
+function undoOffer(cid) {
+  const t = $("toast"); const b = document.createElement("button"); b.textContent = "Undo"; b.style.marginLeft = "8px";
+  b.onclick = () => act("undo", { id: cid }); t.appendChild(b);
+}
+
+function drawSteer() {
+  const s = $("steer"); s.innerHTML = "";
+  const list = (cfg.presets && cfg.presets.trim()) ? cfg.presets.split("\n").filter(Boolean) : steerSrv;
+  for (const p of list) { const b = document.createElement("button"); b.textContent = p; b.onclick = () => act("tell", { id: "slot", text: p }); s.appendChild(b); }
+}
+
+$("send").onclick = () => { const t = $("words").value.trim(); if (t) { act("words", { text: t }); $("words").value = ""; } };
+$("words").onkeydown = e => { if (e.key === "Enter") $("send").onclick(); };
+$("andon").onclick = () => { if (confirm("Stop every working session?")) act("andon", { text: "stopped from the phone" }); };
+$("mic").onclick = () => {
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!R) { toast("this browser has no speech input; use the keyboard's mic"); return; }
+  const r = new R(); r.lang = navigator.language || "en-US"; r.interimResults = false;
+  r.onresult = e => { $("words").value = e.results[0][0].transcript; toast("heard: " + $("words").value + "\npress Go"); };
+  r.onerror = e => toast("speech: " + e.error); r.start();
+};
+$("gear").onclick = () => {
+  for (const k of ["mode", "tok", "base", "repo", "branch", "dir", "gh", "presets"]) if (cfg[k] !== undefined) $(k).value = cfg[k];
+  $("settings").style.display = "block"; $("list").style.display = "none";
+};
+$("close").onclick = () => { $("settings").style.display = "none"; $("list").style.display = "block"; };
+$("save").onclick = () => {
+  for (const k of ["mode", "tok", "base", "repo", "branch", "dir", "gh", "presets"]) cfg[k] = $(k).value.trim();
+  localStorage.setItem("deck", JSON.stringify(cfg)); $("close").onclick(); load();
+};
+
+function live() {
+  if (cfg.mode === "github" || !cfg.tok || !window.EventSource) { setInterval(load, 20000); return; }
+  const es = new EventSource(apiBase() + "/events?token=" + encodeURIComponent(cfg.tok));
+  es.addEventListener("inbox", e => render(JSON.parse(e.data)));
+  es.onerror = () => { es.close(); setTimeout(live, 5000); };
+}
+if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+load(); live();
+</script>
+</body>
+</html>

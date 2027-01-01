@@ -1,0 +1,7 @@
+about = "Tidy the deck: sessions, queue, notes"
+steps = [
+  "Read the board (deck board)",
+  "Name the sessions that matter (deck name SID LABEL); forget dead ones (deck tidy)",
+  "Approve or drop what waits in the queue",
+  "Pick the next active task (deck start ID)",
+]

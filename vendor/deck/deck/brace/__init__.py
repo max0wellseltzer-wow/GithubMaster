@@ -1,0 +1,1 @@
+"""Spare the model work."""

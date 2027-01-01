@@ -400,10 +400,11 @@ def runs(command: str, name: str) -> bool:
 
 
 def assay_home() -> Path | None:
-    """Assay's command, in the checkout ASSAY_SRC names, else in a folder `assay` beside GithubMaster. None: not there."""
+    """Assay's command, in the checkout ASSAY_SRC names, else in a folder `assay` beside GithubMaster, else the one
+    inside GithubMaster. None: ASSAY_SRC names a folder without it."""
     named = os.environ.get("ASSAY_SRC")
-    tool = (Path(named) if named else GM.parent / "assay") / "assay" / "assay.py"
-    return tool if tool.is_file() else None
+    spots = [Path(named)] if named else [GM.parent / "assay", GM / "vendor" / "assay"]
+    return next((tool for tool in (spot / "assay" / "assay.py" for spot in spots) if tool.is_file()), None)
 
 
 def assay_gate(tool: Path, ws: Path, path: Path, new: bytes) -> str:
@@ -530,7 +531,7 @@ def sync(ws: Path, source_of, root: Path, write: bool = False, every: bool = Fal
     # the copies that differ from GithubMaster's and stay so; one that kept-local.txt names yet is level in its bytes does not
     held = {row["name"]: row for row in [*refused, *(row for row in rows if row["kind"] in LEFT and not row.get("same"))]}
     if todo and not tool:
-        lines.append("not gated by Assay: no checkout (set ASSAY_SRC, or put `assay` beside GithubMaster)")
+        lines.append("not gated by Assay: no checkout (ASSAY_SRC names a folder without it)")
     place = ws / ".claude" / "hooks" / "kept-local.txt"
     old_kept = place.read_bytes() if place.is_file() else None
     before = {row["name"]: (row["path"].read_bytes(), *selftest_of(ws, row["path"], WAIT)) for row in todo}

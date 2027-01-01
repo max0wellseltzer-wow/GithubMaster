@@ -1,0 +1,66 @@
+# What GithubMaster's code needs from outside itself, and what happens without it. One line each: need | what happens.
+# `ghm programs outside` and programsGHM's selftest fail on a need that is not here. Bring a new one inside, give it a
+# fallback, or write here what happens without it. Deck and Assay are inside: vendor/programs.json.
+
+# the owner's other repos: none is needed
+repo assay | the copy beside GithubMaster is used first, else vendor/assay
+repo brain | its skill library is used when it is there, else GithubMaster's own skills (loadout/skills)
+repo Autotrade | an old place of that library, looked at last; the same fallback
+
+# programs of our own, or planted in a test
+program deck | the owner's own on PATH first, else vendor/deck
+program ghm | GithubMaster itself
+program ghm-made-up | a test's invented name
+
+# programs GithubMaster stands on: `ghm ready` names a missing one with its install command (loadout/README.md)
+program git | required
+program python | required
+program python3 | the same program under its other name
+program uv | only installs graphify
+program graphify | code graph pieces are off and say so; fractal and grep still find code
+program rtk | rtk.base is off and says so at session start; the trim pieces still shorten output
+program claude | the pieces that ask a model are off; no guard or check needs one
+program hc | fractal.herdr starts its helper with `claude -p` instead
+program obsidian | obsidian.inbox reads the notes as files
+
+# used when there, with another way when not
+program gh | the piece says it could not ask GitHub
+program node | the page and flow tests skip their run in a browser engine; only bench_design.py needs it
+program npm | only build_page.py, to fetch Pyodide; `--pyodide FOLDER` does without it
+program semgrep | that skill's merge test fails and names the install command
+program code | the workbench opens files another way
+program strace | provenGHM keeps no memory of passed tests, so each runs again
+program cc | the hook helper runs as Python
+program clang | as cc
+program gcc | as cc
+program pwsh | that duel arm is left out
+
+# parts of Windows, macOS or Linux
+program /bin/sh | part of the system
+program bash | part of the system; Git for Windows brings it
+program sh | as bash
+program cmd | part of Windows
+program powershell | part of Windows
+program taskkill | part of Windows
+program tasklist | part of Windows
+program osacompile | part of macOS
+program cp | part of the system
+program env | part of the system
+program grep | part of the system
+program mount | part of Linux
+program pkill | part of Linux and macOS
+program ps | part of Linux and macOS
+program sudo | only when not root
+
+# Python modules: each import sits in a `try`, or in the one tool made for that library
+module anthropic | nightshift fetches it with uv, else names the install command
+module crewai | only the adapter for a CrewAI program, which has it
+module pydantic_ai | only the adapter for a Pydantic AI program, which has it
+module fastembed | skill-maestro ranks by words and says MEANING OFF
+module numpy | as fastembed; nearGHM only rebuilds a table that is committed
+module openpyxl | only check_xlsx.py, which opens spreadsheets with it and says how to install it
+module PIL | the picture tools say how to install it
+module pytest | that skill's own test file
+module tiktoken | the count is estimated from the characters
+module yaml | the workflow file's extra check is skipped
+module session_guard | GithubMaster's own guard.py under the name layout.project installs it with

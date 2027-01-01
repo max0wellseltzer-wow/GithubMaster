@@ -1,0 +1,5 @@
+about = "Pull the newest brain and show what changed"
+where = "any"
+locks = ["brain-repo"]
+cwd = "{brain}"
+steps = ["git pull --ff-only", "git log --oneline -5"]

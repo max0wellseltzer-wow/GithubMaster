@@ -1,0 +1,30 @@
+# command: shells.py contract r.csv
+{
+ "columns": {
+  "id": {
+   "type": "float"
+  },
+  "v": {
+   "type": "str"
+  }
+ },
+ "unique": [],
+ "rules": {},
+ "x-assay": {
+  "mined_at": "a4949e9ea54b254fd689486a24515c8666ea2980",
+  "versions": 5,
+  "laws": {
+   "append_only": 4,
+   "header_stable": 4,
+   "never_loses_a_line": 4,
+   "no_byte_order_mark": 5,
+   "no_conflict_markers": 5,
+   "no_duplicate_rows": 5,
+   "rows_match_header": 5,
+   "utf8": 5
+  },
+  "also_unique": [],
+  "also": {}
+ }
+}
+[exit 0]

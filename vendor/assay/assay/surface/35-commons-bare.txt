@@ -1,0 +1,18 @@
+# command: commons.py
+commons.py: what files of one name or one kind have always kept, across many repositories.
+
+A file with no history has no laws of its own, and a repo read for the first time knows nothing. The commons is the
+answer to both: read many repositories once, and keep, per file name and per kind of file, how many files keep each
+structural law, how often it broke, and how often the break was later undone. A newborn `package.json` or a young
+`.csv` is then judged on day one by what its kind has always done everywhere it was seen.
+
+  python -I -B commons.py build REPO [REPO ...] [--out commons.json]     read the repositories and write the commons
+  python -I -B commons.py show [commons.json]                            the table: law, kind, files keeping it, breaks, undone
+  python -I -B commons.py merge A.json B.json [...] --out commons.json   add commons built elsewhere (counts add)
+
+What leaves a repository is counts only: no path, no content, no commit. A file name is listed only when it was seen in
+MIN_REPOS repositories or more; everything else is counted under its ending alone. Only laws with no column or key in
+their name travel (a column name is the repository's own business). Standard library; reads git, writes one JSON file.
+`families()` turns a commons into the family patterns native.judge_file already understands.
+
+[exit 2]

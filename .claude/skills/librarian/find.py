@@ -23,6 +23,10 @@ CANDIDATES = [os.environ.get("SKILL_LIBRARY", ""), _HERE.parents[3] / "skill-lib
               _HERE.parents[1] if _HERE.parents[1].name == "skill-library" else "",  # this copy lives in skill-library/librarian/ (brain repo, 2026-11-16)
               "C:/Autotrade/skill-library"]
 LIB = next((Path(p) for p in CANDIDATES if p and Path(p).is_dir()), None)
+# No library here (it is the owner's brain repo): search the skills GithubMaster itself holds.
+OWN = [] if LIB else [folder for folder in (_HERE.parents[3] / "loadout", _HERE.parents[1]) if folder.is_dir()]
+if LIB is None and OWN:
+    LIB = _HERE.parents[1]
 if LIB is None:
     sys.exit("find.py: no skill-library found; set SKILL_LIBRARY. Looked in: " + ", ".join(str(p) for p in CANDIDATES if p))
 FOUND = LIB.parent / "skills-extras" / "found"
@@ -44,7 +48,7 @@ def stems(text):
 
 def load_index():
     """One entry per skill. Rebuilt only when a SKILL.md's time stamp or the skill count changes."""
-    paths = list(LIB.glob("*/SKILL.md"))
+    paths = [p for folder in OWN for p in folder.rglob("SKILL.md")] if OWN else list(LIB.glob("*/SKILL.md"))
     cat = FOUND / "catalogue.tsv"
     stamp = [len(paths), max((p.stat().st_mtime for p in paths), default=0), LIB.as_posix(),
              cat.stat().st_mtime if cat.is_file() else 0]
@@ -153,7 +157,10 @@ def main(argv):
     if argv[:1] == ["--name"]:
         path = LIB / argv[1] / "SKILL.md"
         if not path.is_file():
-            hit = [d for d in load_index() if d.get("found") and d["name"] == argv[1]]
+            hit = [d for d in load_index() if (d.get("found") or OWN) and d["name"] == argv[1]]
+            if hit and OWN:
+                print(f"Read and follow {hit[0]['path']}")
+                return 0
             if hit:
                 print(f"[found] Read {hit[0]['path']} (a found skill: reverse engineer it, do not install it)")
                 return 0

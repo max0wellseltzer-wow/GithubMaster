@@ -1,0 +1,56 @@
+about = "Max's brain: memory packs, the map of tools, handoffs, recall"
+folders = ["brain"]
+words = ["memory", "notes", "recall", "remember", "handoff", "map", "pulse", "charter", "ideas", "brain"]
+probe = "map"
+
+[actions.pulse]
+about = "only what needs action now (the session-start vital signs)"
+cmd = "{python} -I -B brain/pulse_brief.py"
+kind = "read"
+words = ["pulse", "vital", "signs", "action", "needs", "attention", "now"]
+
+[actions.map]
+about = "the brain's map of tools is short and every path on it exists"
+cmd = "{python} -I -B brain/map_check.py"
+kind = "read"
+words = ["map", "paths", "exist", "tools"]
+
+[actions.ask]
+about = "find where the brain says something: file:line or NOT IN THE BRAIN"
+cmd = "{python} -I brain/ask.py {args}"
+kind = "read"
+args = "WORDS"
+timeout = 120
+words = ["ask", "where", "says", "find", "search", "look"]
+
+[actions.find]
+about = "find a memory in a fractal pack (brain-core, handoffs, skills)"
+cmd = "{python} fractal-memory/fz.py find fractal-memory/packs/brain-core.fzm {args}"
+kind = "read"
+args = "WORDS"
+words = ["memory", "remember", "recall", "pack", "core", "fractal"]
+
+[actions.core]
+about = "the brain's core memory, the lines every session starts from"
+cmd = "{python} fractal-memory/fz.py peek fractal-memory/packs/brain-core.fzm"
+kind = "read"
+words = ["core", "memory", "start", "peek"]
+
+[actions.handoffs]
+about = "the handoff brief: open items for Max, lessons, the baton"
+cmd = "{python} brain/handoff.py brief"
+kind = "read"
+words = ["handoff", "handoffs", "baton", "lessons", "brief", "left"]
+
+[actions.test]
+about = "the brain's own tests of its tools"
+cmd = "{python} -I -B brain/test_brain_uses.py"
+kind = "test"
+timeout = 300
+words = ["test", "tests", "check"]
+
+[actions.pull]
+about = "pull the newest brain from GitHub"
+cmd = "git pull --ff-only"
+kind = "net"
+words = ["pull", "update", "newest", "sync"]

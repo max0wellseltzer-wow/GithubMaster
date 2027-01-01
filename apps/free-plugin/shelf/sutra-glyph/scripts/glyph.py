@@ -4,8 +4,11 @@ Best: first restructure repetitive records into a table with a header legend (lo
 Usage: python3 glyph.py input.txt [--px 13] [--out dir]   (monospace; width shrinks to fit the longest line)
 Tested: table 13px 513x1036 = 703 tokens, 25/25 facts (5.7x proxy, 8.8x real); prose 8px full page 25/25 (2.6x).
 Fails: > ~2.5 text tokens per image token, fonts <= 7px, cropped-short canvases."""
-import argparse, os, textwrap
-from PIL import Image, ImageDraw, ImageFont
+import argparse, os, sys, textwrap
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError:
+    sys.exit("glyph needs Pillow to draw: python -m pip install pillow. Until then, read the text file itself.")
 ap=argparse.ArgumentParser(); ap.add_argument("src"); ap.add_argument("--px",type=int,default=13); ap.add_argument("--out",default="glyph_out")
 ap.add_argument("--grid",action="store_true",help="input is csv: header row + label column; renders the tested number grid")
 a=ap.parse_args()

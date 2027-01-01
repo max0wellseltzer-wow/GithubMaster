@@ -1,0 +1,50 @@
+about = "Ember: Forge's shadow twin (pieces that only offer) and its exam bench: fair exams, mined exams, race verdicts"
+folders = ["ember"]
+words = ["ember", "exam", "exams", "fair", "race", "racing", "quarry", "receipt"]
+probe = "selftest"
+
+[actions.selftest]
+about = "every Ember piece's own examples: pieces, examples, failures on one line"
+cmd = "{python} -B -m ember selftest"
+kind = "test"
+words = ["selftest", "examples", "piece", "pieces"]
+
+[actions.test]
+about = "Ember's own tests (unittest, under a minute)"
+cmd = "{python} -B -m unittest discover -s tests -q"
+kind = "test"
+timeout = 600
+words = ["tests", "test", "unittest"]
+
+[actions.keeper]
+about = "is an exam fair before racing (fixture fails, reference passes), and how many planted bugs its check catches: EXAM (an exam.toml: absolute path, or relative to Ember's folder). Runs the exam's own shell commands, the check once per planted bug"
+cmd = "{python} -B -m ember keeper {args}"
+kind = "heavy"
+args = "EXAM"
+flags = []
+timeout = 900
+words = ["keeper", "fair", "exam", "before", "racing", "fixture", "reference"]
+
+[actions.verdict]
+about = "judge a race by the receipt rule, each arm against the baseline: right answers, cost per right answer (RESULTS: a results.jsonl, absolute path) [--baseline ARM]"
+cmd = "{python} -B -m ember verdict {args}"
+kind = "read"
+args = "RESULTS"
+flags = ["--baseline"]
+words = ["verdict", "judge", "results", "receipt", "arm", "arms", "baseline"]
+
+[actions.quarry]
+about = "mine a git repo's history into exams, proven fair or kept with the fault: REPO [--limit N] (REPO: absolute path); writes REPO/.ember/quarry/ unless --out DIR"
+cmd = "{python} -B -m ember quarry {args}"
+kind = "heavy"
+args = "REPO"
+flags = ["--limit", "--src", "--out", "--timeout", "--no-teeth", "--teeth-cap"]
+needs = ["ember/quarry.py"]
+timeout = 7200
+words = ["quarry", "mine", "history", "exams"]
+
+[actions.mirror]
+about = "the mirror table GithubMaster -> Forge -> Ember: what each Ember piece reflects"
+cmd = "{python} -B -m ember mirror"
+kind = "read"
+words = ["mirror", "mirrors", "reflects", "reflection", "twin", "shadow"]

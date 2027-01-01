@@ -1,0 +1,4 @@
+about = "When the active task's last step is ticked: mark it done and start the next open task"
+on = ["all_steps_done"]
+deck = ["done {tid} every step ticked", "start next"]
+enabled = false

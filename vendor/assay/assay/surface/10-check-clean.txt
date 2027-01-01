@@ -1,0 +1,3 @@
+# command: assay.py check
+check: 10 files differ from the mined commit a4949e9e; 0 laws name them; 0 now give a different answer
+[exit 0]

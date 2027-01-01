@@ -55,6 +55,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm rhythm [<repo>] [--days 30]  commits against session tokens by hour of day: when work is cheap (rhythmGHM)
     ghm upstream <repo> [--write]    its hook copies brought level with GithubMaster's in one checked sync, each
                                      ruling in kept-local.txt kept; without --write, only what it would do (upstreamGHM)
+    ghm programs [run|install <name>] Deck and Assay from inside GHM, and what else the pieces run (programsGHM)
     ghm gauntlet <repo>... [--quick] its hooks run on a copy under the PC's conditions (cp1252, Windows paths, a space
                                      in the path, CRLF, many at once, killed part way, python3) (gauntletGHM)
     ghm sync [--json|--compare F]    GHM and Deck versions and branches across this machine's clones, read-only (a clone only)
@@ -128,7 +129,7 @@ __version__ = "0.1.0"
 LOADOUT = Path(__file__).resolve().parent
 SOURCE = LOADOUT.parent                           # the tree this file is in: a clone, or the package's copy
 DATA = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster")
-CARRIED = ("loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md", "CONTRACT.md")   # what the package carries
+CARRIED = ("loadout", "vendor", "workshop/bench", "workshop/maps", "apps/ui", "README.md", "CONTRACT.md")   # what the package carries
 KINDS = {"prototype": "starts/prototype/prototype.base/prototype.py", "seed": "starts/seed/seed.base/seed.py",
          "project": "starts/project/project.base/new_project.py"}
 SERVED = {"apply", "plan", "doctor", "ready", "new", "track", "untrack", "usage", "update",     # what the dashboard may run
@@ -1710,7 +1711,7 @@ def main(argv: list | None = None) -> int:
                "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "baton": "batonGHM.py", "latest": "latestGHM.py",
                "blocked": "blockedGHM.py", "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
                "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py", "upstream": "upstreamGHM.py",
-               "gauntlet": "gauntletGHM.py",
+               "gauntlet": "gauntletGHM.py", "programs": "programsGHM.py",
                "hands": "kits/reflex/route/route.hands/route_hands.py",
                "context": BOARD_TOOL, "cpu": "kits/limit/run/run.cpu/run_cpu.py", "agents": "kits/mirror/mirror/mirror.agents/mirror_agents.py"}
     if word in ("do", "moments"):

@@ -1,0 +1,16 @@
+# command: assay.py run
+assay: 0 distinct commands, 5 snapshots 2026-01-01..2026-01-05, shell /bin/sh
+assay: bred 7 candidate laws for the 2 most-edited text files (cap 300; a file needs 3 or more edits)
+  snapshot 1/5 2026-01-01 cf907850: ran 7 new, {secs}
+  snapshot 2/5 2026-01-02 7889726c: ran 7 new, {secs}
+  snapshot 3/5 2026-01-03 92864ae9: ran 7 new, {secs}
+  snapshot 4/5 2026-01-04 740126b2: ran 7 new, {secs}
+  snapshot 5/5 2026-01-05 a4949e9e: ran 7 new, {secs}
+  pinned 0 moves to commits
+  0 ratchets, 0 slips pinned
+  prefix law: 1 record files with 3+ edits
+native: 2 files, 12 laws, 0 breaks, 0 of laws held 3+
+standing laws {'total': 7, 'calibrated': 7, 'reproduce_live': 7, 'machine_bound': 0}
+classes {'INVARIANT': 7}; pinned 0; laws 0; behaviours 6/7; flaky 0/5
+wrote {repo}/.assay/ASSAY.md
+[exit 0]

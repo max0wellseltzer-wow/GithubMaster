@@ -1,0 +1,3 @@
+# command: assay.py explain r.csv
+3 probes match 'r.csv': bred:ends-with-newline:r.csv, bred:first-line:r.csv, bred:no-duplicate-lines:r.csv
+[exit 2]

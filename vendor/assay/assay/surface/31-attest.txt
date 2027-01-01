@@ -1,0 +1,12 @@
+# command: shells.py attest
+# Append-only attestation: repo at a4949e9ea54b
+
+For each record file, whether every version in git only appended to the version before it (first-parent history).
+5 commits read. 1 of 1 record files were append-only at every version; 0 were not.
+
+| file | versions | append-only at every version | commits that changed earlier bytes |
+|---|---|---|---|
+| `r.csv` | 5 | yes |  |
+
+sha256 of this attestation (the JSON form, without this field): `89e5f69db82b5fe135ecc379863c6b8f92efc76c9b69fd1f3ba6024a8866dce0`
+[exit 0]

@@ -1,11 +1,12 @@
 """budget.deck: wire a repo to Deck, Max's program that runs many Claude sessions at once (desktop and cloud).
 
-Deck is its own program (repo max0wellseltzer-wow/deck), not shipped here. This piece only asks it to install its
+Deck ships with GithubMaster (vendor/deck, kept level with its own repo by `ghm programs sync deck`). A PC with
+no `deck` command gets one that runs that copy. This piece asks Deck to install its
 hooks and MCP tools into a repo: `deck install <repo>`. What Deck then does (one deep-work slot, instructions given
 mid-response, bloated sessions retired into fresh ones, the library) is in Deck's README.
 
-Why a thin piece: Max, 2026-12-05: "it already is a program on my computer"; GithubMaster ships files and hooks,
-not programs (loadout/README.md). Measured: nothing here; Deck's own tests are its proof.
+Why a thin piece: Max, 2026-12-05: "it already is a program on my computer". Since 2027-01-01 Deck is
+also a part of GithubMaster (Max). Measured: nothing here; Deck's own tests are its proof.
 Installing also retires the old budget_deck.py (the deck that lived in this repo): its hooks leave the repo's settings,
 the copy in the repo's .claude/hooks becomes the pass-through beside this file, and its server (budget_deck.py serve)
 is stopped.
@@ -59,11 +60,13 @@ def retire_old(repo: Path) -> None:
 
 
 def install(repo: Path) -> None:
-    deck = shutil.which("deck")
-    if not deck:
-        raise SystemExit("REFUSED: budget.deck needs deck installed first: the deck program on PATH. Install it from the deck repo "
-                         "(Install-Deck.bat on Windows); see loadout/README.md.")
-    p = subprocess.run([deck, "install", str(Path(repo).resolve())], capture_output=True, text=True)
+    import programsGHM
+    if not shutil.which("deck"):                       # hooks and a person both type `deck`: give them GHM's own copy
+        code, said = programsGHM.install("deck")
+        print(said)
+        if code:
+            raise SystemExit(f"REFUSED: budget.deck needs deck: {said}")
+    p = subprocess.run([*programsGHM.command("deck"), "install", str(Path(repo).resolve())], capture_output=True, text=True)
     if p.returncode:
         raise SystemExit(f"REFUSED: deck install said: {(p.stdout + p.stderr).strip()[-400:]}")
     print(p.stdout.strip())

@@ -1,0 +1,3 @@
+# command: assay.py explain first-line
+NO RUN: {repo}/.assay/timeline.json is missing; run `assay.py run` first
+[exit 1]

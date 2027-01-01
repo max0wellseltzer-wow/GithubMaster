@@ -1,0 +1,5 @@
+about = "Write Deck's projects, tasks, notes, decisions and log as an Obsidian vault in DECK_HOME/vault"
+where = "any"
+locks = ["deck-vault"]
+cwd = "{deck}"
+steps = ["\"{python}\" -m deck vault export"]

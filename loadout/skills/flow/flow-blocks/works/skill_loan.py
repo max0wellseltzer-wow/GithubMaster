@@ -13,21 +13,31 @@ unless it earned its place in the listing every session pays for.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
+import sys
 from pathlib import Path
 
-from workkit import SKILLS, Bench, Job, broken, done, hollow, main, tail
+from workkit import GHM, SKILLS, Bench, Job, broken, done, hollow, main, tail
 
 LOANS = ".claude/skill-loans.json"
 ASKING = set("borrow lend loan skill skills library brain shelf find use used using give gives back return help helps can could please want need good best nice right "
              "the that this and for with from into here there one some someone was were not out our your have has when then else about which already ready made".split())
 
 
+HOMES = [GHM, *Path(__file__).resolve().parents]           # where GithubMaster may be
+
+
 def library(job: Job) -> Path:
     for folder in filter(None, (job.vars.get("brain", ""), (job.repo.parent / "brain").as_posix(), "C:/brain")):
         if (Path(folder) / "skill-library").is_dir():
             return Path(folder) / "skill-library"
+    tools = next((up / "loadout" for up in HOMES if (up / "loadout" / "programsGHM.py").is_file()), None)
+    if tools:                                             # no big library on this computer: GithubMaster's own skills
+        sys.path.insert(0, str(tools))
+        import programsGHM
+        return programsGHM.own_skills()
     broken("no brain clone with a skill-library: --set brain=<folder>")
 
 
@@ -165,7 +175,12 @@ def selftest() -> int:
     b.expect("a use that shows", settle, "kept", "owner's call")
     b.job.vars["brain"] = (b.top / "nowhere").as_posix()
     shutil.rmtree(b.top / "brain")
-    b.expect("no library", shortlist, "", "no brain clone")
+    was, os.environ["GHM_DATA"] = os.environ.get("GHM_DATA"), (b.top / "data").as_posix()
+    b.expect("no library: GithubMaster's own skills answer", shortlist, "done", "candidates")
+    os.environ.pop("GHM_DATA") if was is None else os.environ.update(GHM_DATA=was)
+    homes, HOMES[:] = HOMES[:], []
+    b.expect("no library anywhere", shortlist, "", "no brain clone")
+    HOMES[:] = homes
     return b.end()
 
 

@@ -1,0 +1,53 @@
+{
+  "deck": {
+    "repo": "max0wellseltzer-wow/deck",
+    "take": [
+      "deck",
+      "plugin",
+      "plugins",
+      "pyproject.toml",
+      "README.md",
+      "docs",
+      "install-deck.sh",
+      "Install-Deck.bat"
+    ],
+    "leave": [],
+    "start": "deck/__main__.py",
+    "tests": [
+      "-B",
+      "tests/parallel.py"
+    ],
+    "try": [
+      "help"
+    ],
+    "says": "deck",
+    "commit": "d9ca53b6c8d362dee88a4c53af14c9a73656a80b",
+    "digest": "9121bcd2341ff00e"
+  },
+  "assay": {
+    "repo": "max0wellseltzer-wow/assay",
+    "take": [
+      "assay",
+      "README.md",
+      "CONTRACT.md"
+    ],
+    "leave": [
+      "assay/EVIDENCE.md",
+      "assay/COPIES_DATA.md",
+      "assay/CRUCIBLE_DATA.md",
+      "assay/PREREG.md"
+    ],
+    "start": "assay/assay.py",
+    "tests": [
+      "-I",
+      "-B",
+      "assay/test_assay.py"
+    ],
+    "try": [
+      "--help"
+    ],
+    "says": "keep",
+    "commit": "3b77bf9b1299ea0bae580c4067b8c124cc7b8340",
+    "digest": "db241de2404de19b"
+  }
+}

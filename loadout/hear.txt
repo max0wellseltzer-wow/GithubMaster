@@ -26,6 +26,7 @@ say | ghm agents | rules for codex, cursor, gemini, AGENTS.md
 say | ghm preset | choose a profile, change mode, switch configuration, start every session with a preset, apply to all sessions, default
 say | ghm fit | which stack should I use, what suits my repo, recommend, best setup for this project, best settings for me, best stack, savings stack, using the best settings, weekly usage
 say | ghm ready | install missing programs, dependencies, command not found
+say | ghm programs | what other programs does this need, does it work without deck, run deck without installing it, run assay
 say | ghm update | upgrade, newest version, latest, bring up to date
 say | ghm latest | am I on the newest version, out of date
 say | ghm serve | dashboard, web page, open on my phone, browser

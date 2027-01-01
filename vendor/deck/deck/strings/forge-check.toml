@@ -1,0 +1,5 @@
+about = "Run Forge's own tests"
+where = "any"
+locks = ["forge-repo"]
+cwd = "{forge}"
+steps = ["\"{python}\" -m unittest discover -s tests -q"]

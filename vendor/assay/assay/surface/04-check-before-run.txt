@@ -1,0 +1,3 @@
+# command: assay.py check --brief
+NO LAWS: {repo}/.assay/laws.json is missing; run `assay.py run` first
+[exit 1]

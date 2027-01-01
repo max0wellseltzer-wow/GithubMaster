@@ -16,7 +16,7 @@ from pathlib import Path
 def forward(args: list) -> int:
     deck = shutil.which("deck")
     if not deck:
-        print("deck is not installed: install it from the deck repo (Install-Deck.bat on Windows)")
+        print("deck is not installed: `ghm programs install deck` puts it there")
         return 1
     return subprocess.call([deck, *(["slot", *args[1:]] if args[:1] == ["status"] else args or ["slot"])])
 

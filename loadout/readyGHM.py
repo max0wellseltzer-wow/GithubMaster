@@ -4,7 +4,8 @@
     python <GithubMaster>/loadout/readyGHM.py <repo> --install-tools    installs what is missing, then says what still is
     python <GithubMaster>/loadout/readyGHM.py --start <repo>            the SessionStart hook: silent while all is ready
 
-A piece is files and hooks; the program it runs is not GithubMaster's to ship (rtk, graphify, Obsidian...).
+A piece is files and hooks; the program it runs is not always GithubMaster's to ship (rtk, graphify,
+Obsidian...); the ones it does ship, Deck and Assay, are in vendor/ (programsGHM.py).
 The programs, the pieces that need each and the commands that install them are one table, loadout/README.md.
 Until 2026-11-20 a missing one was told only by the piece itself: rtk.base refused, graphify.base crashed,
 obsidian.base said nothing. Now every stack and preset is checked against PROGRAMS before its first piece
@@ -170,7 +171,7 @@ def shout(gaps: dict, where: str) -> None:
 def command(name: str) -> list[str]:
     """A program's install command as words, winget's questions answered in advance and `pkg` made this Linux's
     own package manager (with sudo when not root). [] when there is none."""
-    words = shlex.split(PROGRAMS[name][0] or "")
+    words = shlex.split((PROGRAMS[name][0] or "").replace("{{GHM}}", G.parent.as_posix()))
     if words[:1] == ["pkg"]:
         manager = next(((tool, flags) for tool, flags in MANAGERS if shutil.which(tool)), None)
         if not manager:

@@ -1,0 +1,131 @@
+about = "GithubMaster: pieces that set up Claude workspaces (guards, checks, stacks) and the ghm command"
+folders = ["GithubMaster", "githubmaster"]
+names = ["githubmaster", "ghm", "gm"]
+words = ["workspace", "workspaces", "guards", "stack", "stacks", "pieces", "setup", "ghm", "doctor", "githubmaster"]
+probe = "version"
+
+[actions.version]
+about = "the ghm version"
+cmd = "{python} -B loadout/ghmGHM.py version"
+kind = "read"
+words = ["version"]
+
+[actions.doctor]
+about = "is a workspace alive: faults in its Claude setup (FOLDER, default the deck folder)"
+cmd = "{python} -B loadout/ghmGHM.py doctor {args}"
+kind = "read"
+args = "[FOLDER]"
+default_args = "{deck}"
+words = ["doctor", "alive", "faults", "healthy", "health", "broken", "setup"]
+
+[actions.list]
+about = "every workspace ghm tracks"
+cmd = "{python} -B loadout/ghmGHM.py list"
+kind = "read"
+words = ["tracked", "workspaces", "list"]
+
+[actions.status]
+about = "ghm's status as one JSON document"
+cmd = "{python} -B loadout/ghmGHM.py api status"
+kind = "read"
+words = ["status", "json"]
+
+[actions.stacks]
+about = "the named stacks of pieces, as JSON"
+cmd = "{python} -B loadout/ghmGHM.py api stacks"
+kind = "read"
+words = ["stacks", "stack", "pieces"]
+
+[actions.clinic]
+about = "one line per clinician: where a workspace's sessions go wrong (FOLDER); exit 1 means findings, 2 a clinician broke"
+cmd = "{python} -B loadout/ghmGHM.py clinic {args}"
+kind = "read"
+args = "[FOLDER]"
+default_args = "{deck}"
+words = ["clinic", "clinician", "sessions", "wrong", "leak"]
+
+[actions.checkup]
+about = "GithubMaster's own checkup: must print 0 faults before a change lands"
+cmd = "{python} -B workshop/bench/checkupGHM.py"
+kind = "test"
+timeout = 600
+words = ["checkup", "test", "tests", "faults", "bench"]
+
+# The two long proofs time their own checks (a selftest that runs slow counts as a fault), so they are heavy:
+# each waits for the one heavy-job lock and answers busy while another long job runs.
+[actions.verify]
+about = "the whole proof a GithubMaster change needs before it is done: gate, checkup and surface in one run; must print VERIFY OK. Timed checks, so it waits its turn"
+cmd = "{python} -B workshop/bench/verifyGHM.py"
+kind = "heavy"
+timeout = 1200
+words = ["verify"]
+
+[actions.selftests]
+about = "every GithubMaster piece's own selftest in one run; must print SELFTESTS OK. Timed checks, so it waits its turn"
+cmd = "{python} -B workshop/bench/benchGHM.py --selftests"
+kind = "heavy"
+timeout = 1800
+words = ["selftests"]
+
+[actions.apply]
+about = "install a stack of pieces into a workspace: FOLDER [STACK] (writes the workspace's .claude/)"
+cmd = "{python} -B loadout/ghmGHM.py apply {args}"
+kind = "write"
+args = "FOLDER [STACK]"
+words = ["apply", "install", "stack"]
+
+[actions.serve]
+about = "the GithubMaster dashboard in a browser (stays running)"
+cmd = "{python} -B loadout/ghmGHM.py serve"
+kind = "service"
+words = ["dashboard", "serve", "server", "browser"]
+
+# Below: the rest of GithubMaster's read-only surface (its CONTRACT.md), so a session asks ghm through Deck too.
+
+[actions.contract]
+about = "GithubMaster's CONTRACT.md: every ghm command, what goes in and what comes out (read it before using ghm)"
+cmd = "{python} -B loadout/ghmGHM.py contract"
+kind = "read"
+words = ["contract", "commands", "surface", "promise"]
+
+[actions.plan]
+about = "the pieces a stack would install in a workspace, one line each; installs nothing: FOLDER STACK"
+cmd = "{python} -B loadout/ghmGHM.py plan {args}"
+kind = "read"
+args = "FOLDER STACK"
+words = ["plan", "pieces", "would"]
+
+[actions.usage]
+about = "what a workspace's Claude sessions spent, from their transcripts (FOLDER, default the deck folder)"
+cmd = "{python} -B loadout/ghmGHM.py usage {args}"
+kind = "read"
+args = "[FOLDER]"
+default_args = "{deck}"
+words = ["usage", "spent", "tokens", "cost", "transcripts"]
+
+[actions.pulse]
+about = "where the last session in a workspace spent more than its sessions usually do (FOLDER)"
+cmd = "{python} -B loadout/ghmGHM.py pulse {args}"
+kind = "read"
+args = "[FOLDER]"
+default_args = "{deck}"
+words = ["pulse", "leak", "last", "session"]
+
+[actions.buttons]
+about = "ghm's buttons (chains): each one's name, label and steps"
+cmd = "{python} -B loadout/ghmGHM.py chain list"
+kind = "read"
+words = ["buttons", "chains", "chain"]
+
+[actions.presets]
+about = "every ghm preset, one line each: its pieces and what it is for"
+cmd = "{python} -B loadout/ghmGHM.py preset list"
+kind = "read"
+words = ["presets", "preset", "ways"]
+
+[actions.surface]
+about = "proves ghm's CONTRACT.md word for word in a throwaway sandbox: must print SURFACE HOLDS"
+cmd = "{python} -B workshop/bench/surfaceGHM.py"
+kind = "test"
+timeout = 600
+words = ["surface", "contract", "proof", "holds"]

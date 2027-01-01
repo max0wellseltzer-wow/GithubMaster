@@ -1,0 +1,3 @@
+# command: assay.py keep log.csv {sandbox}/in/v1.csv --label one
+FIRST log.csv
+[exit 0]

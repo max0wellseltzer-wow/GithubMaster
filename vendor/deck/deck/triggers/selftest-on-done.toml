@@ -1,0 +1,5 @@
+about = "When a task in the deck project is done, run Deck's own tests"
+on = ["task_done"]
+when = { project = "deck" }
+run = "deck-selftest"
+enabled = false

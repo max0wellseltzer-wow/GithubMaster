@@ -1,0 +1,4 @@
+# command: assay.py
+usage: assay.py [-h] {run,laws,check,diff,ack,keep,mend,break,kept,explain,selftest} ...
+assay.py: error: the following arguments are required: command
+[exit 2]

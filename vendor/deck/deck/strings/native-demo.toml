@@ -1,0 +1,8 @@
+about = "Compile and run the Rust and C++ examples (second run uses the cached builds)"
+where = "any"
+locks = ["native-build"]
+cwd = "{deck}/examples"
+steps = [
+  { rust = "hello.rs", args = "deck" },
+  { cpp = "hello.cpp", args = "deck" },
+]

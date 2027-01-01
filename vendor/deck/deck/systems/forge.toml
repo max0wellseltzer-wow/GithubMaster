@@ -1,0 +1,58 @@
+about = "Forge: small measured pieces for Claude Code workspaces, each with its own examples, and the proofs they hold"
+folders = ["forge"]
+words = ["forge", "examples", "proofs", "bugs", "teeth"]
+probe = "selftest"
+
+[actions.selftest]
+about = "every Forge piece's own examples, one line per piece"
+cmd = "{python} -B -m forge selftest"
+kind = "test"
+words = ["selftest", "examples", "piece", "pieces"]
+
+[actions.prove]
+about = "the 7 proofs on Forge itself, selftest to catalog, one line each: must end 7/7 proofs hold"
+cmd = "{python} -B -m forge prove"
+kind = "test"
+timeout = 600
+words = ["proofs", "seven", "heptagon", "hold"]
+
+[actions.list]
+about = "Forge's pieces, one line each; WHAT is pieces (default), stacks or workspaces"
+cmd = "{python} -B -m forge list {args}"
+kind = "read"
+args = "[WHAT]"
+flags = []
+words = ["list"]
+
+[actions.doctor]
+about = "is Forge whole in a workspace: files, hooks, piece examples, start-hook cache (FOLDER: absolute path); exit 1 means faults. Running the start hook can add a line to FOLDER/.forge/calls.jsonl"
+cmd = "{python} -B -m forge doctor {args}"
+kind = "read"
+args = "FOLDER"
+flags = []
+words = ["doctor", "whole", "applied"]
+
+[actions.usage]
+about = "token totals from the meter stack's ledger in a workspace (FOLDER: absolute path); exit 1 when it has no ledger rows"
+cmd = "{python} -B -m forge usage {args}"
+kind = "read"
+args = "FOLDER"
+flags = []
+words = ["totals", "ledger", "meter"]
+
+[actions.teeth]
+about = "how many planted bugs a folder's own check command catches, in a temp copy: FOLDER --check CMD [--cap N] [--json]. FOLDER: absolute path. CMD is run as a shell command, once per planted bug"
+cmd = "{python} -B -m forge teeth {args}"
+kind = "heavy"
+args = "FOLDER --check CMD"
+flags = ["--check", "--cap", "--files", "--timeout", "--json"]
+needs = ["forge/teeth.py"]
+timeout = 3600
+words = ["teeth", "planted", "bugs", "catch", "catches", "caught", "survivors"]
+
+[actions.test]
+about = "Forge's own tests (unittest, under a minute)"
+cmd = "{python} -B -m unittest discover -s tests -q"
+kind = "test"
+timeout = 600
+words = ["tests", "test", "unittest"]

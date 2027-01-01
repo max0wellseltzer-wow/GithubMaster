@@ -1,0 +1,41 @@
+about = "assay: learns what each file has always kept true from git history and says when a change breaks it"
+folders = ["assay"]
+words = ["laws", "law", "breaks", "broke", "history", "invariant", "assay", "commit", "kept"]
+probe = "selftest"
+
+[actions.check]
+about = "did the uncommitted work in a repo break a law (REPO, default the deck folder); one line"
+cmd = "{python} -I -B assay/assay.py check --brief --repo {args}"
+kind = "read"
+args = "[REPO]"
+default_args = "{deck}"
+words = ["check", "broke", "break", "uncommitted", "change", "laws"]
+
+[actions.laws]
+about = "the laws that name a file: read them before editing it (PATH --repo REPO)"
+cmd = "{python} -I -B assay/assay.py laws {args}"
+kind = "read"
+args = "PATH"
+words = ["laws", "file", "before", "editing", "edit", "rules", "kept"]
+
+[actions.selftest]
+about = "planted worlds: every class of law found in a throwaway repo"
+cmd = "{python} -I -B assay/assay.py selftest"
+kind = "test"
+timeout = 300
+words = ["selftest", "planted", "test"]
+
+[actions.test]
+about = "assay's own tests: ASSAY TESTS PASS"
+cmd = "{python} -I -B assay/test_assay.py"
+kind = "heavy"
+timeout = 1200
+words = ["test", "tests"]
+
+[actions.run]
+about = "mine a repo's history and write its laws (REPO); the heavy one, one at a time"
+cmd = "{python} -I -B assay/assay.py run --repo {args}"
+kind = "heavy"
+args = "REPO"
+timeout = 3600
+words = ["mine", "learn", "history", "run"]

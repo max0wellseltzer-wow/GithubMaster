@@ -1,0 +1,3 @@
+# command: pack.py --check
+PLUGIN OK: 8 files match assay/
+[exit 0]
