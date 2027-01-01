@@ -1,0 +1,1 @@
+link:loadout/kits/remember/keel/keel.os/* | workshop/bench/coreGHM.py: CORE FAILED: 1 faults | python -B workshop/bench/coreGHM.py --selftest | gate 2027-01-01

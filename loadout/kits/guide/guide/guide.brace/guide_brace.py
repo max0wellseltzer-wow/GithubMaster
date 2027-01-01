@@ -27,6 +27,7 @@ fractal-memory `fz.py brace` and prompt_brace.py (the match rule is theirs), wit
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -95,6 +96,8 @@ def reply(ev: dict) -> dict | None:
 
 
 def selftest() -> int:
+    # no project of the session's: with one named, `--list` and a task's lookup read that project's braces
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)
     top = kit.sandbox()
     folder = top / ".claude" / "braces"
     ev = lambda prompt: {"hook_event_name": "UserPromptSubmit", "cwd": str(top), "prompt": prompt}  # noqa: E731

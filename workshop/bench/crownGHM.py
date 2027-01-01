@@ -73,13 +73,18 @@ HOW = {"ghm": "python3 -B workshop/bench/benchGHM.py --exam . --questions <sheet
 
 # ---- units: (panel, arm, task, score 0..1, cost $) -------------------------------------------------------------
 
-def usage_units() -> list[tuple]:
+def usage_units(rows: list[dict] | None = None) -> list[tuple]:
     import x22GHM
     out = []
-    rows = x22GHM.usage_file_rows()
+    rows = x22GHM.usage_file_rows() if rows is None else rows
     for panel, (sheet, model) in USAGE_PANELS.items():
-        mine = [r for r in rows if str(r.get("sheet", "")).split(" ")[0] == sheet and r.get("model") == model]
-        for run in x22GHM.runs_of(mine):
+        mine: dict = {}
+        for r in rows:          # an arm at a time: two arms' sessions that end together are not each other's steps
+            if str(r.get("sheet", "")).split(" ")[0] == sheet and r.get("model") == model:
+                mine.setdefault(r.get("arm"), []).append(r)
+        for run in (run for arm in mine.values() for run in x22GHM.runs_of(arm)):
+            if x22GHM.api_cut(run):
+                continue
             cost = x22GHM.run_cost(run)
             if cost > 0:
                 out.append((panel, run[0].get("arm"), "", float(x22GHM.run_right(run)), cost))
@@ -353,6 +358,9 @@ def selftest() -> bool:
               "tripled at more cost is not": "NOT TRIPLED" in tripled("x", trip(40, 0, cost=1.5), draws=200)[1][0],
               "a panel nobody can improve on is no proof": tripled("x", trip(40, 0, bare=0), draws=200)[0] is False,
               "a panel the arm never ran is told, with its command": "NOT ENOUGH RUNS" in tripled("x", trip(0, 0), draws=200)[1][0],
+              "a session the API cut short is no loss": [u[3] for u in usage_units(
+                  [{"t": f"2027-01-01T04:40:{s}", "arm": "x", "model": "haiku", "sheet": "hard-cloud-exam.toml a", "phase": n, "verdict": "RIGHT",
+                    "cost_list_usd": 0.1, "stop": "api_error" if s == "50" and n == 3 else "completed"} for s in ("50", "55") for n in (1, 2, 3)])] == [1.0],
               "paired by task when tasks are shared": any(t[6] is True for t in v["table"] if t[1] == "ind:tbench")}
     bad = [k for k, ok in checks.items() if not ok]
     print("crownGHM selftest:", "ok" if not bad else "FAIL " + "; ".join(bad))

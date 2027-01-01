@@ -1,7 +1,12 @@
 # command: ghm baton list
 improve    GHM is checked, its worst finding is fixed and proved here and on GitHub's machines, and you decide.
 heal       The doctor looks at a workspace, a repair is planned, you say yes, and it is mended by tool or by hand until the doctor is quiet.
+origins    A workspace is held against a fresh install of what it records, and you say which differences stay.
 promise    Every promise in CONTRACT.md is held against the saved output that should show it, until none is loose.
 dock       A stranger's installer runs in a copy with a throwaway home. If it reaches outside, it is turned away unasked.
 cut        Taking a piece out needs two yeses from you with a full day between them, and either no keeps it in.
+appeal     Where the list kept by hand and the bench's own rows disagree about a piece, the rows win unless you object.
+league     GHM's own forecasts are scored, left alone for a week and scored again, to see who is learning.
+shelf      A tested piece that no stack uses gets one week in a workspace, then you keep it or put it back.
+brake      After a merge the default branch is watched. A red check is traced, and you decide what goes back out.
 [exit 0]

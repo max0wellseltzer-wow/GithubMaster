@@ -1,0 +1,3 @@
+# command: ghm baton waiting --ws {ws}
+WAITING: 0 jobs, 0 for the owner's word
+[exit 0]

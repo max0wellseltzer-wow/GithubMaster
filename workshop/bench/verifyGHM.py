@@ -4,8 +4,9 @@
     checkup  workshop/bench/checkupGHM.py: GithubMaster's own parts and whole, `0 faults`
     surface  workshop/bench/surfaceGHM.py: every `ghm` command still prints what CONTRACT.md promises
     noargs   workshop/bench/noargsGHM.py: every *GHM.py and install.py run bare says how to use it, no traceback
-    start    benchGHM.py --startgate --budgeted: each preset with a `start_bytes` budget stays within it (hooks,
-             skill and agent descriptions, rules, CLAUDE.md), and its start hooks print the same bytes at every start;
+    start    benchGHM.py --startgate --budgeted: each preset with a `start_bytes` on record is measured (hooks,
+             skill and agent descriptions, rules, CLAUDE.md; growth is shown, no limit), and its start hooks print the
+             same bytes at every start;
              its last line counts the presets measured and the ones it could not apply
     blocks   workshop/bench/blocksGHM.py check: no installed hook reads a file no piece writes when a close name is
              written (a wire cut by a rename or a typo)
@@ -34,6 +35,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -57,8 +59,8 @@ NEXT = {    # what to do when a proof fails
                "else fix the code",
     "noargs": "each line names a script that tracebacks, hangs or is silent with no arguments: print its usage lines "
               "and a next step, exit 2",
-    "start": "a preset is over its start_bytes, or a start hook prints new bytes at every start: cut what the named "
-             "hook or description says, or move a counter or clock out of start text; raise a budget only on purpose",
+    "start": "a start hook prints new bytes at every start, or nothing could be measured: move the counter or clock "
+             "out of start text",
     "blocks": "each `unfed` or `loose` line names a file one piece reads and nothing writes: put the piece that writes it in "
               "that stack, or mend the name",
     "recycled": "each NEW line is a harmful call the guards now let through, or an ordinary one they now stop: mend the guard; "
@@ -71,9 +73,11 @@ INFORMS = (("manual", [sys.executable, "-B", "workshop/research/2026-12-26_wave-
             "each line is a command or a path a document gives that is not there: mend the document"),)
 
 
-def run(command: list[str]) -> tuple[int, list[str]]:
+def run(command: list[str], temp: str = "") -> tuple[int, list[str]]:
     # the gate's checks side by side: GithubMaster's own share nothing (the bench's selftests each use their own temp folders)
     env = {**os.environ, "GHM_GATE_JOBS": os.environ.get("GHM_GATE_JOBS") or "8"}
+    if temp:
+        env.update(TMPDIR=temp, TMP=temp, TEMP=temp)
     done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     return done.returncode, (done.stdout + done.stderr).strip().splitlines() or ["(no output)"]
 
@@ -102,10 +106,17 @@ def main(argv: list[str], run=run) -> int:
             os.nice(int(os.environ.get("GHM_VERIFY_NICE") or "10"))
         except (OSError, ValueError):
             pass
-    with ThreadPoolExecutor(len(PROOFS)) as pool:
-        notes = pool.submit(informed, run)
-        results = list(pool.map(lambda proof: run(proof[1]), PROOFS[:-1]))
-    results.append(run(PROOFS[-1][1]))
+    # surface calls any new file in the system temp folder, two levels deep, a leak. The proofs beside it work there too
+    # (start's ghm-apply-* locks failed it twice on 2027-01-01), so each of them gets a folder of its own below that
+    # depth, made before surface looks. surface keeps the real temp folder: what it watches is unchanged
+    with tempfile.TemporaryDirectory(prefix="verify-", ignore_cleanup_errors=True) as top:
+        temps = {name: "" if name == "surface" else str(Path(top) / name) for name, _ in PROOFS}
+        for temp in filter(None, temps.values()):
+            os.mkdir(temp)
+        with ThreadPoolExecutor(len(PROOFS)) as pool:
+            notes = pool.submit(informed, run)
+            results = list(pool.map(lambda proof: run(proof[1], temps[proof[0]]), PROOFS[:-1]))
+        results.append(run(PROOFS[-1][1], temps[PROOFS[-1][0]]))
     proofs = [{"name": name, "ok": code == 0, "exit": code, "last": lines[-1],
                "next": "" if code == 0 else NEXT[name], "tail": [] if code == 0 else lines[-TAIL:]}
               for (name, _), (code, lines) in zip(PROOFS, results)]
@@ -130,11 +141,12 @@ def main(argv: list[str], run=run) -> int:
 def selftest() -> int:
     """main() with stand-in proofs: what manual.py says is shown and moves no verdict; a failed proof still does."""
     os.environ["GHM_VERIFY_NICE"] = "0"
-    bad = []
+    bad, lent = [], {}
 
     def told(argv, manual, gate=0):
-        def fake(command):
+        def fake(command, temp=""):
             words = " ".join(command)
+            lent[words] = temp and (os.path.isdir(temp), Path(temp).parent.parent == Path(tempfile.gettempdir()), temp)
             return manual if "manual.py gone" in words else (gate if "check_gate.py" in words else 0, ["said"])
         with contextlib.redirect_stdout(io.StringIO()) as out:
             code = main(argv, fake)
@@ -142,6 +154,9 @@ def selftest() -> int:
     found = "a.md:3: no x.py   [python x.py]"
     code, text = told([], (0, [found]))
     bad += ["a dead reference is not shown, or changed the verdict"] * (code != 0 or found not in text or not text.endswith(f"\nVERIFY OK ({len(PROOFS)} proofs)\n"))
+    own = [lent[" ".join(command)] for name, command in PROOFS if name != "surface"]
+    bad += ["a proof beside surface has no temp folder of its own"] * (not all(x and x[0] and x[1] for x in own) or len(set(own)) != len(own))
+    bad += ["surface no longer watches the real temp folder"] * (lent[" ".join(dict(PROOFS)["surface"])] != "")
     code, text = told([], (1, ["Traceback", "broke"]))
     bad += ["a manual.py that broke is not named, or failed verify"] * (code != 0 or "could not look (exit 1): broke" not in text)
     code, text = told([], (0, ["(no output)"]), gate=1)

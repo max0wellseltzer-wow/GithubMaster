@@ -1,0 +1,2 @@
+# Wires wiretapGHM calls cut that are right as they are, one a line:  port | reader | key | why
+moments.base/rows.jsonl | loadout/kits/reflex/moments/moments.base/install.py | wide | an optional flag a person adds to a row by hand; makeGHM writes only a new row without it

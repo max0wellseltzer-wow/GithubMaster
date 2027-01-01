@@ -23,8 +23,8 @@ TIMEOUT = 15
 SELF = {"workshop/bench/verifyGHM.py", "workshop/bench/noargsGHM.py"}   # verify runs this sweep: no recursion
 # --help still runs these: each is in an open pull request (2026-12-24). Fix one, take its name out.
 HELPLESS = {"blocksGHM.py", "checkupGHM.py", "historyGHM.py", "liveGHM.py", "panelGHM.py", "receiptsGHM.py"}
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import mutantsGHM  # noqa: E402  (stop: end a child with every process it started)
+sys.path.insert(0, str(ROOT / "loadout"))
+import warmrun  # noqa: E402  (stop_tree: end a child with every process it started)
 
 
 def scripts(*asked):
@@ -60,7 +60,7 @@ def run(job, timeout=TIMEOUT):
         try:
             said = "".join(p.communicate(timeout=timeout))
         except subprocess.TimeoutExpired as e:
-            mutantsGHM.stop(p)      # the script and every process it started. Until 2026-12-26 the script alone was killed, and
+            warmrun.stop_tree(p)    # the script and every process it started. Until 2026-12-26 the script alone was killed, and
             try:                    # each sweep left metabolismGHM's four pool workers asleep under process 1
                 printed = e.stdout or p.communicate(timeout=1)[0]      # Windows hands no output over with the timeout
             except subprocess.TimeoutExpired:
