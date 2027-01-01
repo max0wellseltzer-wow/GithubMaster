@@ -195,6 +195,13 @@ def limits(name: str, repo: Path, preset: dict | None = None) -> list[str]:
     return said
 
 
+def settled(repo: Path) -> list[str]:
+    """After a --local apply, by command or at a start: the start hooks run from this setup's small GithubMaster (lensGHM)."""
+    sys.path.insert(0, str(G))
+    import lensGHM
+    return [line for line in [lensGHM.settle(repo)] if line]
+
+
 def uncommitted(repo: Path) -> str | None:
     """`git status --porcelain` of the folder; None where it is no git repo or git cannot say."""
     import subprocess
@@ -474,7 +481,8 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         subprocess.run(["git", "init", "-q", "--template=", str(stage)], check=True)
         said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
         local = repo / ".claude" / "settings.local.json"
-        mine = local_paths(json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}, repo, fixed=False)
+        import lensGHM
+        mine = local_paths(lensGHM.back(json.loads(local.read_text(encoding="utf-8-sig"))) if local.is_file() else {}, repo, fixed=False)
         from doctorGHM import already_run, hook_keys, prune         # one key for a hook: event, matcher, script by name
         # the repo's own hooks already run: settings.json's, and the ones a switchboard slot or the start list runs.
         # settings.json alone names only the runners there, and a local apply wired every hook behind them a
@@ -922,7 +930,7 @@ if __name__ == "__main__":
     elif args[:1] == ["apply"] and len(args) == 4 and args[3] == "--local":
         sys.stdout.reconfigure(encoding="utf-8")
         preset_named(args[1])
-        print("\n".join(apply_local(args[1], Path(args[2]))))
+        print("\n".join(apply_local(args[1], Path(args[2])) + settled(Path(args[2]))))
     elif args[:1] == ["apply"] and len(args) in (3, 4) and args[3:] in ([], ["--install-tools"]):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.path.insert(0, str(G))

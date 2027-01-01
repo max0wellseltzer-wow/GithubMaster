@@ -28,6 +28,7 @@ say | ghm fit | which stack should I use, what suits my repo, recommend, best se
 say | ghm ready | install missing programs, dependencies, command not found
 say | ghm update | upgrade, newest version, latest, bring up to date
 say | ghm latest | am I on the newest version, out of date
+say | ghm lens | a small copy of GHM, slim version, only the pieces this folder needs
 say | ghm serve | dashboard, web page, open on my phone, browser
 say | ghm console | interactive prompt, type commands in a shell
 say | ghm away | work while I am away, overnight, unattended, run a task without me, asleep
