@@ -12,6 +12,14 @@ Needs Python 3.11 and git, nothing else. Tests written for pytest need pytest.
 | Experiment | Run versions side by side: your edits against before, one number at several values, or whole GHM setups. Measure the part's test, a command of yours, or what GHM's hooks answer to 36 practice moments or your own past sessions. Guess first; it keeps score |
 
 For a night: `python apps/workbench/workbench.py dig <folder> --minutes 480`. What it finds is on the page next time.
+A folder inside a repo digs only in the parts there.
+
+## It digs in itself too
+
+The Hunt page has a panel, **The workbench on itself**: bugs planted in the workbench's own code that its own tests let through.
+`python apps/workbench/workbench.py itself --minutes 480` digs on from where the last night stopped and writes the list to `missed.json`, in this folder.
+A bug leaves the list when a test catches it (**Check again**), when you mark it not a problem, or when its line changes. The page's own code (`page/app.js`) is
+not dug: the dig plants bugs in Python only.
 
 ## Your files are safe
 
@@ -37,6 +45,7 @@ A winner is named only when each version ran 5 times or more and no run of one r
 | `wb_core.py` | the safe copy, Keep and Bring in, running programs with Claude walled off |
 | `wb_parts.py` | what a repo is made of: parts, their links, their tests, their history |
 | `wb_hunt.py` | the quick look, the dig (bugs from `workshop/bench/mutantsGHM.py`), checking a finding again |
+| `wb_itself.py`, `missed.json` | what the workbench's own tests missed in the workbench, for its front page |
 | `wb_lab.py`, `wb_moments.py` | experiments and their verdicts; the moments played to GHM's hooks |
 | `wb_watch.py` | runs a part and writes down what went in and out of its functions |
 | `page/` | the page |
