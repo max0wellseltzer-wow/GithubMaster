@@ -1,5 +1,5 @@
 """python3 test_remainder.py : every promise in remainder.py, run for real in a temp folder."""
-import json, os, subprocess, sys, tempfile
+import json, os, re, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = tempfile.mkdtemp()
 def r(*a, inp=None, ok=True):
@@ -85,4 +85,20 @@ r("add", "-", inp=json.dumps([
 o = r("prove", P)
 assert "f1: shown (shown error ZeroDivisionError)" in o and "f2: shown (shown hang)" in o and "f3: broken" in o and "f4: broken (broken setup" in o and "f5: not shown" in o, o
 assert "(shown by its own test)" not in r("report") or True
+# the thinker's checks, called by the program itself
+D = tempfile.mkdtemp(); os.environ["THINKER_NOTES"] = os.path.join(D, "notes.jsonl")
+o = r("start", "hunt the parser", "--guess", "10"); assert "plan for 15" in o
+open(os.environ["THINKER_NOTES"], "w").write(json.dumps({"when": "hunting in a parser", "do": "feed the parser half a line"}) + "\n" + json.dumps({"when": "baking bread", "do": "wait for the dough"}) + "\n")
+o = r("next"); assert "half a line" in o and "dough" not in o and "not orders" in o       # the note that fits, and only that one
+W = "amber birch cedar daisy ember fjord grove heron inlet jasper kelp lemon maple nettle olive pebble quill raven sable tulip umber violet willow yarrow zephyr anchor barrel candle dagger easel".split()
+many = [{"where": ("big.py" if n < 80 else "small.py") + f":{n}", "claim": f"{W[n % 30]}{n} {W[(n * 7 + 3) % 30]}{n} breaks case{n}", "different": True} for n in range(100)]
+r("add", "-", inp=json.dumps(many)); r("close"); r("traps", "-", inp=F(("a", "aaaa"), ("b", "bbbb"), ("c", "cccc")))
+o = r("exam", "--checks", "30"); K = json.load(open(D + "/.remainder/key.json")); by = {f["id"]: f["where"] for f in st()["found"]}
+J2 = [by[k] for k in K.values() if k != "TRAP"]; assert "30 of 100 findings" in o and sum(w.startswith("small") for w in J2) == 10, J2      # 80 and 20 share 30 as 20 and 10
+r("exam", "--checks", "3", "--lot", "4", ok=False); r("exam", "--lot", ok=False)
+assert "50 of 100 findings" in r("exam", "--lot", "50"); K = json.load(open(D + "/.remainder/key.json"))
+json.dump([{"id": k, "holds": "no" if v == "TRAP" or int(v[1:]) % 4 == 0 else "yes", "same_as": "", "weight": 1} for k, v in K.items()], open(D + "/v.json", "w")); r("grade", D + "/v.json")
+o = r("report", "--keep"); m = re.search(r"of all 100, about (\d+) would hold: (\d+) to (\d+), from 50 judged by lot", o); assert m and int(m[2]) <= 75 <= int(m[3]) and "code planned for 15" in o, o
+assert re.search(r"\d+ kept in your own notes", o) and "0 kept" in r("report", "--keep")
+r("exam", "--lot", "10"); s_ = st(); s_["found"][0].update(verdict="yes"); s_["found"][0].pop("lot", None); json.dump(s_, open(D + "/.remainder/state.json", "w")); r("exam", "--lot", "10", ok=False)      # a lot after judging by hand says nothing about all
 print("all good")
