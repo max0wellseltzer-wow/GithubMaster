@@ -42,6 +42,7 @@ def fetched(repo: Path, branch: str, every: int) -> bool:
     except OSError:
         pass
     ok, _ = git(repo, "fetch", "--quiet", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}",
+                "+refs/heads/baton-hel*:refs/remotes/origin/baton-hel*",       # the jobs git holds, where there are any: a pattern may match nothing
                 timeout=5 if every else 30)
     if ok:
         try:
@@ -117,8 +118,10 @@ def selftest() -> int:
         want("a current clone", version(near), True, "newest")
         commit(far, "two")
         want("asked again within the hour", version(near, EVERY), True, "newest")
+        run(far, "branch", "baton-held")
         want("a clean clone behind", version(near), True, "updated itself, 1 commit")
         bad += ["the fast-forward did not land"] * ((near / "a.txt").read_text(encoding="utf-8") != "two")
+        bad += ["the jobs git holds did not come along"] * (not git(near, "rev-parse", "-q", "--verify", "refs/remotes/origin/baton-held")[0])
         commit(far, "three")
         (near / "a.txt").write_text("mine", encoding="utf-8")
         want("an edited clone", version(near), False, "edited files")

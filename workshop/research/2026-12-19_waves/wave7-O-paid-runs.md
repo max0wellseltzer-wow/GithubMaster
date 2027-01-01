@@ -119,6 +119,17 @@ cheaply (long-exam on `C:/Autotrade.3`, repay, compact, wide). `reads.once` unde
 - `--no-preflight` is what makes cloud runs affordable on time: preflight was about 12 of the 16 minutes in the one
   run that used it.
 
+## The pieces these verdicts are about
+Read from the runs' own rows of 2026-12-19 in `workshop/bench/usage.d/`: x-defs-where and reads.outline in the first pass, the
+others in the second. The arms of the table above that got no new round have no stamp.
+
+pieces_sha: lean-deep d439959447de
+pieces_sha: x-defs-where ad2dace47ad8
+pieces_sha: lean-deep c214dfa8c5b5
+pieces_sha: lean-long 93d819de0aff
+pieces_sha: cx-ceiling b0acfe17532d
+pieces_sha: race-short c5db9f902bbe
+
 ## Files
 Data committed: 93 `workshop/bench/exams.d/` files and 475 `workshop/bench/usage.d/` files written
 by these runs, the five tournament status blocks, and this note. `forecasts.txt` was not changed: `score` only reads

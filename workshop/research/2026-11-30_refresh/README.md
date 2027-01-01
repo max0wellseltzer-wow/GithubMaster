@@ -29,6 +29,10 @@ PATH the script was started with. After the fix, in a fresh HOME: `.bashrc` and 
 
 Spent: $1.04.
 
+The pieces these three runs were made on (their own rows of that day in `workshop/bench/usage.d/`):
+
+pieces_sha: x-apex 5342b96b3178
+
 Not run:
 - lean-long on plain.toml and p13.toml (haiku): their repo, x-e7, was a scratch copy of GithubMaster on branch
   `x-e7` (merged in 262bc2b; its tip before the results commit was 6843baae). The bench rows record no commit for
