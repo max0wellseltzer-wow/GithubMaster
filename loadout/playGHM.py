@@ -97,9 +97,10 @@ APPLY_LOCK = re.compile(r"^ghm-apply-[0-9a-f]{40}$")        # applyGHM's lock, m
 def other_programs(path: str, temps: list = ()) -> bool:
     """A name tempfile.mkdtemp/mkstemp made: the sandbox's tool would have made it in tmp/ (TMPDIR), so another program
     running alongside made this one (2026-12-19: rule_dry_run_pc8gap2y, brain-checkers-z8cuyl1e during one run). So is a file put in such a folder, and applyGHM's lock: the gate's own selftests
-    beside `ghm play` failed the surface proof three times in a row (2026-12-31)."""
+    beside `ghm play` failed the surface proof three times in a row (2026-12-31). So is what macOS itself keeps there, all of
+    it named com.apple.: a service that woke during the run failed the same proof on a Mac (2026-12-31)."""
     path = Path(path)
-    return bool(RANDOM_TEMP.match(path.name) or APPLY_LOCK.match(path.name) or (path.parent not in temps and RANDOM_TEMP.match(path.parent.name)))
+    return bool(RANDOM_TEMP.match(path.name) or path.name.startswith("com.apple.") or APPLY_LOCK.match(path.name) or (path.parent not in temps and RANDOM_TEMP.match(path.parent.name)))
 
 
 def temp_entries(temps: list, skip: Path) -> set:
@@ -232,7 +233,7 @@ def selftest() -> int:
         hardcoded = [sys.executable, "-c", f"open({str(system / 'guard-state.json')!r}, 'w').write('x')"]
         if play(["fake"], tmp / "k6", program=hardcoded, real_home=real, clone=tmp / "noclone", temps=[system]) != 1:
             problems.append("a write to the system temp folder was not caught")
-        bad = [n for n in ("tmpze2hj0dr", "rule_dry_run_pc8gap2y", "brain-checkers-z8cuyl1e", "/tmp/hookd-nbri3j34/shadow-py",
+        bad = [n for n in ("tmpze2hj0dr", "rule_dry_run_pc8gap2y", "brain-checkers-z8cuyl1e", "/tmp/hookd-nbri3j34/shadow-py", "com.apple.remotemanagement.LegacyProfilesSubscriber",
                              "/tmp/ghm-apply-091ae5be27d6b9ea4b32035782ec33a359db9100") if not other_programs(n)]
         bad += [n for n in ("loop_guard_dd3c56afa29d.json", "ghm-subagent-9073419234f3.json", "autotrade2-guard", "brain_halflife_6bf664b209f5.json", "/tmp/brain/state.json") if other_programs(n)]
         bad += ["a leak into a temp folder that itself has a random name"] * other_programs("/tmp/run-nbri3j34/state.json", [Path("/tmp/run-nbri3j34")])
