@@ -113,11 +113,11 @@ def inline(tongue: str, args: list) -> tuple | None:
     return None
 
 
-def programs(command: str) -> list:
+def programs(command: str, argvs: list | None = None) -> list:
     """(language, code) for each program the line runs: `python -c CODE`, `node -e CODE`, a heredoc or pipe fed to one.
-    node -p CODE prints its value, so it comes back as print(CODE)."""
+    node -p CODE prints its value, so it comes back as print(CODE). argvs: kit.commands(command), when the caller has it."""
     out = []
-    for argv in kit.commands(command):
+    for argv in kit.commands(command) if argvs is None else argvs:
         tongue = lang(argv[0])
         got = inline(tongue, argv[1:]) if tongue else None
         if got is not None:
@@ -248,14 +248,15 @@ def python_prints_env(code: str) -> bool:
     return False
 
 
-def prints_env(command: str) -> bool:
-    found = programs(command)
+def prints_env(command: str, argvs: list | None = None) -> bool:
+    argvs = kit.commands(command) if argvs is None else argvs
+    found = programs(command, argvs)
     for tongue, code in found:
         if python_prints_env(code) if tongue == "py" else WHOLE.search(code) or tongue == "js" and JS_ALIAS.search(code):
             return True
     if any(NAMED.search(code) for _, code in found):
         return True                                      # one variable, but a secret one: echo $API_KEY is refused too
-    if not found and any(lang(argv[0]) and flags_only(lang(argv[0]), argv[1:]) for argv in kit.commands(command)):
+    if not found and any(lang(argv[0]) and flags_only(lang(argv[0]), argv[1:]) for argv in argvs):
         return bool(WHOLE.search(kit.code_of(command)))  # code from stdin that was not found: the old text rule
                                                          # (python3 script.py: the code is in the file, unseen)
     return False
@@ -350,11 +351,12 @@ def reply(ev: dict) -> dict | None:
                             "(ssh -i, ssh-add) without reading it; a public key (.pub) may be read.")
         return None
     line = sifted(kit.command(ev))
-    parts = [shlex.join(argv) for argv in kit.commands(line)]   # through ( ), eval, bash -c, | bash...
+    argvs = kit.commands(line)                      # read once: prints_env and programs reuse it
+    parts = [shlex.join(argv) for argv in argvs]    # through ( ), eval, bash -c, | bash...
     if any(SECRET.search(name) for name in HERESTRING.findall(kit.code_of(line))):
         parts.append("echo $SECRET")                # kit.commands drops a here-string: judged as the echo it is
     for part in [None] + parts:                     # None: the programs the line runs (python -c, node -e, heredocs)
-        found = ("the whole environment" if prints_env(line) else "") if part is None else leak(part)
+        found = ("the whole environment" if prints_env(line, argvs) else "") if part is None else leak(part)
         if found:
             return kit.deny(f"[envdump.refuse] That would print {found} into the transcript. Test whether a variable "
                             "is set without showing it (`[ -n \"$NAME\" ] && echo set`), list names only (`env | cut -d= -f1`, "
