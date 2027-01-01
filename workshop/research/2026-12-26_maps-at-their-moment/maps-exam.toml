@@ -1,6 +1,5 @@
 # Does the map at the right moment save looking? Twelve where-is questions in the owner's kind of words; code grades each answer.
-# Not run yet: it is paid, and waits for the owner's yes. The two arms differ in one thing, GHM_MAPS:
-#   python -B workshop/bench/benchGHM.py --exam . --questions <this file> --model haiku --arm keel --arm keel@GHM_MAPS=0
+# Not run yet: it is paid, and waits for the owner's yes. Run by paid.py beside it: preset keel, GHM_MAPS=1 and GHM_MAPS=0.
 
 [[q]]
 id = "off-switch"

@@ -660,6 +660,9 @@ def tools(top: Path, text: str) -> tuple:
         return "", False
     sys.path.insert(0, str(loadout))
     try:
+        table = json.loads((top / ".claude" / "moments" / "moments.json").read_text(encoding="utf-8")) if (top / ".claude" / "moments" / "moments.json").is_file() else {}
+        if any(r["piece"] == "route.near" for r in table.get("rows", [])):
+            return "", False                                              # the core's own ear for tools is on here: one voice, not two
         import hearGHM
         shelf = shelf_kept(top, hearGHM)
         hearGHM.shelf = lambda: shelf
@@ -674,7 +677,6 @@ def tools(top: Path, text: str) -> tuple:
             return f"GithubMaster has `{hearGHM.filled(entry['run'])}`: {says}", about
         if any(entry["name"].replace(".", "_") in h["command"] or f"/{entry['name']}/" in h["command"] for h in kit.hooks_in_force(top)):
             return "", False                                              # on already: it wakes by itself
-        table = json.loads((top / ".claude" / "moments" / "moments.json").read_text(encoding="utf-8")) if (top / ".claude" / "moments" / "moments.json").is_file() else {}
         row = next((r for r in table.get("rows", []) if r["piece"] == entry["name"]), None)
         if row:
             return ("", False) if row["kind"] == "auto" else (f"GithubMaster has `ghm do \"{(row.get('words') or [row['piece']])[0]}\"`: {own(row['does'], 100)}", about)
@@ -941,7 +943,7 @@ def on_touch(db, top: Path, me: Session, ev: dict) -> str:
         found = DEFINES.match(line)
         if found and line.strip() not in then:
             by = users(db, rel, found[1])
-            if by and me.once("changed", rel, found[1]):
+            if any(not re.search(r"(^|/)tests?[/_.]|[_.](test|spec)\.", p) for p in by) and me.once("changed", rel, found[1]):     # used by its tests alone: a run of them says it
                 lines.append(f"`{found[1]}` changes its own line; used by {len(by)} other file{'s' * (len(by) > 1)}: {some(by, 8)}")
     by = users(db, rel) if not lines else []
     if len(by) >= HUBS and me.once("hub", rel):

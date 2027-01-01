@@ -78,6 +78,8 @@ Each hook event of a fresh `keel` workspace, maps off and then on (`ms.py`, medi
 | any other command | 109 to 102 ms | 76 to 78 ms | 0 / 0 |
 | session start | 11.3 to 9.8 s (noise: the map is made in the background) | 483 to 508 ms | 0 more / 0 more |
 
+In the core's ordinary session (`coreGHM.py cost`, 2026-12-31) the maps add 0 bytes and 0 hooks, and a message waits 23 ms longer: 179 beside 153.
+
 A hint of 400 bytes is about 110 tokens, read again on every later turn. It pays for itself when it saves about one search in nine.
 
 ### How hard it is to break
@@ -111,7 +113,6 @@ only if it names a right file more often than the free rule and answers "none" t
 
 - Windows and Mac: only GitHub's own runners. The first Windows run found a real fault: a map that another session had open could not be replaced. It is
   now written into instead, and nothing leaves it open. No real Claude session has used it anywhere.
-- A request's answer can offer a tool from `hearGHM.py`; the core's `route.near` (draft 649) answers vague requests for tools too. When both are in, one of them should do it.
+- Where the core's `route.near` is on, as in `keel`, the map leaves naming tools to it (2026-12-31), so the numbers above hold a few hints fewer of that kind.
 - Python gets who uses what from the files. Other languages get it from graphify's graph, or not at all.
-- Mended on the way: with graphify's graph present, the check for double names counted functions inside functions, named five pairs, and let no commit
-  through on a computer that has graphify. It now reads only names another file could call.
+- Met on the way and mended on master too: with graphify's graph present, the check for double names counted functions inside functions.

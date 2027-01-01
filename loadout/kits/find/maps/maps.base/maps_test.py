@@ -173,8 +173,9 @@ def selftest() -> int:
     says("a file with an error in it was held", write("shop/odd.py", "def broken(:\n") == {})
 
     # touch
-    got = edit("shop/price_store.py", "def basket_total(items, prices):", "def basket_total(items):")
-    says(f"a changed definition does not name its users: {got!r}", "used by 1 other file: tests/test_price_store.py" in got and "its tests: tests/test_price_store.py" in got)
+    got = edit("shop/price_store.py", "def load_prices(path):", "def load_prices(path, day):")
+    says(f"a changed definition does not name its users: {got!r}", "`load_prices` changes its own line; used by 30 other files: jobs/job_00.py" in got and "its tests: tests/test_price_store.py" in got)
+    says("a definition only its tests use was told of", "changes its own line" not in edit("shop/price_store.py", "def basket_total(items, prices):", "def basket_total(items):"))
     says("a file others use is not told so", "31 files use shop/price_store.py" in edit("shop/price_store.py", "total = 0", "total = 1"))
     says("a file nobody uses was told so", edit("shop/tax_rules.py") == "")
     says("a relative import is no use", users_of("web/slots.js") == ["web/cart.js"])
@@ -470,8 +471,8 @@ def selftest() -> int:
     fill(top, {"shop/parse_one.py": "def parse_invoice_lines():\n    pass\n\n\ndef parse_invoice_lids():\n    pass\n"})
     maps.make(top)
     says("the nearer of two names is not taken", "parse_invoice_lines" in find("parse_invoice_linez"))
-    got = words(tell(hook_event_name="PreToolUse", tool_name="MultiEdit", tool_input={"file_path": str(top / "shop/price_store.py"), "edits": [{"old_string": "x", "new_string": "y"}, {"old_string": "def basket_total(items, prices):", "new_string": "def basket_total(items):"}]}))
-    says("the second of several edits is not read", "basket_total" in got)
+    got = words(tell(hook_event_name="PreToolUse", tool_name="MultiEdit", tool_input={"file_path": str(top / "shop/price_store.py"), "edits": [{"old_string": "x", "new_string": "y"}, {"old_string": "def load_prices(path):", "new_string": "def load_prices(path, day):"}]}))
+    says("the second of several edits is not read", "load_prices" in got)
     says("a definition the edit keeps was called changed", "changes its own line" not in edit("shop/price_store.py", "def basket_total(items, prices):\n    total = 0", "def basket_total(items, prices):\n    total = 1"))
     edit("shop/tax_rules.py", sid="single")
     says("one file is too few to be told of after a compaction", words(tell("single", hook_event_name="SessionStart", source="compact")) == "")
@@ -553,6 +554,10 @@ def selftest() -> int:
         stand_in.ROWS = rows
         got = maps.tools(top, text)
         says(f"GithubMaster's own tools, {what}: {got}", got[0] == "" if not want else want in got[0] and got[1] is True)
+    stand_in.ROWS, plain = [(20, 0.9, piece)], (top / ".claude/moments/moments.json").read_text(encoding="utf-8")
+    fill(top, {".claude/moments/moments.json": json.dumps({"rows": [{"piece": "route.near", "kind": "auto", "does": "x"}]})})
+    says("two voices name a tool", maps.tools(top, "add a hook for the moat") == ("", False))
+    fill(top, {".claude/moments/moments.json": plain})
     stand_in.ROWS = [(20, 0.9, {"kind": "command", "name": "ghm usage", "run": "ghm usage", "says": "spent"})]
     os.environ["GHM_MAPS_JUDGE"] = "1"
     started.clear()

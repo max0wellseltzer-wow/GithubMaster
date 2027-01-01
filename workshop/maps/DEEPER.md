@@ -71,6 +71,7 @@ A session that wants one of these extends the file named, in place. A second one
 | Want | Is already |
 |---|---|
 | run arms of an exam to N runs, resume after a restart | `workshop/bench/seriesGHM.py` (`--tournament FILE` runs a plan's series and writes its status) |
+| a small edit, move, table, data or git job in one call, done whole and undoable | `loadout/kits/reflex/route/route.hands/`: a new one is a `@chore` in it, with a case in `hands_cases.json` |
 | a plan of several series, with its live status | a file in `workshop/bench/tournaments/open/` (moved to `done/` with its verdict) |
 | one exam run, its rows, a selftest of every piece | `workshop/bench/benchGHM.py` |
 | is a workspace's install working | `loadout/doctorGHM.py` (`kept-local.txt`: a hook copy kept different on purpose) |
@@ -78,7 +79,7 @@ A session that wants one of these extends the file named, in place. A second one
 | put a preset on a folder, or move it to another | `loadout/presets/presetGHM.py` (`apply`, `--local`); `everywhereGHM.py` (`--start`, takes the old one out) |
 | where a kind of record goes, its name rule, its index | `workshop/maps/HOMES.txt`, held by `loadout/guards/layout/guard.py` (`--homes`, `--homes-write`) |
 | a check in seconds while you edit | `workshop/bench/provenGHM.py --quick` (the loop below) |
-| a whole-repo check before finishing | `workshop/bench/verifyGHM.py` (gate, checkup, surface, start, speed) |
+| a whole-repo check before finishing | `workshop/bench/verifyGHM.py` (gate, checkup, surface, noargs, start, blocks, strain) |
 | run `python [-B] script.py` many times, each as a fresh child of one warm interpreter | `loadout/warmrun.py` (`Runner`, `shared()`; `_child` matches a plain run: argv, `__file__`, stdio, tracebacks, exit codes) |
 | make a hook start fast (a per-session warm server; the hook command gets `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front; switchboard slots get it by themselves) | `loadout/hookd/hookd.py` (`build`, `status`, `--selftest`, `bench`); clients `hookc.c`, `hookc.py` |
 | ask a small model one question from code (no tools, no project, fails open) | `ask()` in `loadout/kits/hookkit.py` (haiku; `GHM_ASK_STUB` in selftests) |
@@ -191,6 +192,11 @@ A path answers three questions on its own: what kind of record, about what, and 
 5. Logs are append-only (exams.txt, usage.txt); what sums them is written by code: a tournament's status block
    (seriesGHM --tournament), UNDONE.md (collect.py), PIECES.md (benchGHM). Verdicts in PROOF.md name their tournament.
 A new kind of record: add its line to HOMES.txt, run --homes-write, commit both.
+
+## Open work: what is next, left or waiting
+
+Max's own sessions look it up, and only when he asks for it: `python3 <brain>/brain/open-work/work.py next ghm`, `find WORDS`, or `waiting`.
+`<brain>` is his brain repo: cloud `/home/user/brain` (not there: attach it), PC `C:\brain`. A session with a task in hand skips this. You left something unfinished, or finished a piece on the list: `add`, `set` or `done` there.
 
 ## Two sessions on one project
 

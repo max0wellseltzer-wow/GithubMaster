@@ -5,7 +5,7 @@ import json, random, shutil, subprocess, sys, tempfile, time, tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, "/home/user/GithubMaster/workshop/bench"); sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parents[2] / "bench"));sys.path.insert(0, str(HERE.parent))
 import benchGHM, hybrids  # noqa: E402
 
 sheet = tomllib.loads((HERE / "sheet" / "tally-resume-exam.toml").read_text())
@@ -24,7 +24,7 @@ for r in range(rounds):
     for arm in order:
         with tempfile.TemporaryDirectory(prefix="tally-") as t:
             c = Path(t) / "tally"
-            shutil.copytree(HERE / "repo", c, symlinks=True)
+            shutil.copytree(HERE / "scratch" / "repo", c, symlinks=True)
             hybrids.apply(arm, c)
             g = ["git", "-C", str(c), "-c", "core.hooksPath=/dev/null", "-c", "user.name=x", "-c", "user.email=x@x.invalid"]
             subprocess.run(g + ["add", "-A"], capture_output=True); subprocess.run(g + ["commit", "-qm", "arm", "--no-verify"], capture_output=True)

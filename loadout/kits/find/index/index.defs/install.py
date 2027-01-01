@@ -115,6 +115,13 @@ def selftest() -> int:
                              text=True, encoding="utf-8", input=json.dumps({"prompt": prompt, "cwd": str(fix)}))
         bad += [f"the hook answered {ran.stdout.strip()!r} to {prompt!r}, wanted {answer!r}"] * (
             ran.returncode != 0 or (answer not in ran.stdout if answer else ran.stdout.strip() != ""))
+    # a graph lists a helper nested in a function too: it is no definition of the file, with a graph or without one
+    (fix / "outer.py").write_text("def outer():\n    def nested_one():\n        pass\n", encoding="utf-8")
+    (fix / "graphify-out").mkdir()
+    (fix / "graphify-out" / "graph.json").write_text(json.dumps({"nodes": [
+        {"label": f"{name}()", "source_file": "outer.py", "file_type": "code"} for name in ("outer", "nested_one")]}), encoding="utf-8")
+    bad += ["with a graph, a nested helper was given as a definition"] * (
+        [defs_map.where(fix, name) for name in ("outer", "nested_one")] != [["outer.py"], []])
     # The checks that the piece's own doneCheck names, on this repo: forms is one live file, replay is silent.
     bad += ["--where forms is not loadout/settings_merge.py"] * (defs_map.where(G.parent, "forms") != ["loadout/settings_merge.py"])
     bad += ["--where replay answered on two live files"] * bool(defs_map.lone(G.parent, "replay"))

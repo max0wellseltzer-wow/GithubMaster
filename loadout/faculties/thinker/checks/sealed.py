@@ -11,7 +11,17 @@ Each line holds its full text and the print of the line before, and LOG.jsonl.la
 the prints: 19 predictions, none of which can be checked today because their texts were lost. The prints are plain hashes kept beside the log, so whoever can edit the log can rewrite them too, and deleting both files looks like a new log: for proof to a stranger, publish the newest print (`print`) after each opening. Predictions left sealed count against an honest verdict. Two `say` at once wait for each other.
 Exit 0 fine, 1 the log was changed or the ranges are too narrow (under 65% held of 10 or more) or too wide, 2 too few to tell, still sealed ones would change the verdict, or a command that could not be done (no such prediction, opened twice, LOW above HIGH). Standard library only."""
 class Mistake(Exception):pass
-import datetime,fcntl,hashlib,json,math,os,sys
+import datetime,hashlib,json,math,os,sys,time
+try:
+    import fcntl
+    def hold(lk):fcntl.flock(lk,fcntl.LOCK_EX)
+except ImportError: # Windows: one byte of the lock file, asked for until it is free; closing the file lets it go
+    import msvcrt
+    def hold(lk):
+        lk.seek(0)
+        while True:
+            try:return msvcrt.locking(lk.fileno(),msvcrt.LK_NBLCK,1)
+            except OSError:time.sleep(.05)
 H=lambda s:hashlib.sha256(s.encode()).hexdigest()[:24]
 def read(p):
     try:raw=open(p,encoding='utf-8').read()
@@ -41,7 +51,7 @@ def read(p):
     return out,prev
 def add(p,make=None,**k):
     with open(p+'.lock','a') as lk:
-        fcntl.flock(lk,fcntl.LOCK_EX)
+        hold(lk)
         R,prev=read(p)
         if R is None:raise SystemExit('the log was changed: '+prev)
         if make:k=make(R)

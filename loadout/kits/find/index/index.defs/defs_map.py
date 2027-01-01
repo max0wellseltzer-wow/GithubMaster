@@ -152,14 +152,15 @@ def _labels(nodes: list) -> dict:
 
 
 def _defines(path) -> set:
-    """guard.outer_names() of one file, made once per file date (indexed() asked defined() once per label)."""
+    """guard.own_names() of one file, made once per file date: of a Python file only the names at a line's start. With
+    every name, a helper nested in a function was found wherever a graph had been built, and by guard.index() nowhere."""
     held = _stamped(path)
     if held is None:
         return set()
     while len(held) < 4:
         held.append(None)
     if held[3] is None:
-        held[3] = guard.outer_names(str(path), held[1])
+        held[3] = set(guard.TOP.findall(held[1])) if str(path).endswith(".py") else guard.defined_names(held[1])
     return held[3]
 
 

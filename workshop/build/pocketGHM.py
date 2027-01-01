@@ -27,7 +27,8 @@ HERE = Path(__file__).resolve().parent
 GM = HERE.parents[1]
 DROP_DIRS = ("workshop/archived/", "workshop/lab/", "workshop/vaults/", "workshop/research/", "workshop/bench/",
              "apps/", "cloud-environment/", "graphify-out/", ".github/", ".devcontainer/", "config/", ".githooks/",
-             ".claude/", "install/", ".claude-plugin/", "workshop/build/pocket/", "memory/", "handoffs/")
+             ".claude/", "install/", ".claude-plugin/", "workshop/build/pocket/", "memory/", "handoffs/",
+             "workshop/agents/")      # they are measured by the bench; a report that named its STACKS.md refused wake's commit (2026-12-31)
 DROP_FILES = ("CONSTITUTION.md", "conftest.py", "pyproject.toml", ".mcp.json", ".graphifyignore", ".ignore",
               "CLAUDE.md", "README.md", "workshop/maps/DEEPER.md", "workshop/build/pocketGHM.py",
               "workshop/build/recipes/bench-arms.md", "workshop/build/recipes/bet-then-settle.md",

@@ -14,6 +14,7 @@ Claude the few lines that fit, at the moment they fit. Code makes the maps again
 | `DEEPER.md` | the long README sections (doctor, clinic, proof, walls, sessions) | by hand |
 | `pictures/` | GHM drawn by its own tools: `ecg.html` (nurseGHM --chart), `tree-of-life.svg` (lineageGHM svg) | on demand; never tracked |
 | `HOMES.txt` | where each kind of record lives and its name rule; the layout guard and the commit gate hold it | by hand |
+| `../agents/reports/` | what each bounded agent did, one page an agent, with what it left and why; read before starting on the same subject | the agents |
 
 Kept elsewhere on purpose: graphify's graph of a repo (`graphify-out/`, never committed) and the map `maps.base` answers from
 (`ghm-maps.db` in the git folder). Both are rebuilt from the files, for whatever repo GHM is installed in.

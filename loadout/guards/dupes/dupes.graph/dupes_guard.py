@@ -161,15 +161,18 @@ def defined_names(text: str) -> set:
     return set(DEFINES.findall(text))
 
 
-def outer_names(source: str, text: str) -> set:
-    """The names a graph's file defines that another file could call. In Python a function inside a function is not one of them: with a graph
-    present the check named five such pairs in GithubMaster and no commit passed; without one it named none (2026-12-28)."""
+def own_names(source: str) -> set:
+    """The names index() may take from the graph for one file: a Python file's top-level ones, any other's every one."""
+    text = read(ROOT / source)
     return set(TOP.findall(text)) if source.endswith(".py") else defined_names(text)
 
 
 def index() -> dict[str, set]:
     """name -> the live files that define it. The graph first, then every code file the graph does not
-    hold or that is newer than it (a moved file keeps its date, so the date alone is not enough)."""
+    hold or that is newer than it (a moved file keeps its date, so the date alone is not enough).
+    From a Python file the graph gives only what TOP finds too, defined at the line's start: graphify also lists a
+    helper nested in a function, and two files' nested as_text read as a twin wherever a graph had been built (Max's
+    PC: 7 such, the gate refused every commit) and nowhere else (CI has no graph). With or without one, the same answer."""
     found: dict[str, set] = defaultdict(set)
     graph, built, held, names = ROOT / "graphify-out" / "graph.json", 0.0, set(), {}
     if graph.is_file():
@@ -184,7 +187,7 @@ def index() -> dict[str, set]:
             name = label[:-2] if label.endswith("()") else label
             if node.get("file_type") == "code" and re.fullmatch(r"[A-Za-z_]\w*", name) \
                     and not set(source.split("/")) & SKIP and not any(p.startswith(".") for p in source.split("/")) \
-                    and name in (names.get(source) if source in names else names.setdefault(source, outer_names(source, read(ROOT / source)))):
+                    and name in (names.get(source) if source in names else names.setdefault(source, own_names(source))):
                 found[name].add(source)
                 held.add(source)
     root = str(ROOT) + os.sep
@@ -597,6 +600,13 @@ def selftest() -> int:
         samples = ("def def foo(): pass", "class A:\n  def bar(self)", "fn x9()", "def foobar", "function  _z(){}", "xdef nope")
         cases.append(("defined_names() says what defined() says", [(t, w) for t in samples for w in ("def", "foo", "bar", "A", "x9", "foobar", "_z", "nope")
                                                                if (w in defined_names(t)) != defined(w, t)], []))
+        (ROOT / "g").mkdir()
+        (ROOT / "g/one.py").write_text("def as_text(x):\n    return x\n", encoding="utf-8")
+        (ROOT / "g/two.py").write_text("def main():\n    def as_text(y):\n        return y\n    return as_text\n", encoding="utf-8")
+        (ROOT / "graphify-out").mkdir()
+        (ROOT / "graphify-out/graph.json").write_text(json.dumps({"nodes": [{"label": "as_text()", "source_file": f"g/{n}.py", "file_type": "code"} for n in ("one", "two")]}), encoding="utf-8")
+        cases.append(("a helper nested in a function is no twin, graph or not", sorted(index().get("as_text", ())), ["g/one.py"]))
+        (ROOT / "graphify-out/graph.json").unlink()
         (ROOT / ALLOWED).write_text("guard_edit\n", encoding="utf-8")
         cases.append(("a twin the owner allowed", code("b/other.py", "def guard_edit():\n    pass\n"), 0))
         (ROOT / "proj").mkdir()
