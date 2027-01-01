@@ -67,6 +67,7 @@ node apps/modular/checks/all.js
 
 Ten checks need more than this repo builds (retired pieces, private repos' pieces, a personal skill library), so they are skipped by name in
 `checks/all.js`. `FULL=1` runs them too.
+GitHub runs the rest on every pull request that touches the toy or a piece (`.github/workflows/toy.yml`).
 
 Try the runner:
 

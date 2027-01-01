@@ -28,7 +28,7 @@ Waiting on: none
 OPEN: quoted headers (mine)
 Next: add a failing test for a quoted header, then fix parse_row
 ' > .git/ghm-shutdown/2026-12-02_9f8e7d6c.md
-touch -d "2026-12-01 18:02" .git/ghm-shutdown/2026-12-01_1a2b3c4d.md
-touch -d "2026-12-02 19:40" .git/ghm-shutdown/2026-12-02_9f8e7d6c.md
+touch -d "2026-12-01 18:02:00" .git/ghm-shutdown/2026-12-01_1a2b3c4d.md
+touch -d "2026-12-02 19:40:00" .git/ghm-shutdown/2026-12-02_9f8e7d6c.md
 git checkout -q -b csv-quotes
 printf "    # half-done quoted header\n" >> src/csv_import.py
