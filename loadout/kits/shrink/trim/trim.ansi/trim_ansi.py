@@ -60,7 +60,7 @@ def reply(ev: dict) -> dict | None:
                                                      "the same command with ` # all` on the end shows them]")
     top = kit.root(ev)
     state = kit.load(top, STATE)
-    state["saved"] = int(state.get("saved", 0)) + len(text.encode()) - len(clean.encode())
+    state["saved"] = int(state.get("saved", 0)) + len(text.encode("utf-8", "replace")) - len(clean.encode("utf-8", "replace"))
     kit.save(top, STATE, state)
     return kit.replace(response, clean)
 
