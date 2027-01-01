@@ -1,5 +1,5 @@
 # The core's seals: piece, hash of its files, day, the owner's yes, why. Written by coreGHM.py seal, never by hand.
-shared	2b627e546b6a7370	2027-01-01	Merge 684 and the core change; and for the change on master: Yes, lock and merge (the owner, 2026-12-31)	changes the owner said yes to, each on its own, joined and nothing else: an install keeps a hook copy the owner listed in kept-local.txt (#684); ask() keeps the reason of a failed Haiku call and the walk for pieces stops at pieces and skills (on master)
+shared	c3f6e5e089e851cf	2027-01-01	Yes, to adding the plugin rule to the locked core and merging 734 (the owner, 2027-01-01)	the default fits plugins to the folder: plugins.lean --fit joins the floor, so the plugins measured to add text to every start are off unless the folder needs them
 moments.base	c7ca66f86bf7fad0	2026-12-31	Double check we shouldn't include something else in the core and if you approve after one more thinking session lock and merge (the owner, 2026-12-31)	master's changes up to 838db4ccb (2026-12-31, #664 and #567): more tests, long commands read faster, the table built without this PC's chats
 keel.os	886d6de6fe6c3d48	2027-01-01	yes and yes (the owner, 2027-01-01)	self-tests only: they pass in an installed copy; what the hooks do is unchanged
 tools.core	7f55c5d072c431c2	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
@@ -10,6 +10,7 @@ deny.base	5863ae5902d4406b	2026-12-31	Merge both (the owner, 2026-12-31)	wrong s
 breath.ladder	e47e95698695aefd	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 doctor.base	6c9232b66d26c00c	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 secrets.githook	d5d674bab2e210ba	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+plugins.lean	3a21c65cbdc1fb2d	2027-01-01	Yes, to adding the plugin rule to the locked core and merging 734 (the owner, 2027-01-01)	the default fits plugins to the folder: plugins.lean --fit joins the floor, so the plugins measured to add text to every start are off unless the folder needs them
 secrets.write	5516a309ce0250c5	2026-12-31	Lock and merge (the owner, 2026-12-31)	the session and GitHub's full check of 2026-12-31: a key split over two edits nobody gave is refused; a true 'passed on the last run' stands
 envdump.refuse	72b2db8331b6f98d	2027-01-01	Merge 719 (2027-01-01)	reading a tool's saved login (.aws/credentials, .netrc, gh, docker, kube) is refused too; all 828 versions tested on 2026-12-26 let it through
 guard.rmroot	885292b4fc940d67	2026-12-31	Merge both (the owner, 2026-12-31)	wrong stops and noise real sessions of 2026-12-31 met: an rm -rf the owner had asked for, a hold for a note when he put nothing off, 'added x to .gitignore' read as a file, caches in the list of copies
