@@ -26,6 +26,26 @@ were played apart it asks once and keeps the other copy.
 | `stand/` | stand-ins for the programs a browser can't start, so GHM's own tools can be watched working |
 | `page/` | the page: `app.js` (rack, scope, sound, jobs), `buddy.js` (the little Claude), `music.js` (each module plays its own part; the keyboard), `wall.js` and `wall.css` (the free wall: modules, sockets and labels anywhere, clicking together, and the tray of loose ones; new players start here), `moments.js` (the rack as five connected moments, and dragging modules), `knobs.js` (what every knob is called and does, the right-click menu, undo and both resets for one knob, and trying a knob at seven settings), `look.css` (how all three look), `toy.js` (which toy this is, and handing things from one to another), `bench.js` (the bench: one job run through the rack while you turn a knob, with what goes in and what comes out), `story.js` (five of GHM's own racks played from empty, one trouble at a time), `games.js` (the games' front page), `extras.js` (redo, sharing, favourites, the guide), `flow.js` (the flow workshop: flowblocks as modules, checked and walked by GHM's own `flow.py`; `build_flows.py` lists what stacks on a flow and where), `hybrids.js` (which of the 30 ways fits a pair, mixing, and cables between modules), `plate.js` (what a hybrid looks like: the kind decides how its parents lie on each other, and the wheel in the middle turns through the kinds), `mixes.js` (a hybrid beside its parents, every kind on the same events, what it takes from each, its family, taking one home, and the surprise mix), `map.js` (what every part does, from the tests), `cover.js` (tests what the rack protects), `free.js` (trial runs, wishes and the new default, none of it calls Claude), `open.js` (every saved project in one list, and the same saves on your other devices), `parade.js` (the parade, following the signal, and chords), `fold.js` (modules folded into one flowblock, zooming in and out of it, and the modules' hooks kept to that block's step by `hybrid.during`), `lab.js` (the Lab: experiments on the rack, from learning from past runs to a rack saved as a picture or a tune), `soup.js` (more of the Lab: sets GHM always uses together, the number where a dial lets a danger through, crossing two racks, breaking each guard in turn, a watcher bred from past sessions, and a seven-step idea workflow), `rewind.js` (a finished session on a tape: guess which module would have stepped in at each moment, and see what it would have done; it never claims to know how Claude would have carried on), `liar.js` (five real modules, one tampered with: find it by sending signals), `museum.js` (what died out in the Soup, and why), `apart.js` (the fewest one-rule pieces that answer like a module does, found by running both and by trying to fool the pieces), `skills.js` (every skill as a module: search by what you want to do, call one, or say something it fits; it also reads your own library from `skills.json` when that file is there, and the page works without it), `pot.js` and `brew.js` (the Soup: a living pot where modules meet dangers, breed and starve; `pot.js` holds the rules, `brew.js` the wiring to GHM's code, the picture, breeding by hand and the scoop), `lame.js` (lamejs 1.2.7, not ours: makes the tune an mp3; LGPL, see `lame.LICENSE.txt`), `kits.js` (make your own stackables and domains, and the list of all that stacks), `acts.js` (plays the situation a quiet module waits for), `progs.js` (GHM's programs, run in the page), `real.js` (runs a flow start to finish in a practice shop; GHM's own gates judge each step), `run.js` (the optional extras that do: a cloud session), `eggs.js`, `worker.js` |
 
+## The workshop
+
+The switch at the top of the page turns the toy into a workshop. There you stack bricks for what goes into Claude's context and
+round it: instructions, rules, voices, memory, skills, commands, helpers, hooks, tools ("implements"), connections, workflows,
+flows and work blocks, permissions, settings, stacks, presets, plugins and prompts. It shows moment by moment what Claude holds,
+runs hooks and tools for real, says what won't work, and hands over the files.
+
+| File | What it does |
+|---|---|
+| `page/shopkinds.js` | the 34 kinds of part: their fields, the files each becomes, when Claude holds them, what can be wrong. No page needed; it loads in Node |
+| `page/shop.js`, `page/shop.css` | the bench: stacking, trying, asking Claude to build, getting it out, the map |
+| `shoprun.py`, `page/shopworker.js` | runs a hook, a status line or a tool in the browser; programs it would start are only pretended |
+| `shop.py` | `put` a saved build into a project, `unput` it again, `map` it into this repo. It goes along in every zip as `put.py` |
+| `builds/` | what was built and put on GHM's maps; `builds/README.md` is the generated list |
+
+`python3 apps/modular/shop.py --selftest` checks putting and taking out. `node apps/modular/checks/shoptests.js` checks the workshop on a served page.
+This repository is public, so what you put in `builds/` is too. `shop.py map` refuses a build with a real-looking key in it.
+
+## Build and check the page
+
 Build the page and open it. This takes about 15 seconds and needs nothing but this repo, Python and `npm` (to fetch Pyodide once):
 
 ```
