@@ -61,7 +61,7 @@ class World:
         self.home.mkdir(parents=True)
         (self.home / ".gitconfig").write_text('[protocol "file"]\n\tallow = always\n', encoding="utf-8")      # some machines forbid it: `thin` fetches so
         self.env = {**{k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "CLAUDE"))}, **WHO, "HOME": str(self.home), "USERPROFILE": str(self.home),
-                    "TMPDIR": str(self.home), "CLAUDE_PROJECT_DIR": str(self.top), "PYTHONDONTWRITEBYTECODE": "1", "GIT_TERMINAL_PROMPT": "0", "GH_TOKEN": "", "PATH": os.environ.get("PATH", "")}
+                    **dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(self.home)), "CLAUDE_PROJECT_DIR": str(self.top), "PYTHONDONTWRITEBYTECODE": "1", "GIT_TERMINAL_PROMPT": "0", "GH_TOKEN": "", "PATH": os.environ.get("PATH", "")}
         self.top.mkdir()
         self.git("init", "-q", "-b", "main")
         now = time.time()
@@ -81,7 +81,7 @@ class World:
         for n in range(12):
             stamp = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(now - 3600 * (n + 2)))
             rows = [said("user", f"what is the tax on {n} things?"), said("assistant", "I read src/shop.py: the tax is 0.2.", ("Read", {"file_path": str(self.top / "src/shop.py")}))]
-            rows[1]["message"].update(id=f"m{n}", model="claude-opus-5-6", usage={"input_tokens": 9, "cache_read_input_tokens": 30000, "cache_creation_input_tokens": 900, "output_tokens": 40})
+            rows[1]["message"].update(id=f"m{n}", model="claude-opus-5-5", usage={"input_tokens": 9, "cache_read_input_tokens": 30000, "cache_creation_input_tokens": 900, "output_tokens": 40})
             answer = {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t0", "content": SHOP}]}}
             (past / f"past{n}.jsonl").write_text("".join(json.dumps({**r, "timestamp": stamp, "sessionId": f"past{n}", "cwd": str(self.top), "requestId": f"r{n}"}) + "\n" for r in [*rows, answer]), encoding="utf-8")
         done = self.run([sys.executable, "-B", str(tree / "loadout/kits/reflex/moments/moments.base/install.py"), str(self.top)])
@@ -109,7 +109,7 @@ class World:
         shutil.copytree(self.folder, new.folder, symlinks=True)
         new.top, new.home = new.folder / "shop", new.folder / "home"
         new.scripts = new.top / ".claude" / "moments"
-        new.env = {**self.env, "HOME": str(new.home), "USERPROFILE": str(new.home), "TMPDIR": str(new.home), "CLAUDE_PROJECT_DIR": str(new.top)}
+        new.env = {**self.env, "HOME": str(new.home), "USERPROFILE": str(new.home), **dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(new.home)), "CLAUDE_PROJECT_DIR": str(new.top)}
         projects = new.home / ".claude" / "projects"
         for old in list(projects.iterdir()):
             old.rename(projects / re.sub(r"[^A-Za-z0-9]", "-", str(new.top)))
@@ -205,7 +205,7 @@ def thin(world: World) -> list:
         top = world.folder / f"thin{n}"
         shutil.copytree(first, top, symlinks=True)
         if ev:
-            ev = json.loads(json.dumps({**ev, "cwd": str(top)}).replace("src/shop.py", f"{top}/src/shop.py"))
+            ev = json.loads(json.dumps({**ev, "cwd": str(top)}).replace("src/shop.py", json.dumps(str(top / "src/shop.py"))[1:-1]))      # a Windows path has backslashes
         world.run(["sh", "-c", line.replace("{words}", "tax")], json.dumps(ev).encode() if ev else b"", cwd=top, CLAUDE_PROJECT_DIR=str(top))
         gone = start - missing(top)
         shutil.rmtree(top, ignore_errors=True)
@@ -278,7 +278,10 @@ def damaged(world: World) -> list:
     def rubbish(here: World) -> None:
         (here.top / "src/odd.py").write_bytes(b"x = '\xff\xfe'\n")
         (here.top / "notes/odd.md").write_bytes(b"# \xff\xfe [[x]]\n")
-        (here.top / "docs/lost.md").symlink_to("nowhere.md")
+        try:
+            (here.top / "docs/lost.md").symlink_to("nowhere.md")
+        except OSError:                                                         # a Windows account that may not make links
+            pass
         (here.home / "site/left-1.0.dist-info").mkdir(parents=True)              # a package cut short while it was installed
         here.env["PYTHONPATH"] = str(here.home / "site")
         for page in [*here.top.joinpath(".git").glob("*.json"), here.top / ".claude/abort.json"]:

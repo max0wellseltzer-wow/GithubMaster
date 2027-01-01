@@ -320,7 +320,7 @@ def price_can_be_asked():
 @stops("380ddd478:budget_meter.py:1")
 def the_meter_leaves_no_files():
     repo = Repo()
-    path = repo.talk(user("x"), {**claude("y"), "message": {"id": "m", "role": "assistant", "model": "claude-opus-5-6", "content": [], "usage": {"input_tokens": 9, "output_tokens": 9}}})
+    path = repo.talk(user("x"), {**claude("y"), "message": {"id": "m", "role": "assistant", "model": "claude-opus-5-5", "content": [], "usage": {"input_tokens": 9, "output_tokens": 9}}})
     script = next((GHM / "loadout").rglob("budget_meter.py"))
     repo.run([sys.executable, "-B", str(script)], json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "s", "cwd": str(repo.top), "transcript_path": path, "prompt": "x"}))
     left = repo.git("status", "--short", "-uall")

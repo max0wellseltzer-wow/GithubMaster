@@ -27,13 +27,14 @@ not found in the file it was planted in, or the decoy (a piece whose selftest mu
 Saboteurs are known-bad code, so each test runs LOCKED IN (Linux namespaces: util-linux `unshare`, no root needed):
 no network, the whole disk read-only (what it writes in the copy goes to memory and is gone after), home folders and /tmp hidden, its own HOME, no variable of yours, a cap on file
 size and memory, killed with every child at its time limit. The verdict is the exit code and the selftest's own last
-line, which must be the one it prints with nothing planted. Without namespaces it refuses, unless `--unlocked`.
+line, which must be the one it prints with nothing planted. Without namespaces it refuses, unless `--unlocked`; on Windows always.
 Standard library, git, no model, no tokens. Why: "the smaller GHM is just as good" rests on these tests (2026-12-26).
 """
 from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import difflib
 import hashlib
 import json
@@ -296,6 +297,9 @@ ENV = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "
        "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", "PYTHONDONTWRITEBYTECODE": "1"}
 
 
+RUNS = os.name != "nt"                                  # Windows can neither lock a saboteur in nor end all it started: nothing is planted there
+
+
 def can_lock() -> bool:
     if not all(shutil.which(tool) for tool in ("unshare", "setpriv", "mount")):
         return False
@@ -548,6 +552,9 @@ def main(argv: list) -> int:
     parser.add_argument("--unlocked", action="store_true")
     opts = parser.parse_args(argv)
     locked = not opts.unlocked
+    if opts.what in ("run", "prove", "check") and not RUNS:
+        print("REFUSED: Windows can neither lock a saboteur in nor end all it started\nnext: run it in Linux (WSL does); `list` and `show` work here")
+        return 2
     if opts.what in ("run", "prove", "check") and locked and not can_lock():
         print("REFUSED: this machine has no namespaces to lock a saboteur in (Linux with util-linux's unshare and setpriv has)\n"
               "next: run it there, or add --unlocked if broken code of this repo may run here with your files and network in reach")
@@ -698,26 +705,27 @@ def selftest(deep: bool = False) -> int:
         bad += [f"a change of words only was not left out: {left}"] * (left != {"part: only words changed": 1, "whole: only words changed": 1})
         texts = [b["files"][add] for b in found if add in b["files"]]
         bad += ["a saboteur lost today's tests"] * any("first(2) != 4" not in t for t in texts)
-        globals()["LIMIT"], was = 4, LIMIT
-        os.environ["SABOTEUR_SECRET"] = "secret"
-        try:
-            got = score(repo, [b for b in found if slow not in b["files"] or b["kind"] == "part"], 3, locked)
-        finally:
-            globals()["LIMIT"] = was
-        said = {r["id"].split(":", 1)[1] + ("/" + r["piece"] if r["kind"] == "whole" else ""): r for r in got["rows"]}
-        want = {"add.py:0": True, "add.py:1": False, "sly.py:0": True, "slow.py:0": True, "whole/x.add": True, "whole/x.sly": True}
-        bad += [f"void for nothing: {got['void']}"] * bool(got["void"])
-        bad += [f"caught or not is wrong: { {k: v['caught'] for k, v in said.items()} }"] * ({k: v["caught"] for k, v in said.items()} != want)
-        bad += ["a selftest that ends at once with exit 0 was not found out"] * ("without its usual" not in said.get("sly.py:0", {}).get("why", ""))
-        bad += ["a selftest over its time was not named"] * ("ran past" not in said.get("slow.py:0", {}).get("why", ""))
-        with open(os.devnull, "w") as hush:
-            keep, sys.stdout = sys.stdout, hush
+        if RUNS:
+            globals()["LIMIT"], was = 4, LIMIT
+            os.environ["SABOTEUR_SECRET"] = "secret"
             try:
-                missed = [r for r in got["rows"] if not r["caught"]]
-                codes = [report(got, {r["id"]: "x" for r in missed}), report(got, {}), report({"void": ["x"], "rows": []}, {}), report(score(repo, [], 1, locked), {})]
+                got = score(repo, [b for b in found if slow not in b["files"] or b["kind"] == "part"], 3, locked)
             finally:
-                sys.stdout = keep
-        bad += [f"the exit codes are {codes}, not 1 (damage missed), 0 (none shown), 3 (void), 3 (nothing planted)"] * (codes != [1, 0, 3, 3])
+                globals()["LIMIT"] = was
+            said = {r["id"].split(":", 1)[1] + ("/" + r["piece"] if r["kind"] == "whole" else ""): r for r in got["rows"]}
+            want = {"add.py:0": True, "add.py:1": False, "sly.py:0": True, "slow.py:0": True, "whole/x.add": True, "whole/x.sly": True}
+            bad += [f"void for nothing: {got['void']}"] * bool(got["void"])
+            bad += [f"caught or not is wrong: { {k: v['caught'] for k, v in said.items()} }"] * ({k: v["caught"] for k, v in said.items()} != want)
+            bad += ["a selftest that ends at once with exit 0 was not found out"] * ("without its usual" not in said.get("sly.py:0", {}).get("why", ""))
+            bad += ["a selftest over its time was not named"] * ("ran past" not in said.get("slow.py:0", {}).get("why", ""))
+            with open(os.devnull, "w") as hush:
+                keep, sys.stdout = sys.stdout, hush
+                try:
+                    missed = [r for r in got["rows"] if not r["caught"]]
+                    codes = [report(got, {r["id"]: "x" for r in missed}), report(got, {}), report({"void": ["x"], "rows": []}, {}), report(score(repo, [], 1, locked), {})]
+                finally:
+                    sys.stdout = keep
+            bad += [f"the exit codes are {codes}, not 1 (damage missed), 0 (none shown), 3 (void), 3 (nothing planted)"] * (codes != [1, 0, 3, 3])
         if locked:
             bad += [f"a saboteur wrote {spot}" for spot in spots if (repo / add).read_text(encoding="utf-8").startswith("taken") or spot != str(repo / add) and Path(spot).exists()]
             Path(HERE / "saboteur-was-here").unlink(missing_ok=True)
@@ -748,8 +756,13 @@ def selftest(deep: bool = False) -> int:
             Bench(repo, 1, locked).folder.cleanup()
             bad += ["the copies of a killed run stay for ever"] * copies.exists()
         (repo / add).write_text(fine.replace("x + x", "x + 1"), encoding="utf-8", newline="")
-        red = score(repo, [b for b in found if sly in b["files"]] + [{**found[0], "files": {add: "import sys\nsys.exit(1)\n"}}], 2, locked)
-        bad += ["tests that fail before anything is planted did not void the run"] * (not any("nothing planted" in v for v in red["void"]))
+        if RUNS:
+            red = score(repo, [b for b in found if sly in b["files"]] + [{**found[0], "files": {add: "import sys\nsys.exit(1)\n"}}], 2, locked)
+            bad += ["tests that fail before anything is planted did not void the run"] * (not any("nothing planted" in v for v in red["void"]))
+        else:
+            with open(os.devnull, "w") as hush, contextlib.redirect_stdout(hush):
+                code = main(["run", "--unlocked"])
+            bad += ["where nothing can be locked in, `run --unlocked` did not refuse"] * (code != 2)
     if deep:
         me = Path(__file__).read_text(encoding="utf-8")
         body = me.index("\nBREAKS = {")
@@ -771,7 +784,7 @@ def selftest(deep: bool = False) -> int:
             bad += [line for line in pool.map(broken, {**BREAKS, **(LOCK_BREAKS if locked else {})}.items()) if line]
     for line in bad:
         print("  " + line)
-    print("SABOTEUR FAILED" if bad else "SABOTEUR OK" + ("" if locked else " (the locked room was not checked: no namespaces here)"))
+    print("SABOTEUR FAILED" if bad else "SABOTEUR OK" + ("" if locked else " (the locked room was not checked: no namespaces here)" if RUNS else " (only the cutting was checked: no saboteur runs on Windows)"))
     return int(bool(bad))
 
 
