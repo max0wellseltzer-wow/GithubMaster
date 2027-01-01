@@ -6,7 +6,7 @@ Everything else stays in the brain repo (`skill-library/`, thousands of skills) 
 
 | Skill | Use it when | From |
 |---|---|---|
-| librarian | you need a skill from brain's library; runs brain's own finder by task words (`loadout/brainpath.py find`) | brain (GHM keeps a pointer; owner: Max to decide) |
+| librarian | you need a skill from brain's library; runs brain's own finder by task words (`loadout/brainpath.py find`) | brain |
 | skill-maestro | picking and running the best skills for a real task | max0wellseltzer-wow/skill-maestro |
 | skill-shelf | hiding or showing skills to save tokens | brain |
 | grill-me, grilling | stress-testing a plan or design by hard questions | mattpocock/skills (MIT) |
@@ -71,8 +71,7 @@ Changed from the source copies: staged-secret-scan and hook-preflight examples r
 shell-compound hook (`F=...; [ -f "$F" ] && ...`) through sh; each shipped script's `selftest()` runs in the bench.
 `staged_scan.py`'s selftest sets GIT_CONFIG_GLOBAL and GIT_CONFIG_NOSYSTEM, so its fixture repo ignores the machine's git
 config (brain's copy lacks the two lines: with core.autocrlf and core.safecrlf on, its `git add` fails).
-Changed from the source copies: `skill-shelf` paths point here (not `C:/...`). `librarian` here is a pointer (which repo
-owns it is Max's call): it runs brain's `skill-library/librarian/find.py`, found by `loadout/brainpath.py` (SKILL_LIBRARY or BRAIN,
+Changed from the source copies: `skill-shelf` paths point here (not `C:/...`). `librarian` here points at brain's finder: it runs brain's `skill-library/librarian/find.py`, found by `loadout/brainpath.py` (SKILL_LIBRARY or BRAIN,
 then a brain folder beside, then /home/user/brain); `librarian/find.py` here is an old fork, unused, kept until Max
 says it goes. A row marked `brain` is re-synced from brain by hand: checkup warns (never fails) when one differs from
 brain's committed copy (`brain_drift`).

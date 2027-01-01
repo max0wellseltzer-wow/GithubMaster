@@ -1228,9 +1228,15 @@ def preset_brain(root: Path | None = None) -> list:
     return out
 
 
-# GithubMaster's librarian is a pointer to brain's finder, not a copy of brain's skill: which repo owns it is Max's
-# call (plan.max, 2027-01-01), so its row stays `brain (...)` and only the drift check passes it over, by name.
+# GithubMaster's librarian runs brain's finder instead of carrying a copy of brain's skill, so the drift check passes it
+# over, by name. Which repo owns it is Max's call (plan.max, 2027-01-01): its From column stays `brain`, untouched here.
 POINTERS = {"librarian"}
+
+# Lines GithubMaster added to a `From: brain` skill on purpose, each recorded under "Changed from the source copies" in
+# .claude/skills/README.md: brain_drift leaves them out, so it never asks a session to undo them (skill -> lines).
+KEPT_LOCAL = {"staged-secret-scan": (
+    "import os   # the fixture repo answers to no machine's git config (the bench plays a hostile one: autocrlf, hooks)",
+    'os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")')}
 
 
 def brain_rows(readme: str) -> list:
@@ -1244,12 +1250,13 @@ def brain_rows(readme: str) -> list:
     return out
 
 
-def _brain_kept(raw: bytes) -> list:
-    """The lines brain_drift compares: not a line that runs a command (`python ...`: GithubMaster's own paths), not the
-    frontmatter `description:` line, and nothing from `## Original description` on (GithubMaster's approved rewrite of
-    every description, commit e05d45791, recorded in .claude/skills/README.md)."""
+def _brain_kept(raw: bytes, local: tuple = ()) -> list:
+    """The lines brain_drift compares, brain's part only: not a line that runs a command (`python ...`: GithubMaster's
+    own paths), not the frontmatter `description:` line, nothing from `## Original description` on (GithubMaster's
+    approved rewrite of every description, commit e05d45791, recorded in .claude/skills/README.md), and none of
+    `local`, the skill's KEPT_LOCAL lines."""
     lines = raw.decode("utf-8", "replace").split("\n## Original description", 1)[0].splitlines()
-    return [line for line in lines if "`python" not in line and not line.startswith("description:")]
+    return [line for line in lines if "`python" not in line and not line.startswith("description:") and line.strip() not in local]
 
 
 def brain_drift(root: Path | None = None, lib: Path | None = None) -> list:
@@ -1273,7 +1280,6 @@ def brain_drift(root: Path | None = None, lib: Path | None = None) -> list:
                 if ask("rev-parse", "-q", "--verify", r + "^{commit}").returncode == 0), None)
     if ref is None:
         return []
-    keep = _brain_kept
     out = []
     readme = root / ".claude/skills/README.md"
     for name in brain_rows(readme.read_text(encoding="utf-8") if readme.is_file() else ""):
@@ -1281,20 +1287,23 @@ def brain_drift(root: Path | None = None, lib: Path | None = None) -> list:
         listed = ask("ls-tree", "-r", "--name-only", ref, f"{prefix}{name}/").stdout.decode().split()
         if not here.is_dir() or not listed:
             continue
+        local = KEPT_LOCAL.get(name, ())
         differ = [rel_name for rel_name in (one.split(f"{prefix}{name}/", 1)[1] for one in listed)
                   if (here / rel_name).is_file()
-                  and keep(ask("show", f"{ref}:{prefix}{name}/{rel_name}").stdout) != keep((here / rel_name).read_bytes())]
+                  and _brain_kept(ask("show", f"{ref}:{prefix}{name}/{rel_name}").stdout, local)
+                  != _brain_kept((here / rel_name).read_bytes(), local)]
         if differ:
             out.append(f".claude/skills/{name} (From: brain) differs from brain's {prefix}{name} at {ref.rsplit('/', 1)[-1]}: "
-                       f"{', '.join(differ)}; re-sync it from brain here, or mark the row as GithubMaster's own")
+                       f"{', '.join(differ)}; bring brain's own changes over by hand and keep GithubMaster's (listed under "
+                       f"'Changed from the source copies' in .claude/skills/README.md); which copy owns it is Max's call")
     return out
 
 
 def brain_checks_selftest() -> bool:
     """A preset naming ../brain or C:/brain is a fault, the brainpath command is none; a preset saying `/librarian`
     is a fault unless a piece of it installs the librarian. A `From: brain` row whose file differs from brain's commit
-    is a warning; the same file, or one differing only on a `python` line or in its description, is none, and so is a
-    POINTERS row. SKILL_LIBRARY may be named anything."""
+    is a warning; the same file, or one differing only on a `python` line, in its description or by a KEPT_LOCAL line,
+    is none, and so is a POINTERS row. SKILL_LIBRARY may be named anything."""
     import tempfile
     tmp = Path(tempfile.mkdtemp())
     use = tmp / "ghm" / PRESETS_USE
@@ -1321,16 +1330,30 @@ def brain_checks_selftest() -> bool:
     (skills / "kept").mkdir(parents=True)
     (skills / "librarian").mkdir(parents=True)
     (skills / "README.md").write_text("| Skill | Use | From |\n|---|---|---|\n| kept | x | brain |\n| own | y | GithubMaster |\n"
-                                      "| librarian | z | brain (GHM keeps a pointer; owner: Max to decide) |\n", encoding="utf-8")
+                                      "| librarian | z | brain |\n", encoding="utf-8")
     (skills / "librarian" / "SKILL.md").write_text("GithubMaster's pointer\n", encoding="utf-8")
     (skills / "kept" / "SKILL.md").write_text(page.format(d="Use when x.", tail="\n## Original description\n\nBrain's words.\n")
                                               .replace("kept.py --repo C:/x", ".claude/skills/kept/kept.py --repo ."), encoding="utf-8")
     level = brain_drift(tmp / "ghm", shelf)
+    kept = list(KEPT_LOCAL.items())[0]
+    (shelf / kept[0]).mkdir(parents=True)
+    (shelf / kept[0] / "x.py").write_text("a\nb\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(brain), "add", "-A"], capture_output=True, env=env)
+    subprocess.run(["git", "-C", str(brain), "commit", "-qm", "y"], capture_output=True, env=env)
+    (skills / kept[0]).mkdir(parents=True)
+    (skills / kept[0] / "x.py").write_text("a\n    " + "\n    ".join(kept[1]) + "\nb\n", encoding="utf-8")
+    (skills / "README.md").write_text((skills / "README.md").read_text() + f"| {kept[0]} | w | brain |\n", encoding="utf-8")
+    local = brain_drift(tmp / "ghm", shelf)
+    (skills / kept[0] / "x.py").write_text("a\nb, changed here\n", encoding="utf-8")
+    local_drift = brain_drift(tmp / "ghm", shelf)
+    (skills / kept[0] / "x.py").write_text("a\nb\n", encoding="utf-8")
     (skills / "kept" / "SKILL.md").write_text("one\ntwo, changed here\n", encoding="utf-8")
     drift = brain_drift(tmp / "ghm", shelf)
     return (clean == [] and sorted(f.split(" ")[0].rsplit("/", 1)[-1] for f in faulted) == ["bad.json", "dead.json"]
-            and brain_rows((skills / "README.md").read_text()) == ["kept"]
-            and level == [] and len(drift) == 1 and "kept" in drift[0] and brain_drift(tmp / "ghm", tmp / "none") == [])
+            and brain_rows((skills / "README.md").read_text()) == ["kept", kept[0]]
+            and level == [] and local == [] and len(local_drift) == 1 and kept[0] in local_drift[0]
+            and len(drift) == 1 and "kept" in drift[0] and "re-sync" not in drift[0] and "Max's call" in drift[0]
+            and brain_drift(tmp / "ghm", tmp / "none") == [])
 
 
 def unheeded() -> list:
