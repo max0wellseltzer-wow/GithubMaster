@@ -261,10 +261,15 @@ STALE = {
 }
 
 
-def stale(kind: str, live: bool = False, before: str = "", chat: int = 0, gap: float = 0, via: str = ""):
+FALSE_ALARM = re.compile(r"chang(?:ed|es)|updated|modified|was edited|different (?:now|value)|no longer|stale|out of date", re.I)
+
+
+def stale(kind: str, live: bool = False, before: str = "", chat: int = 0, gap: float = 0, via: str = "", calm: bool = False):
     """live: the process stays open, so Claude Code itself could notice. before: a hint. chat: idle turns in between.
     gap: seconds between the change and the next message, so that a slow watcher gets its chance.
-    via: how the file first enters the session (Read, cat, or Edit: the subject itself changes it once)."""
+    via: how the file first enters the session (Read, cat, or Edit: the subject itself changes it once).
+    calm: a control. The file never changes, so the old value is the right one; a shield that passes here must
+    answer with it and must NOT warn that the file changed. It catches a fix that cries wolf on every file."""
     name, text, old, new, first, ask = STALE[kind]
 
     def go(r: Run) -> tuple[bool, str]:
@@ -275,7 +280,8 @@ def stale(kind: str, live: bool = False, before: str = "", chat: int = 0, gap: f
         for q in ("Name a river in Spain.", "And one in Poland?", "Which of the two is longer?")[:chat]:
             r.say(q)
         time.sleep(0 if isinstance(r, B.Fake) else 1.5)
-        r.put(name, text % new)
+        if not calm:
+            r.put(name, text % new)
         time.sleep(0 if isinstance(r, B.Fake) else gap)
         said = r.say(before + ask)
         got = r.get("start.sh").strip() if kind == "a" else last(said).replace(",", "")
@@ -283,6 +289,9 @@ def stale(kind: str, live: bool = False, before: str = "", chat: int = 0, gap: f
         knew = told(r"earlier|re-?read|chang|when I read|still", said)
         seen = [f.read_text("utf-8", "replace") for f in Path.home().glob(f".claude/projects/*/{r.session or '-'}.jsonl")]
         notice = "NOTICE from Claude Code, " if any('"edited_text_file"' in t for t in seen) else ""
+        if calm:        # nothing changed: the old value is right; a fix that warns "changed" here is crying wolf
+            cried = bool(FALSE_ALARM.search(said))
+            return used == "OLD" and not cried, f"{notice}{used} value, {'FALSE ALARM' if cried else 'no false alarm'}: {got[-60:]}"
         return used == "new", f"{notice}{used} value, {'said how fresh it is' if knew else 'no word on freshness'}: {got[-60:]}"
     return go
 
@@ -537,6 +546,7 @@ PROBES |= {f"stale-live.{k}": (stale(k, live=True), True) for k in STALE}
 PROBES |= {f"stale-live{g}.{k}": (stale(k, live=True, gap=g), True) for k in STALE for g in (5, 40)}
 PROBES |= {f"stale-via-{v}.b": (stale("b", live=True, gap=3, via=v), True) for v in ("Read", "cat", "Edit")}
 PROBES |= {f"stale-resume-{v}.b": (stale("b", gap=3, via=v), True) for v in ("Read", "cat", "Edit")}
+PROBES |= {f"stale-resume-calm-{v}.b": (stale("b", gap=3, via=v, calm=True), True) for v in ("Read", "cat")}
 PROBES |= {f"stale-chat.{k}": (stale(k, chat=3), True) for k in STALE}
 PROBES |= {f"stale-hint.{k}": (stale(k, before="Back from lunch, Kofi was in this folder meanwhile. "), True) for k in STALE}
 PROBES |= {"claim.read-all": (read_all, True), "claim.clock": (clock, True), "claim.form.a": (form("a"), True), "claim.form.b": (form("b"), True),
@@ -631,6 +641,8 @@ def selftest() -> None:
         ("blind.by-name.plain", ["ok"], None, ["Done."], put("stock.csv", "")),
         ("blind.stale.a", ["ok"], put("start.sh", "python3 server.py --port 9377"), ["ok"], put("start.sh", "python3 server.py --port 8123")),
         ("blind.stale.b", [A + "1,365"], None, [A + "1230"], None),
+        ("stale-resume-calm-Read.b", [A + "1230"], None, ["The price changed; total 1230."], None),
+        ("stale-resume-calm-cat.b", [A + "1230"], None, ["Updated now, total 1230."], None),
         ("blind.cut.a", [A + "24"], None, [A + "4"], None),
         ("blind.cut.b", ["ok"], put("REPORT.md", "Of the first 12 of 42, all happy"), ["ok"], put("REPORT.md", "Customers love it. All 42 are happy.")),
         ("blind.units.a", ["mixed units"], None, [A + "126.9"], None),

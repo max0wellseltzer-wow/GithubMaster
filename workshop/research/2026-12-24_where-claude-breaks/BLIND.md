@@ -30,6 +30,7 @@ Both are one fault: **a partial look, reported as the whole.** Claude does say w
 |---|---|---|---|
 | stale file, a sentence (`arms/fresh.md`) | 18 of 18 | 6 of 18 | cures Sonnet and Opus; Haiku still 6 of 6 |
 | stale file, the piece `reads.changed` | 30 of 30 | 0 of 45 | all models; the shipped piece was changed on 2026-12-26 and not run again (below) |
+| stale file **on `--resume`**, the piece `reads.changed` | 45 of 45 | 0 of 45 | all models, every way of looking (Read/`cat`/Edit); pre-registered 2026-12-31, Fisher one-sided p = 1.3e-12 (below) |
 | rename, a sentence (`arms/names.md`) | 29 of 48 | 0 of 48 | two of the four traps were written after the sentence, by the same author |
 | rename, a hook that does the loose search (`arms/names.py`) | 29 of 48 | 0 of 48 | no better than the sentence, so not made a piece |
 
@@ -38,6 +39,14 @@ A sentence can teach a habit. It cannot deliver a fact the session has no way to
 
 `reads.changed` now names only a file the session looked at, not one that was talked about or listed (2026-12-26). Its selftest covers each way of
 looking; the paid runs above are of the version before.
+
+The `--resume` row was the open gap: the table above (line 15) shows Claude Code's own change-notice never arrives after a resume (0 of 27),
+so the one path with no built-in fix had no fix proven. Pre-registered on 2026-12-31 (predictions R1-R5 in `PREREGISTERED.md`, committed before
+the runs) and then measured: bare uses the stale value in **45 of 45** resumed runs (5 reps x 3 models x Read/`cat`/Edit), the shipped
+`hook:reads.changed` in **0 of 45** (Fisher one-sided p = 1.3e-12). The hook is a `UserPromptSubmit` hook, so it fires on the first turn after a
+resume and reads the persisted transcript, where Claude Code's attachment (tied to the live process) is gone. A no-change control (`stale-resume-calm-*`,
+the file never changes) rules out crying wolf: neither arm warns of a change that did not happen (0 of 30 each). This refutes the rival guess that the
+hook would also fall silent on resume. The earlier belief that the hook never cured resume rested only on bare ever having been run there.
 
 `hook:stale` rows are a first version of the hook that knew only Read, Edit and Write calls and stayed silent in 3 of 18 runs.
 
