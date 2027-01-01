@@ -1,4 +1,5 @@
-"""checkupGHM, GithubMaster's own checkup: 42 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: the ways the doctor examines its parts and its whole (its last line counts
+them). It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -9,7 +10,8 @@ seconds), so it can run at every session start. Each check is one function that 
           twice
   Whole   stacks, order, copies, map, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
           windows, win order, hooks, preflight, argv repo
-  Words   paths, retired, tables, generated: what is written about the pieces is still true
+  Words   paths, retired, tables, generated: what is written about the pieces is still true; figures: README's
+          measured figures are the ones the bench rows give (readmeGHM)
   Homes   homes: each kind of record sits in its home under its name rule (workshop/maps/HOMES.txt)
   Wakes   moment: every piece has something that wakes it, or stands in the list of old sleepers (wakesGHM.py)
   Law     constitution: every article of CONSTITUTION.md is still held by the code it names
@@ -420,13 +422,63 @@ def map_() -> list:
            [f"{piece} is in PIECES.md and not on disk: run python workshop/bench/benchGHM.py --map" for piece in sorted(listed - have)]
 
 
-def proof() -> list:
-    """workshop/bench/STACKS.md proves every stack file, and nothing in its stacks or selftests failed."""
-    page = read("workshop/bench/STACKS.md")
+def held_pieces(name: str) -> list:
+    """The pieces cell the bench writes for a stack file today: applyGHM.read_stack, as the bench reads it (an included
+    `stack X` line opened up, a piece's arguments left off), each piece by the last part of its path."""
+    return [piece.rsplit("/", 1)[-1] for piece, _ in applyGHM.read_stack(name)]
+
+
+def proof(page: str | None = None, held: dict | None = None) -> list:
+    """workshop/bench/STACKS.md proves every stack file as it stands: each has a row, the row lists the pieces the
+    file holds today in the file's order, and nothing in its stacks or selftests failed. A row for other pieces
+    proves another stack: until 2026-12-26 only the name was looked for, five stack files had changed since their
+    rows were made, and a row pasted under a new name passed. A stack has one row: the bench writes over the first,
+    so a second is nobody's proof. A row typed by hand with the right pieces still passes: only the bench can say a
+    stack holds."""
+    page = read("workshop/bench/STACKS.md") if page is None else page
     proven = page.split("## Every pair")[0]
-    out = [f"stack {name} has no row in STACKS.md: run the bench" for name in STACKS
-           if name != "project" and f"**stack {name}**" not in proven]
+    found = re.findall(r"^\| \*\*stack ([^*|]+)\*\* \| ([^|]*?) \|", proven, re.M)
+    rows, named = dict(found[::-1]), [name for name, _ in found]                                   # a stack's first row
+    out = [f"stack {name} has {named.count(name)} rows in STACKS.md: the bench writes over the first; take the other out"
+           for name in dict.fromkeys(named) if named.count(name) > 1]
+    for name in [n for n in STACKS if n != "project"] if held is None else held:
+        try:
+            pieces = held_pieces(name) if held is None else held[name]
+        except SystemExit as why:           # read_stack refuses a file it cannot read; stacks() names a line that is no piece
+            out.append(f"stack {name} cannot be read: {str(why)[:90]}")
+            continue
+        row = rows[name].split(" + ") if name in rows else None
+        if row is None:
+            out.append(f"stack {name} has no row in STACKS.md: run the bench")
+        elif row != pieces:
+            more, gone = [p for p in pieces if p not in row], [p for p in row if p not in pieces]
+            what = "; ".join(f"{where}: {', '.join(names)}" for where, names in (("in the file, not in the row", more),
+                                                                                  ("in the row, not in the file", gone)) if names)
+            out.append(f"stack {name} is not the stack its row in STACKS.md proved ({what or 'the same pieces, another order or count'}): "
+                       f"run python workshop/bench/benchGHM.py --stacks --only {name}")
     return out + [f"STACKS.md records a failure: {line[:90]}" for line in proven.splitlines() if "✗" in line]
+
+
+def proof_selftest() -> bool:
+    """A row that lists its file's pieces passes. Named, each by its stack: a row copied from another stack (the ghost:
+    a stack nobody benched), the same pieces in another order, a piece listed twice, a stack whose only row is below
+    the proven part, a second row under the true one, and a row with a cross."""
+    row = "| **stack {}** | {} | ✓ | 2 | 0 bytes (~0 tokens) |".format
+    page = "\n".join(["## Stacks proven and measured", row("good", "one.a + two.b"), row("ghost", "one.a + old.c"),
+                      row("turned", "two.b + one.a"), row("double", "one.a + two.b + one.a"), "## Every pair", row("late", "nine.z")])
+    held = {name: ["one.a", "two.b"] for name in ("good", "ghost", "turned", "double")} | {"late": ["nine.z"]}
+    said = proof(page, held)
+    second = page.replace(row("good", "one.a + two.b"), row("good", "one.a + two.b") + "\n" + row("good", "one.a + old.c"), 1)
+    return (proof(page, {"good": held["good"]}) == [] and len(said) == 4
+            and said[0].startswith("stack ghost is not the stack its row in STACKS.md proved (in the file, not in the row: two.b; "
+                                   "in the row, not in the file: old.c)") and said[0].endswith("--stacks --only ghost")
+            and all(f"stack {name} is not" in line and "(the same pieces, another order or count)" in line
+                    for name, line in zip(("turned", "double"), said[1:3]))
+            and said[3] == "stack late has no row in STACKS.md: run the bench"
+            and proof(second, {"good": held["good"]}) == ["stack good has 2 rows in STACKS.md: the bench writes over the first; "
+                                                           "take the other out"]
+            and [line[:28] for line in proof(page.replace("✓", "✗ needs-rtk at one.a", 1), {"good": held["good"]})]
+            == ["STACKS.md records a failure:"])
 
 
 def default() -> list:
@@ -473,16 +525,91 @@ def kinds() -> list:
            [f"README names the kind {name}/, which is not a folder" for name in sorted(named & set(KINDS + ("stacks", "practices")) - have)]
 
 
-def readme() -> list:
-    """Every file or folder README names in backticks is there."""
+# The top folders a README path is looked for under. install, apps and cloud-environment came in on 2026-12-26: README
+# names `install/README.md` and `apps/README.md`, and a path under them that was not there passed. memory/ and
+# handoffs/ stay out: README names no path under them, and `memory/` is also a workspace's folder (ELSEWHERE).
+README_TOPS = ("loadout", "workshop", ".githooks", ".claude", "install", "apps", "cloud-environment")
+
+
+def readme(text: str | None = None) -> list:
+    """Every file or folder README names in backticks, under a folder of README_TOPS or a kind, is there."""
     out = []
-    for name in sorted(set(re.findall(r"`([\w.+/-]+)`", read("README.md")))):
+    for name in sorted(set(re.findall(r"`([\w.+/-]+)`", read("README.md") if text is None else text))):
         top = name.split("/")[0]
         # a config/ path is left out: README names lists that live in a workspace, not here
-        path = GM / name if top in ("loadout", "workshop", ".githooks", ".claude") else G / name if top in KINDS + ("stacks",) else None
+        path = GM / name if top in README_TOPS else G / name if top in KINDS + ("stacks",) else None
         if path and "/" in name and not path.exists():
             out.append(f"README names {name}, which is not there")
     return out
+
+
+def readme_selftest() -> bool:
+    """A path that is not there is named under every top folder README writes paths in; one that is there, a config/
+    path and a bare word are not."""
+    said = readme("See `install/no-such-installer.sh`, `apps/ghost-app/README.md`, `cloud-environment/no-such.json`, "
+                  "`loadout/no-such-thing.py`, `guards/no-such-guard`; and `install/README.md`, `loadout/applyGHM.py`, "
+                  "`config/no-such-list.txt`, `no-such-word`.")
+    return said == [f"README names {name}, which is not there" for name in (
+        "apps/ghost-app/README.md", "cloud-environment/no-such.json", "guards/no-such-guard", "install/no-such-installer.sh",
+        "loadout/no-such-thing.py")]
+
+
+# The README figures readmeGHM cannot pick rows for today, each (preset, figure): both are "sonnet edit" figures that
+# name no sheet, so the one set of rows that fits was found by elimination, not by name. Each entry excuses one such
+# figure and no other: a figure changed by hand passed as a CANNOT when one naming word was dropped with it (2026-12-26).
+UNCHECKED = (("lean-skeleton", -56), ("lean-bone", -62))
+
+
+def figures(page: Path | None = None, usage: Path | None = None, unchecked: tuple = UNCHECKED) -> list:
+    """README's preset figures and stated right counts are the ones the bench rows give: each line of
+    readmeGHM.differs (a figure more than 2 points off its rows, a right count the rows do not show). Ticket 46's
+    next decider, held here since 2026-12-26: two README figures changed by hand had passed every proof (the
+    goal-line sentence changed with them is still read by nothing). A figure or right count the tool cannot pick
+    rows for (a CANNOT) is a fault too, unless UNCHECKED lists it; so is an entry of UNCHECKED that README no
+    longer states (`python -B workshop/bench/readmeGHM.py` shows why a figure cannot be checked)."""
+    tool = load(GM / "workshop/bench/readmeGHM.py")
+    results = tool.audit(page or GM / "README.md", usage or GM / "workshop/bench/usage.txt")
+    out, left = tool.differs(results), list(unchecked)
+    for r in results:
+        c, right = r["claim"], r.get("right") or {}
+        if "CANNOT" not in (r["verdict"], right.get("verdict")):
+            continue
+        if (c["preset"], c["figure"]) in left:
+            left.remove((c["preset"], c["figure"]))
+        else:
+            why = "; ".join(r["why"]) if r["verdict"] == "CANNOT" else right["text"]     # the figure fits: its count cannot be counted
+            out.append(f"README line {c['line']}: {c['preset']} {c['figure']:+g}%: cannot be checked ({why[:150]}): "
+                       "write the model, task, other arm and runs as the rows have them")
+    return out + [f"UNCHECKED in checkupGHM.py lists {preset} {figure:+g}%, and README states no such unchecked figure now: "
+                  "take the entry out" for preset, figure in left]
+
+
+def figures_selftest() -> bool:
+    """A README row whose figure the rows give is no fault, and one the rows give otherwise is named with both
+    figures. One the tool cannot check is a fault unless the list excuses it; an entry excuses one row, not two; an
+    entry README has no row for is named; and a right count no set of runs can show is a fault under a figure that fits."""
+    import tempfile
+    rows = [{"arm": arm, "sheet": "wide-exam.toml aaa", "model": "sonnet", "t": f"2026-11-28T1{i}:00:00", "verdict": "RIGHT",
+             "cost_list_usd": cost} for arm, cost in (("p-true", 0.5), ("p-false", 0.5), ("p-count", 0.5), ("bare", 1.0))
+            for i in range(3)]
+    table = ("# x\n\n| Situation | Preset | Why |\n|---|---|---|\n"
+             "| a | `p-true` | -50% against bare (wide task, sonnet, 3 runs each; 2026-11-28) |\n"
+             "| b | `p-false` | -80% against bare (wide task, sonnet, 3 runs each; 2026-11-28) |\n"
+             "| c | `p-none` | -30% against bare (wide task, sonnet, 3 runs each; 2026-11-28) |\n"
+             "| d | `p-none` | -30% against bare (wide task, sonnet, 3 runs each; 2026-11-28) |\n"
+             "| e | `p-count` | -50% against bare (wide task, sonnet, 3 runs each, 7/7 right; 2026-11-28) |\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        page, usage = Path(tmp) / "README.md", Path(tmp) / "usage.txt"
+        page.write_text(table, encoding="utf-8")
+        usage.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        bare, listed = figures(page, usage, ()), figures(page, usage, (("p-none", -30), ("p-gone", -10)))
+    wrong = "README line 6: p-false -80% vs bare: the rows give -50% (wide-exam.toml aaa, sonnet, 3 v 3 runs)"
+    cannot = "README line {}: {}%: cannot be checked ({}".format
+    return (len(bare) == 4 and bare[0] == wrong and bare[1].startswith(cannot(7, "p-none -30", "no rows: "))
+            and bare[2].startswith(cannot(8, "p-none -30", "no rows: "))
+            and bare[3].startswith(cannot(9, "p-count -50", "README states 7/7 right; no set of runs is 7 runs"))
+            and len(listed) == 4 and listed[0] == wrong and listed[1] == bare[2] and listed[2] == bare[3]
+            and listed[3].startswith("UNCHECKED in checkupGHM.py lists p-gone -10%, and README states no such unchecked figure"))
 
 
 def guards() -> list:
@@ -1225,7 +1352,7 @@ def descriptions_selftest() -> bool:
 
 
 CHECKS = [compiles, loads, docstring, shape, twice, stdlib, in_place, worktree, wired, one_name, protects, no_cache, leaks, one_limit,
-          stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
+          stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, figures, guards, checklist, root, text, backup,
           paths, retired, tables, generated, homes, constitution, windows, win_order, contract, hooks, preflight, argv_repo, asked_gaps,
           hooklogs, moment]
 

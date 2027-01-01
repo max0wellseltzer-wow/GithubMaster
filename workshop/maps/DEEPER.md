@@ -92,6 +92,9 @@ A session that wants one of these extends the file named, in place. A second one
 | where finished sessions' usage went by cause, and what a window, idle compaction or cache life would have changed | `workshop/bench/rewindGHM.py --days 14` (transcripts only, no tokens) |
 | run a skill's eval cases with and without it, judged; WIN/LOSS/TIE or TOO FEW (under 6 cases) | `workshop/bench/benchGHM.py --skill-evals THEME\|FOLDER` (rows to `skillevals.txt`); `--skill-evals-report` ranks every skill's lift, NEVER CALLED, WORSE THAN NONE |
 | a figure in a reply that no output showed | `loadout/checks/claims/claims.numbers` (Stop hook; `claims_numbers.py <transcript>` to look) |
+| fire another repo's guard cases at a stack's real hooks, no model | `workshop/bench/proteusGHM.py --cross` (the cases as data in `workshop/bench/cross/`; `settled.txt` parks each known difference with why) |
+| run a command while a program it calls fails, to see whether it says so | the lab probe `failing` (`workshop/lab/probes/failing.py`; its lines in `workshop/lab/trials/githubmaster.txt`) |
+| which hooks of a workspace break under the PC's conditions (a cp1252 console, Windows paths in the event, a folder name with a space, Windows line ends, six calls at once, a kill part way, a command that starts `python3`) | `ghm gauntlet <ws>` (`loadout/gauntletGHM.py`); which hook copies fell behind GithubMaster: `ghm upstream <ws>` |
 
 ## The doctor
 

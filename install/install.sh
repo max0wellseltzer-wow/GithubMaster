@@ -60,7 +60,12 @@ fi
 say "4/5 ghm"
 uv tool install --force --python "$(command -v python)" "$SOURCE"
 UV="$(command -v uv)"
-PATH="${CALLER_PATH}" "$UV" tool update-shell >/dev/null 2>&1 || true
+# uv exits non-zero when the folder is not on PATH and it cannot tell which shell's start-up file to write. That was
+# hidden, and the last lines still said only "open a new terminal" (2026-12-26). Now the last lines say the step left.
+# uv exits non-zero too when the start-up files already hold the line (this script run again in the same terminal):
+# nothing is left then, and only uv's own words tell the two apart.
+ON_PATH=1
+SAID="$(PATH="${CALLER_PATH}" "$UV" tool update-shell 2>&1)" || case "$SAID" in *"already up-to-date"*) ;; *) ON_PATH=0 ;; esac
 have ghm || fail "ghm was installed but is not on PATH. Open a new terminal and run this again."
 
 say "5/5 ghm setup"
@@ -73,3 +78,8 @@ fi
 printf '\n\033[1;32mGithubMaster is installed.\033[0m Open a NEW terminal, then:\n'
 printf '  ghm init        set up a folder, step by step\n'
 printf '  ghm help        every command\n'
+if [ "$ON_PATH" = 0 ]; then
+  printf '\n\033[1mOne step is left to you:\033[0m uv could not put %s on your PATH. If the new terminal says\n' "${BIN}"
+  printf '"ghm: command not found", add this line to your shell start-up file (~/.profile, ~/.bashrc or ~/.zshrc),\n'
+  printf 'then open another terminal:\n  export PATH="%s:$PATH"\n' "${BIN}"
+fi
