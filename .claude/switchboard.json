@@ -638,6 +638,16 @@
       "guard": true
     },
     {
+      "id": "PreToolUse:check_gate.guard",
+      "event": "PreToolUse",
+      "matcher": "Bash|PowerShell|Monitor",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/checks/gate/gate.base/check_gate.py\" --guard",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0,
+      "guard": true
+    },
+    {
       "id": "PreToolUse:guard_rmroot",
       "event": "PreToolUse",
       "matcher": "Bash|PowerShell|Monitor",

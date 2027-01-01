@@ -223,7 +223,7 @@ def selftest() -> int:
         fresh(Path(tmp))
         install(Path(tmp), commits=True)
         run = lambda tool, c: subprocess.run([sys.executable, str(Path(tmp) / FILE), "--guard"], input=json.dumps({"tool_name": tool, "tool_input": {"command": c}}), capture_output=True, text=True)  # noqa: E731
-        wrong += [f"{t} {c} -> {run(t, c).returncode}" for t, c, rc in (("Bash", "git commit -n -m x", 2), ("Bash", "git commit -m x", 0), ("Edit", "git commit -n", 0)) if run(t, c).returncode != rc]
+        wrong += [f"{t} {c} -> {run(t, c).returncode}" for t, c, rc in (("Bash", "git commit -n -m x", 2), ("Bash", "git commit -m x", 0), ("PowerShell", "git commit -n -m x", 2), ("PowerShell", "git commit -m x", 0), ("Monitor", "git commit -n -m x", 2), ("Edit", "git commit -n", 0)) if run(t, c).returncode != rc]
         wired = "check_gate.py\\\" --guard" in (Path(tmp) / ".claude" / "settings.json").read_text(encoding="utf-8")
     if wrong or not wired:
         print("  the commit guard:", wrong, "wired" if wired else "NOT wired")
