@@ -1,0 +1,1 @@
+2027-01-01T04:40 | /home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer | haiku | 0/1 right | 0 no key | 0 no answer | 1,152,239 tokens | 1243 s | $0.04 | hard-cloud-exam.toml b5fe6efdc853 | arm keel

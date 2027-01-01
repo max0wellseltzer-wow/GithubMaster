@@ -1,6 +1,8 @@
 # The baton lines. The form is at the top of loadout/batonGHM.py; `batonGHM.py check` proves each one can be walked.
 # Chosen 2026-12-24 from 44 that were saved on fab0 and tried: a choice, not a proof that they are the best ones
 # (workshop/research/2026-12-24_baton/ says what was left out, and how to find out).
+# Added 2026-12-31, from the five of the 44 marked "next": appeal, league, shelf and brake. The fifth, ticket-to-merge,
+# starts from a GitHub issue, and this repo has none. origins came out of the test: plain sessions found that way what heal missed.
 
 line improve: GHM is checked, its worst finding is fixed and proved here and on GitHub's machines, and you decide.
   visits 4
@@ -21,6 +23,13 @@ line heal: The doctor looks at a workspace, a repair is planned, you say yes, an
   fix = run fix -> clear look, found hand
   hand = mind clinic-fix mended|needs-owner -> mended look, needs-owner ok
 
+line origins: A workspace is held against a fresh install of what it records, and you say which differences stay.
+  visits 4
+  look = run doctor -> clear differ, found dropped
+  differ = run fresh -> clear done, found ok
+  ok = ask 7d "These differ from a fresh install. Bring them back to it?" -> yes mend, no done
+  mend = mind clinic-fix mended|needs-owner -> mended differ, needs-owner dropped
+
 line promise: Every promise in CONTRACT.md is held against the saved output that should show it, until none is loose.
   visits 6
   read = run contract -> clear done, found mend
@@ -36,3 +45,27 @@ line cut: Taking a piece out needs two yeses from you with a full day between th
   night = wait 1d -> timeout second, no done
   second = ask 7d "A day has passed. Still take it out?" -> yes cut, no done
   cut = mind safe-rename-apply cut|in-use -> cut done, in-use dropped
+
+line appeal: Where the list kept by hand and the bench's own rows disagree about a piece, the rows win unless you object.
+  visits 4
+  differ = run receipts -> clear done, found ok
+  ok = ask 7d "The measured rows disagree with the list kept by hand. Let the rows win?" -> yes rows, no done
+  rows = mind stale-docs-sweep mended|needs-owner -> mended differ, needs-owner dropped
+
+line league: GHM's own forecasts are scored, left alone for a week and scored again, to see who is learning.
+  visits 20
+  score = run forecasts -> clear done, found week
+  week = wait 7d -> timeout score, no done
+
+line shelf: A tested piece that no stack uses gets one week in a workspace, then you keep it or put it back.
+  look = run shelf -> clear done, found pick
+  pick = mind piece-pick picked|none -> picked trial, none done
+  trial = wait 7d -> timeout keep, no dropped
+  keep = ask 7d "Its week is over. Keep the piece?" -> yes done, no dropped
+
+line brake: After a merge the default branch is watched. A red check is traced, and you decide what goes back out.
+  visits 12
+  look = run master-ci -> clear done, found trace, unsure rest
+  rest = wait 20m -> timeout look, yes look, no done
+  trace = mind first-bad-commit opened|flake -> opened decide, flake rest
+  decide = ask 7d "The default branch is red, and a pull request that mends or reverts it is open. Has it served?" -> yes look, redo trace, no done

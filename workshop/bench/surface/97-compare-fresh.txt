@@ -1,0 +1,3 @@
+# command: ghm compare {ws} --fresh
+AS INSTALLED: {ws} has all a fresh install has
+[exit 0]
