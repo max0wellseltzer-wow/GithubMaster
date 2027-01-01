@@ -368,7 +368,8 @@ def ask_all(world: World, names: list) -> dict:
     """{check: [what it found]}: each check over a quarter of the pieces at a time, in a world of its own."""
     def one(job: tuple) -> list:
         name, n = job
-        here = world.copy(f"w-{name}{n}/base")
+        # a folder never used before: Windows keeps one whose git files are read-only, and the next round would meet it
+        here = world.copy(Path(tempfile.mkdtemp(prefix=f"w-{name}{n}-", dir=world.folder.parent)).name + "/base")
         here.rows = world.rows[n::PARTS]
         try:
             return CHECKS[name](here) if here.rows else []
