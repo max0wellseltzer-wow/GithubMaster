@@ -1,6 +1,6 @@
 ---
 name: model-router-test
-description: Sit a task kind's sheet under bare on each candidate model, five runs each, to find the cheapest model that is right every time. Use when model-router-read finds no route, or when a new task kind needs one. Starts real sessions; costs the most of any bench skill; asks first.
+description: Sits a task sheet under bare on each model, five runs, to find the cheapest always-right one. Use when model-router-read finds no route or a new task kind needs one. The costliest bench skill, asks first.
 ---
 
 # Model router (test)
@@ -41,3 +41,7 @@ NOISE:    <yes | no> (<why>)
 
 - Five runs a side is the least that can name a route. Three can not separate models reliably.
 - Never route a kind of task to a model that was WRONG on it in any run.
+
+## When
+
+Sit a task kind's sheet under bare on each candidate model, five runs each, to find the cheapest model that is right every time. Use when model-router-read finds no route, or when a new task kind needs one. Starts real sessions; costs the most of any bench skill; asks first.
