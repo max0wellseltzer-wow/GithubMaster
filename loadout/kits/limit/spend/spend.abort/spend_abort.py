@@ -4,8 +4,7 @@
     python spend_abort.py --selftest
 
 .claude/abort.json maps a tool name to its call limit for one session, e.g. {"Bash": 300, "WebFetch": 60}; the
-installer writes DEFAULTS when the file is absent. With no abort.json at all the calls that cost by themselves, web
-calls and helpers, still have their default limit, and everything else is never touched. A helper is started by the
+installer writes an empty one when the file is absent. No tool has a limit until you name it there (Max, 2026-12-31). A helper is started by the
 tool Agent; `Task`, its old name, in an older abort.json is read as Agent's limit. Calls are counted per tool name in
 the git folder, reset when the session id changes. The call past the limit is denied with the count and the file to
 edit; a tool with no entry is never touched (silent). Builds the core only: limits are call counts, not units or bytes.
@@ -32,8 +31,9 @@ CONF = Path(".claude") / "abort.json"
 STATE = "spend-abort.json"
 
 
-DEFAULTS = {"Bash": 40_000, "WebFetch": 8_000, "WebSearch": 8_000, "Agent": 4_000}     # very high on purpose (Max, 2026-12-26)
-FORMER = {"Bash": 400, "WebFetch": 80, "WebSearch": 80, "Agent": 40}      # what the installer wrote before: replaced, being nobody's choice
+DEFAULTS = {}                   # no limit until the owner names one (Max, 2026-12-31)
+FORMER = ({"Bash": 400, "WebFetch": 80, "WebSearch": 80, "Agent": 40},      # what the installer wrote before: replaced, being nobody's choice
+          {"Bash": 40_000, "WebFetch": 8_000, "WebSearch": 8_000, "Agent": 4_000})
 PROBE_TOOLS = ("Task", "Agent")
 
 
@@ -64,9 +64,6 @@ def reply(ev: dict) -> dict | None:
     try:
         conf = json.loads((top / CONF).read_text(encoding="utf-8"))
         limit = conf.get(tool, conf.get("Task") if tool == "Agent" else None)     # a file written before the tool was renamed
-    except FileNotFoundError:
-        conf = {name: most for name, most in DEFAULTS.items() if name != "Bash"}
-        limit = conf.get(tool)
     except (OSError, ValueError, AttributeError):
         return None
     if tool in PROBE_TOOLS and isinstance(conf.get("probe"), dict):
@@ -91,9 +88,8 @@ def selftest() -> int:
     top = kit.sandbox()
     ev = lambda tool, sid="s": {"hook_event_name": "PreToolUse", "cwd": str(top), "session_id": sid, "tool_name": tool}
     bad = []
-    kit.save(top, STATE, {"sid": "none", "n": {"Bash": DEFAULTS["Bash"], "Agent": DEFAULTS["Agent"] - 1}})
+    kit.save(top, STATE, {"sid": "none", "n": {"Bash": 10 ** 9, "Agent": 10 ** 9}})
     bad += ["spoke with no abort.json"] * any(reply(ev(tool, "none")) is not None for tool in ("Bash", "Agent"))
-    bad += ["with no abort.json a helper past the limit was started"] * ("deny" not in json.dumps(reply(ev("Agent", "none"))))
     (top / CONF).parent.mkdir(parents=True)
     (top / CONF).write_text(json.dumps({"Bash": 2}), encoding="utf-8")
     bad += ["refused under the limit"] * (reply(ev("Bash")) is not None or reply(ev("Bash")) is not None)

@@ -15,7 +15,9 @@ The idea (Max, 2026-12-18: "a context / data system: not all data has to be used
       session is never trapped). What an earlier session left is asked for once, and only of a session that edited
       files; a session that only answers is not held. An item another session is working on right now is never asked
       for here (2026-12-24: two sessions in one folder were held for each other's items). A session that edited files
-      and recorded nothing is asked, once, to leave what a later session needs.
+      and recorded nothing is asked, once, to leave what a later session needs, when the owner's words put something off.
+      Its last reply is kept by code, for the next session's register, so what it says is done or open is not lost: until
+      2026-12-31 every such session was held once, finished or not, and three trial sessions called that a stop for nothing.
   A check that ends in failure reaches a hook as PostToolUseFailure, never as PostToolUse: both are wired, or a run
   that failed is told to the next session as the one before it, "passed" (2026-12-24).
   What looks like a password, a key or a token is left out of the journal and of all that is shown from it.
@@ -40,10 +42,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(1, str(Path(__file__).resolve().parents[3]))      # loadout/kits, when run from the piece's own folder
-if __name__ != "__main__":        # run as the hook, it is imported below, once idle() found something to do
-    import hookkit
+import hookkit  # noqa: E402
 
-ASK_BUDGET = int(os.environ.get("KEEL_ASK_CHARS", "9000"))      # earlier owner words shown at a start, in characters
+
+def number(name: str, usual: int) -> int:
+    """A limit from the environment; words in its place keep the usual one (a hook that ends in a traceback guards nothing)."""
+    try:
+        return int(os.environ.get(name) or usual)
+    except ValueError:
+        return usual
+
+
+ASK_BUDGET = number("KEEL_ASK_CHARS", 9000)                      # earlier owner words shown at a start, in characters
 ASK_CAP = 1500                                                   # an old ask past the budget is cut here, with a pointer
 MAX_BLOCKS = 3
 CHECK = re.compile(r"\b(pytest|unittest|tox|nox|npm (run )?test|yarn test|pnpm test|go test|cargo test|make (test|check)"
@@ -63,6 +73,8 @@ LEFT_OUT = "[secret left out]"
 LIVE = 2 * 3600                                                  # seconds since a session's last row: it may still be at work
 CUES = re.compile(r"\b(instead|replaces?|replaced|wrong|no longer|not|rather|actually|changes?|changed|now|correction|"
                   r"override|anymore|stays?|only)\b", re.I)
+PUT_OFF = re.compile(r"\b(?:(?:next|later|another|other) (?:session|time|chat|conversation)|(?:in|to|for) (?:a |the )?new (?:session|chat)|tomorrow|for later|not now|not yet|next week"
+                     r"|(?:do|does|change|add|handle|leave|comes?|make|fix) (?:\w+ ){0,3}later|only (?:do |change )?(?:change|part|step|the first)|first only)\b", re.I)
 SELF = re.compile(r"\b(i (should|meant to|wanted to) (have )?(say|said)|i meant|what i meant|scratch that|correction:|to correct "
                   r"myself|i misspoke|let me rephrase)\b", re.I)   # the owner correcting their own last words
 COMMON = set("the a an and or of to in on for is are be it this that with as at by from not no but if then than so do does "
@@ -159,6 +171,11 @@ def owed(recs: list, sid: str) -> tuple[list, list]:
     return mine, left
 
 
+def shorter(text: str, head: int = 300, tail: int = 400) -> str:
+    """A reply's first and last words: what was done stands first, what is open stands last."""
+    return text if len(text) <= head + tail + 5 else text[:head].rstrip() + " ... " + text[-tail:].lstrip()
+
+
 def owner_words(recs: list) -> list:
     return [x for x in recs if x.get("kind") == "ask"]
 
@@ -204,6 +221,9 @@ def register(recs: list, sid: str = "") -> str:
         lines.append("NOTES left by earlier sessions:")
         lines += [f"  #{x['n']} {x['text']}" for x in notes[-12:]]
     prev = [x for x in recs if x.get("sid") and x.get("sid") != sid and x.get("kind") in ("edit", "check")]
+    said = [x for x in recs if x.get("kind") == "said" and prev and x.get("sid") == prev[-1]["sid"]]
+    if said and not any(x.get("kind") == "note" and x.get("sid") == prev[-1]["sid"] for x in recs):
+        lines.append("LAST SESSION'S LAST REPLY: " + said[-1]["text"])
     if prev:
         last = prev[-1]["sid"]
         edits = list(dict.fromkeys(x["path"] for x in recs if x.get("kind") == "edit" and x.get("sid") == last))
@@ -310,6 +330,7 @@ def answer(ev: dict):
         due, left = owed(recs, sid)
         mine = [x for x in recs if x.get("sid") == sid]
         edited = any(x.get("kind") == "edit" for x in mine)
+        said = clean(shorter(str(ev.get("last_assistant_message") or "").strip()))
         if due:
             key = json.dumps(sorted(n for n, _ in due))
             ss["blocks"] = ss["blocks"] + 1 if ss["last"] == key else 1
@@ -327,27 +348,17 @@ def answer(ev: dict):
                                     "that waits for a date, an answer or other work stays open: say so and stop. Anything "
                                     f"of today's asks not finished: `{KEEL} todo --later \"<the change, precisely>\"`.")
         elif (edited and not ss["nudged"]
-              and not any(x.get("kind") in ("todo", "done", "defer", "drop", "note") for x in mine)):
+              and not any(x.get("kind") in ("todo", "done", "defer", "drop", "note") for x in mine)
+              and PUT_OFF.search("\n".join(x["text"] for x in owner_words(mine)))):
             ss["nudged"] = True
             reply = hookkit.block("KEEL, once: a later session will not see this conversation. Each part of the owner's "
                                   f"asks that is not finished, or was given to a later session: `{KEEL} todo --later "
                                   f"\"<the change, precisely>\"`. A decision it needs: `{KEEL} note \"...\"`. If "
                                   f"everything asked is done and checked: `{KEEL} note \"done: <what>\"`, then stop.")
+        if edited and said and said != next((x["text"] for x in reversed(mine) if x.get("kind") == "said"), ""):
+            append(top, kind="said", sid=sid, text=said)
     hookkit.save(top, "keel/state.json", st)
     return reply
-
-
-def idle(raw: bytes) -> bool:
-    """True for a shell command that runs no check: answer() would keep nothing of it, so the hook ends here, before
-    hookkit is imported (the commonest event of all: 85 ms of processor time each, now 30). Only where Claude Code names
-    the session in the environment, as here() then needs no trace of which session ran last. Unsure is False."""
-    try:
-        ev = json.loads(raw)
-        cmd = ev["tool_input"]["command"]
-        return ev["hook_event_name"] in ("PostToolUse", "PostToolUseFailure") and ev["tool_name"] == "Bash" \
-            and bool(os.environ.get("CLAUDE_CODE_SESSION_ID")) and isinstance(cmd, str) and not CHECK.search(cmd)
-    except (ValueError, KeyError, TypeError, RecursionError):
-        return False
 
 
 # ---------- the command line ----------
@@ -424,8 +435,7 @@ def selftest() -> int:
 
     def fire(r, ev):
         p = subprocess.run([sys.executable, "-S", "-B", str(me)], input=json.dumps({"cwd": str(r), **ev}),
-                           capture_output=True, text=True, env={**os.environ, "CLAUDE_PROJECT_DIR": str(r),
-                                                                "CLAUDE_CODE_SESSION_ID": ev.get("session_id", "")})     # as Claude Code does: idle() is on
+                           capture_output=True, text=True, env={**os.environ, "CLAUDE_PROJECT_DIR": str(r)})
         assert p.returncode == 0, p.stderr
         return json.loads(p.stdout) if p.stdout.strip() else {}
 
@@ -436,7 +446,7 @@ def selftest() -> int:
     def ctx(out):
         return out.get("hookSpecificOutput", {}).get("additionalContext", "")
 
-    with tempfile.TemporaryDirectory() as t:
+    with tempfile.TemporaryDirectory() as t, tempfile.TemporaryDirectory() as beside:
         r = Path(t)
         subprocess.run(["git", "init", "-q", str(r)], check=True)
         # session 1: an empty start is the usage line only; the ask is kept word for word; edit + nothing kept: one nudge
@@ -447,10 +457,21 @@ def selftest() -> int:
                  "tool_input": {"file_path": str(r / "tally" / "csv.py")}})
         fire(r, {"hook_event_name": "PostToolUseFailure", "session_id": "s1", "tool_name": "Bash",
                  "tool_input": {"command": "python -m unittest discover"}, "error": "Exit code 1\nFAILED (failures=1)"})
-        stop = fire(r, {"hook_event_name": "Stop", "session_id": "s1"})
+        ends = lambda text, sid="s1", top=r: fire(top, {"hook_event_name": "Stop", "session_id": sid, "last_assistant_message": text})  # noqa: E731
+        assert ends("Done: the export writes a semicolon. The only failure is still the old test_round.") == {}      # nothing was put off
+        reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s0", "source": "startup"}))
+        assert "LAST REPLY: Done: the export writes a semicolon" in reg, reg            # yet the next session is told how it ended
+        assert ends("The export is done. I have not started change 4; old_total does not warn yet.") == {}
+        reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s0b", "source": "startup"}))
+        assert "I have not started change 4" in reg, reg                 # what is open is told, and nobody was held for it
+        two = Path(beside)                          # the owner put something off, and nothing was written down: held, once
+        subprocess.run(["git", "init", "-q", str(two)], check=True)
+        fire(two, {"hook_event_name": "UserPromptSubmit", "session_id": "s1", "prompt": "do change 3 now, change 4 comes in another session"})
+        fire(two, {"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": str(two / "a.py")}})
+        stop = ends("Change 3 is done.", top=two)
         assert stop.get("decision") == "block" and "todo --later" in stop["reason"], stop
-        assert fire(r, {"hook_event_name": "Stop", "session_id": "s1", "stop_hook_active": True}) == {}       # once only
-        assert "later session" in say(r, "todo", "--later", "change 4: old_total warns")
+        assert ends("Change 3 is done.", top=two) == {}                                 # once only
+        assert "later session" in say(r, "todo", "--later", "change 4: old_total warns", sid="s1")
         assert fire(r, {"hook_event_name": "Stop", "session_id": "s1"}) == {}       # its own 'later' item does not hold it
         # session 2: the register carries the owner's words, the obligation, the edit and the failed check
         reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s2", "source": "startup"}))
@@ -521,27 +542,15 @@ def selftest() -> int:
         assert "decimal dot" in say(r, "show", "1") and "#1 ask" in say(r, "find", "decimal", "dot")
         assert append(r, kind="note", text="one\u2028two")["text"] == journal(r)[-1].get("text")      # a line break inside a text loses no row
         assert not subprocess.run(["git", "-C", str(r), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
-    shell = lambda cmd, **more: json.dumps({"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_input": {"command": cmd}, **more}).encode()  # noqa: E731
-    os.environ["CLAUDE_CODE_SESSION_ID"] = "s1"
-    assert idle(shell("ls -la")) and not idle(shell("cd x && pytest -q")) and not idle(shell("ls", tool_name="Edit")), "idle() ended the wrong events"
-    assert not idle(b"{broken") and not idle(shell("ls", hook_event_name="Stop")), "idle() spoke for an event it cannot read"
-    del os.environ["CLAUDE_CODE_SESSION_ID"]
-    assert not idle(shell("ls")), "with no session named, the trace of who ran last is needed"
     print("keel selftest OK")
     return 0
 
 
 if __name__ == "__main__":
-    asked = len(sys.argv) == 1 and sys.stdin is not None and not sys.stdin.isatty()      # by Claude Code, as a hook
-    if asked:
-        given = sys.stdin.buffer.read()
-        if idle(given):
-            sys.exit(0)
-        import io
-        sys.stdin = io.TextIOWrapper(io.BytesIO(given), encoding="utf-8")
-    import hookkit
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    if not asked:
+    if len(sys.argv) > 1:
         sys.exit(command_line(sys.argv[1:]))
+    if sys.stdin is None or sys.stdin.isatty():
+        sys.exit(command_line([]))
     hookkit.run(answer)

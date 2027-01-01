@@ -1,6 +1,6 @@
 ---
 name: skill-size-lint-trim
-description: Use when a SKILL.md is over the 8,192-byte cap and must be trimmed, or when asked to move a section of a skill into references/ - move its longest reference section into a references file, leave a one-line pointer, report sizes before and after. Asks before every file change unless that move was already approved.
+description: Moves a too-big SKILL.md section into references/ with a pointer. Use when a SKILL.md is over the 8192-byte cap or asked to move a section out. Asks first.
 ---
 
 # Skill size lint (trim)
@@ -27,3 +27,7 @@ sit in a references file, read only when needed. This moves the longest such sec
 - Never delete text. Moving keeps every word.
 - Ask before each move, one section at a time.
 - The references folder is read by name from the body. Check that the pointer's path exists after the move.
+
+## When
+
+Use when a SKILL.md is over the 8,192-byte cap and must be trimmed, or when asked to move a section of a skill into references/ - move its longest reference section into a references file, leave a one-line pointer, report sizes before and after. Asks before every file change unless that move was already approved.

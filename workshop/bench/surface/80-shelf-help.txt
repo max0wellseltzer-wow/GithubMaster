@@ -1,0 +1,28 @@
+# command: ghm shelf --help
+receipts - each piece's standing, derived from usage.txt alone (ticket 25, item 4).
+
+    python -B <GithubMaster>/workshop/bench/receiptsGHM.py            # the table: every installable piece, one line each
+    python -B <GithubMaster>/workshop/bench/receiptsGHM.py --disagree  # only the places the hand-kept list differs
+    python -B <GithubMaster>/workshop/bench/receiptsGHM.py --shelf     # tested pieces that no stack uses (`ghm shelf`)
+    python -B <GithubMaster>/workshop/bench/receiptsGHM.py --selftest
+
+Standing, in four words:
+  RECEIPT   an isolated leave-one-out comparison (`<preset>~<piece>` against `<preset>`) says the piece saves, by
+            benchGHM's own rule (rent), and no isolated one says it costs;
+  COSTS     the same comparison says it costs, and none says it saves;
+  no receipt yet   it was run (alone in a leave-one-out arm, or inside a preset's rows) and no isolated comparison
+            has decided it: too few runs, both sides in one band, or the two verdicts disagree (MIXED is shown);
+  never run  no row of usage.txt names it, alone or inside a preset with rows.
+
+Why: PIECES.md has no column for this. Ticket 23 keeps the same list by hand. This derives it, so the list cannot
+drift from the rows. The integrator adds the column to the map generator by importing `standing()` (see the ticket).
+
+What it reads: usage.txt (through benchGHM.rent for the comparisons, and benchGHM.pieces for the universe); the
+presets' piece lists (to say which presets with rows a piece rides in). It writes nothing.
+Group rows (`<preset>~a~b`, two or more pieces removed at once) are shown as "in a group" and never decide a piece:
+they do not isolate it.
+HAND is the list ticket 23 keeps by hand, with its line in that ticket, so disagreements can be named.
+
+Cost every session: none. Reads two files and runs no model.
+
+[exit 0]

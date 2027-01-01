@@ -58,8 +58,7 @@ from pathlib import Path
 SCHEMA = "https://json.schemastore.org/claude-code-settings.json"
 CHECKS = "config/checks.txt"
 PROTECTED = "config/do-not-edit.txt"
-ASLEEP = '[ -z "$%s" ] || '                         # before a hook that acts only when a setting is on: the shell ends it, no python starts
-PYTHON_FLAGS = re.compile(r"^(?:\[ -z \"\$\w+\" \] \|\| )?(?:sh \"\$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" )?python(\s+-[A-Za-z]+)*\s+")
+PYTHON_FLAGS = re.compile(r"^(?:sh \"\$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" )?python(\s+-[A-Za-z]+)*\s+")
 WARM_HOOK = 'sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" '    # loadout/hookd: the hook runs in a warm server
 SCRIPT_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')      # "<any folder>/x.py" -> x.py
 # A hook's `timeout`, in seconds. Claude Code gives a command hook 600, and 30 on UserPromptSubmit
@@ -322,10 +321,7 @@ def find_piece(name: str, root: Path = LOADOUT) -> Path:
             return hits[0]
         if len(hits) > 1:
             raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
-    card = root.parent / "lens.json"
-    whole = f" (a small GithubMaster, made for {', '.join(json.loads(card.read_text(encoding='utf-8'))['for'])}: this piece was left out of it. " \
-            f"The whole one: {json.loads(card.read_text(encoding='utf-8'))['source']})" if card.is_file() else ""
-    raise LookupError(f"{name}: no piece of that name under {root}{whole}")
+    raise LookupError(f"{name}: no piece of that name under {root}")
 
 
 def piece(path: Path):
@@ -480,18 +476,24 @@ def rewire(repo: Path, line: str, hooks: dict) -> int:
     return gone + len(old)
 
 
-def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "", unless: str = "") -> Path:
+def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Path:
     """Install a kit built on kits/hookkit.py: copy its script and hookkit beside it, then wire `hooks`
-    ({event: matcher or ""}) to run the script. Returns the copied script. `unless`: a variable the script does nothing
-    without on these events; while it is empty the shell that runs every hook line ends there, and python never starts."""
+    ({event: matcher or ""}) to run the script. Returns the copied script."""
     copied = place(piece, repo, script)
     place(LOADOUT / "kits", repo, "hookkit.py")
-    line = (ASLEEP % unless if unless else "") + f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"' + (f" {args}" if args else "")
+    line = f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"' + (f" {args}" if args else "")
     rewire(Path(repo).resolve(), line, hooks)
     merge(Path(repo).resolve(), {name: [{**({"matcher": match} if match else {}),
                                         "hooks": [{"type": "command", "command": line}]}]
                                  for name, match in hooks.items()})
     return copied
+
+
+def our_git_hook(text: str) -> bool:
+    """Is this whole hook one that git_hook wrote (as it writes it now, or in the four lines it wrote until 2026-12-28)? One
+    with a line of somebody's own in it is not: nothing here may write over it or take it out."""
+    return bool(re.fullmatch(r"#!/bin/sh\n# GithubMaster: runs the guard copied into the git folder\.[^\n]*\n"
+                             r'(?:PY=[^\n]*\nexec [^\n]*|for PY in [^\n]*; done\nexit 0)\n?', text.replace("\r\n", "\n")))
 
 
 def git_hook(repo: Path, name: str, scripts: list) -> str:
@@ -517,10 +519,12 @@ def git_hook(repo: Path, name: str, scripts: list) -> str:
     for n in scripts:
         shutil.copyfile(n, kept / n.name)
     shutil.copyfile(LOADOUT / "kits" / "hookkit.py", kept / "hookkit.py")
-    body = ('#!/bin/sh\n# GithubMaster: runs the guard copied into the git folder. `--no-verify` skips it, as it skips any git hook.\n'
-            f'PY=$(command -v python3 || command -v python) || exit 0\nexec "$PY" -S -B "{(kept / runs).as_posix()}" "$@"\n')
+    ours = '#!/bin/sh\n# GithubMaster: runs the guard copied into the git folder. `--no-verify` skips it, as it skips any git hook.\n'
+    # tried before it is trusted: on Windows `python3` is often a stub that only opens the Store, and would stop every commit
+    # four lines in all: `ghm uninstall` knows a hook of ours by them
+    body = ours + f'for PY in python3 python py; do "$PY" -S -c "" 2>/dev/null && exec "$PY" -S -B "{(kept / runs).as_posix()}" "$@"; done\nexit 0\n'
     hook = hooks / name
-    if hook.is_file() and hook.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n") != body:
+    if hook.is_file() and not our_git_hook(hook.read_text(encoding="utf-8", errors="replace")):
         return f"left alone: {hook} is already a hook that is not this one; add the line yourself: {runs}"
     hooks.mkdir(parents=True, exist_ok=True)
     hook.write_text(body, encoding="utf-8", newline="\n")

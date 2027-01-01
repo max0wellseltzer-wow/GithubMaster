@@ -35,6 +35,9 @@ The formats and the commands: the `flow-blocks` skill (`flow-blocks.base/SKILL.m
 | `pickup` | carry | start where the last session stopped: handoff, stub, memory, UNDONE, claims; ONE goal (PICKUP.md) |
 | `fence` | check | `goal: ... \| done: <command>`, and the command run now, red (FENCE.md) |
 | `search-first` | decide | graphify, fractal, already-done, do-not-reopen: new, extend, or exists (`stop=exists`) |
+| `bee-brief` | check | Haiku bots hand over one card: files, the lines that matter, functions that do it already, notes (kits/hive) |
+| `bee-seek` | check | a Haiku bot reads the repo's index and names the files the goal is about |
+| `bee-twin` | check | a Haiku bot names functions that do the job already |
 | `repro` | decide | the failure made to happen by one command, twice: seen, or unseen (`stop=unseen`) |
 | `lock-in` | do | the fixed failure becomes a selftest case, incidents.txt line or memory failure, shown red on the old code |
 | `verify-gate` | decide | the done-test and the repo's gate (verifyGHM `VERIFY OK`) in their own words: pass, fail |

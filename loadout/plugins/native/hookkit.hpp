@@ -31,7 +31,7 @@
 #include <vector>
 
 #ifndef _WIN32
-extern char** environ;                                        // POSIX: the process's variables (unistd.h may not declare it)
+extern "C" char** environ;                                    // POSIX: the process's variables (unistd.h may not declare it)
 #else
 extern "C" __declspec(dllimport) unsigned long __stdcall GetLongPathNameW(const wchar_t*, wchar_t*, unsigned long);
 #endif

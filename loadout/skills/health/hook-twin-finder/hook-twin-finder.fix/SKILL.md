@@ -1,6 +1,6 @@
 ---
 name: hook-twin-finder-fix
-description: Remove a duplicate hook from a repo's local settings file, so the script runs once, keeping the shared settings copy and a copy of the removed line. Use after hook-twin-finder-report shows twins and the owner says yes, or when someone says "remove the doubled hook". Edits the local settings file, so it asks first.
+description: Removes a doubled hook from local settings, keeping the shared copy. Use after hook-twin-finder-report shows twins and the owner says yes, or on "remove the doubled hook". Asks first.
 ---
 
 # Hook twin finder (fix)
@@ -30,3 +30,7 @@ is kept beside it.
 - Never remove a hook from the shared file. This skill touches only the local file.
 - Never remove a hook the owner did not see listed.
 - If the report shows a twin in the shared file and another in the local file, the shared one is the one kept.
+
+## When
+
+Remove a duplicate hook from a repo's local settings file, so the script runs once, keeping the shared settings copy and a copy of the removed line. Use after hook-twin-finder-report shows twins and the owner says yes, or when someone says "remove the doubled hook". Edits the local settings file, so it asks first.

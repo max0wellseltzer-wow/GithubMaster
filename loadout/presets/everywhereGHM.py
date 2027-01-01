@@ -29,7 +29,7 @@ presetGHM's apply --local, which writes only what git ignores (.claude/settings.
 
 What --start does in a folder, in order, and says in one line to the owner when it does anything:
   home folder or a drive's top   nothing: an apply there writes ~/.claude/settings.json, the user's own file
-  .claude/preset.txt names it    nothing, silent (every later session in that folder)
+  .claude/preset.txt names it    nothing, silent (every later session in that folder); once more when the core or the preset changed
   names another preset           nothing: that folder's choice stays; told
   not a git repo nor a folder of repos   nothing: a local apply hides its files from git, and there is no git; told
   else                           apply --local, leaving out each piece whose program is not on this PC (readyGHM)
@@ -44,6 +44,7 @@ deck's with "", and neither reads the user's own settings, where this hook lives
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -207,6 +208,14 @@ def take(lock: Path) -> bool:
             return False
         lock.unlink(missing_ok=True)
         return take(lock)
+
+
+def made_of(preset: str) -> str:
+    """One word that changes when the core (loadout/core.seal: a rare, sealed change) or the preset's own file does. A folder that got
+    the preset before such a change gets it again at its next start: until 2026-12-31 it kept the pieces of its first day for ever."""
+    import presetGHM
+    return hashlib.sha256(b"".join(page.read_bytes().replace(b"\r\n", b"\n") for page in (HERE.parents[1] / "core.seal", presetGHM.preset_path(preset))
+                                   if page.is_file())).hexdigest()[:16]
 
 
 def skipped(folder: Path) -> list[str]:
@@ -418,22 +427,23 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
                     for name in gaps if name in fresh]
             gaps = fresh
         unready = [piece for piece in wanted if any(piece in users for users in gaps.values())]
-        left = list(dict.fromkeys([*without, *unready]))
+        left, made = list(dict.fromkeys([*without, *unready])), made_of(preset)
         news = "; ".join(told)
         if named:                                       # already this preset: only what this hook left out may change
             try:
-                before = json.loads(state.read_text(encoding="utf-8")).get("left") if state.is_file() else None
+                last = json.loads(state.read_text(encoding="utf-8")) if state.is_file() else {}
             except ValueError:
-                before = None
+                last = {}
+            before = last.get("left")
             # the preset itself changed since: a limit it no longer sets is still in this folder (Max, 2026-12-08:
             # the subagent model and effort are not to be pinned), so the folder gets it again
             stale = set(json.loads(lines[1])) - set(presetGHM.presets()[preset]["env"]) if len(lines) > 1 else set()
-            if before is None or (set(before) == set(left) and not stale):
+            if before is None or (set(before) == set(left) and not stale and last.get("made") == made):
                 return f"everywhere: {news}" if news else ""
         with quiet(logfile):
             for line in presetGHM.apply_local(preset, folder, without=tuple(p for p in left if p in pieces)) + presetGHM.settled(folder):
                 print(line)
-        state.write_text(json.dumps({"folder": str(folder), "preset": preset, "left": left}) + "\n", encoding="utf-8")
+        state.write_text(json.dumps({"folder": str(folder), "preset": preset, "left": left, "made": made}) + "\n", encoding="utf-8")
         return (f"everywhere: {preset} applied to {folder}" + (f"; left out: {', '.join(left)}" if left else "")
                 + (f" (not on this PC: {', '.join(gaps)})" if gaps else "") + replaced + (f"; {news}" if news else ""))
     except SystemExit as error:
@@ -595,6 +605,11 @@ def selftest() -> int:
         kept = json.loads((DATA / (hashlib.sha1(str(deck.resolve()).encode("utf-8")).hexdigest()[:12] + ".json")).read_text(encoding="utf-8"))["left"]
         bad += [f"deck: skip list not left out ({said})"] * (not set(SKIP["deck"]["pieces"]) <= set(kept))
         bad += ["deck: memory.base left out (memory.graph needs it)"] * ("memory.base" in kept)
+        # the core changed since this folder got the preset: it gets it once more, then never again until the next change
+        state = DATA / (hashlib.sha1(str(repo.resolve()).encode("utf-8")).hexdigest()[:12] + ".json")
+        state.write_text(json.dumps({**json.loads(state.read_text(encoding="utf-8")), "made": "an older core"}), encoding="utf-8")
+        twice = [start("sure-quality", ["rtk.base"], repo, home, none) for _ in range(2)]
+        bad += [f"repo: a changed core did not reach the folder once ({twice})"] * (" applied to " not in twice[0] or " applied to " in twice[1])
         # the preset dropped a limit since this folder got it: the folder is applied again and loses it
         record, local_file = repo / ".claude" / "preset.txt", repo / ".claude" / "settings.local.json"
         lines = record.read_text(encoding="utf-8").splitlines()
@@ -727,6 +742,8 @@ if __name__ == "__main__":
         preset, without, rest = parse(args[1:])
         if rest:
             folder = Path(rest[0])
+            if not folder.is_dir():
+                sys.exit(f"everywhere: no folder at {folder}; nothing applied")
         else:
             try:
                 event = json.loads(sys.stdin.read() or "{}")

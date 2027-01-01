@@ -192,7 +192,7 @@ def selftest() -> int:
         repo.mkdir()
         done = subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import settings_merge; settings_merge.find_piece('loop.repeat')",
                                str(small / "loadout")], capture_output=True, text=True)
-        bad += [f"a piece left out was not refused by name: {done.stderr[-200:]}"] * (not done.returncode or "this piece was left out" not in done.stderr or "loop.repeat" not in done.stderr)
+        bad += [f"a piece left out was not refused by name: {done.stderr[-200:]}"] * (not done.returncode or "loop.repeat: no piece of that name" not in done.stderr)
         # the source changed: the whole one answers, and the lens is written again behind it
         fake = Path(tmp) / "whole"
         shutil.copytree(small, fake)

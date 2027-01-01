@@ -409,6 +409,21 @@ std::string stands(const Argv& w, const fs::path& where, const Now& now) {     /
     }
     return target(name);
 }
+
+bool kept_elsewhere(const fs::path& at, const std::string& name) {      // hookkit.kept_elsewhere(remote=True)
+    auto ours = [&](const std::string& ref) {                           // refs/remotes/<remote>/<name>
+        size_t k = begins(ref, "refs/remotes/") ? ref.find('/', 13) : ALL;
+        return k != ALL && k > 13 && ref.substr(k + 1) == name;
+    };
+    bool any = false;
+    for (const std::string& ref : py::split(kit::git(at, "for-each-ref --format=" + kit::arg("%(refname)")))) {
+        if (!ours(ref)) continue;
+        any = true;
+        Argv held = py::split(kit::git(at, "for-each-ref --contains " + kit::arg(ref) + " --format=" + kit::arg("%(refname)")));
+        if (std::none_of(held.begin(), held.end(), [&](const std::string& r) { return begins(r, "refs/remotes/") && !ours(r); })) return false;
+    }
+    return any;
+}
 }  // namespace
 
 GHM_HOOK(mainpush_refuse) {
@@ -507,7 +522,7 @@ GHM_HOOK(mainpush_refuse) {
         if (std::any_of(names.begin(), names.end(), trunk))
             return refuse("Pushing to main or master is refused. Push a branch and open a pull request.");
         forced_seen = forced_seen || got.forced;
-        deleted_seen = deleted_seen || got.deleted;
+        deleted_seen = deleted_seen || (got.deleted && !std::all_of(names.begin(), names.end(), [&](const std::string& n) { return kept_elsewhere(dir, n); }));
     }
     if (unread_seen)
         return ask("[mainpush.refuse] This push names its branch by a $(...) or a variable the guard cannot read, "
@@ -539,6 +554,80 @@ GHM_HOOK(bigwrite_cap) {
     return kit::deny("[bigwrite.cap] Content " + why + " is not written into the repo's files. Put it in scratch/ or "
                      "data/ (generate it with a script, or write a pointer).");
 }
+
+// ---- what the transcript holds: for secrets.write and breaker.trip ---
+namespace {
+std::vector<std::string> lines_in(const std::string& text) {
+    std::vector<std::string> out;
+    auto byte = [&](size_t i) { return i < text.size() ? static_cast<unsigned char>(text[i]) : 0u; };
+    for (size_t at = 0; at < text.size();) {
+        size_t end = at, next = text.size();           // str.splitlines(): every line end Python knows
+        for (; end < text.size(); ++end) {
+            unsigned c = byte(end);
+            size_t len = c == '\r' ? (byte(end + 1) == '\n' ? 2 : 1)
+                       : c == '\n' || c == '\v' || c == '\f' || (c >= 0x1c && c <= 0x1e) ? 1
+                       : c == 0xC2 && byte(end + 1) == 0x85 ? 2
+                       : c == 0xE2 && byte(end + 1) == 0x80 && (byte(end + 2) == 0xA8 || byte(end + 2) == 0xA9) ? 3 : 0;
+            if (len) { next = end + len; break; }
+        }
+        out.push_back(text.substr(at, end - at));
+        at = next;
+    }
+    return out;
+}
+
+bool row_of(const std::string& line, Json* row) {      // json.loads(line), false where it raises
+    try {
+        kit::Reader r(line);
+        *row = r.value();
+        r.ws();
+        return r.i == line.size();
+    } catch (...) {
+        return false;
+    }
+}
+
+// hookkit.py's said_by_person(transcript(ev)): every word the person typed in this session.
+std::string said_by_person(const Json& ev) {
+    const std::string path = ev["transcript_path"].text();
+    if (path.find('\0') != std::string::npos) throw 0;
+    std::error_code e;
+    if (path.empty() || fs::is_directory(fs::path(path), e)) return "";
+    std::ifstream f(fs::path(path), std::ios::binary);
+    if (!f) return "";
+    std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>()), said;
+    for (const std::string& line : lines_in(text)) {
+        Json row;
+        if (!row_of(line, &row) || !row.is_obj()) continue;
+        if (row["isMeta"].truthy() || row["isCompactSummary"].truthy() || row["isSidechain"].truthy()) continue;
+        const Json none = Json::object();
+        const Json &message = row["message"].is_obj() ? row["message"] : none, &body = message["content"];
+        const Json& role = message["role"].truthy() ? message["role"] : row["type"];
+        if (!role.is_str() || role.str != "user") continue;
+        if (row["origin"].truthy() && !row["origin"].is_obj()) throw 0;
+        if (row["origin"]["kind"].is_str() && row["origin"]["kind"].str == "task-notification") continue;
+        std::string typed, all;
+        bool result = false;
+        if (body.kind == Json::Arr) {
+            bool first_typed = true, first = true;
+            for (const Json& b : body.arr) {
+                if (!b.is_obj()) continue;
+                std::string type = b["type"].is_str() ? b["type"].str : "", words = b["text"].text();
+                result = result || type == "tool_result";
+                all += (first ? "" : "\n") + words, first = false;
+                if (type == "text") typed += (first_typed ? "" : "\n") + words, first_typed = false;
+            }
+        } else {
+            typed = body.text();
+            if (body.is_str()) all = body.str;
+        }
+        if (result || kit::from_person(typed).find_first_not_of(" \t\r\n\f\v") == std::string::npos) continue;
+        said += (said.empty() ? "" : "\n") + kit::from_person(all);
+    }
+    return said;
+}
+
+}  // namespace
 
 // ---- guards/secrets/secrets.write -------------------------------------------------------------------------
 // KINDS of secrets_write.py, each as "how long is its match at t[i]" (0: none), read by hand and not with std::regex:
@@ -579,7 +668,9 @@ size_t url_password(const Cps& t, size_t s) {          // scheme://user:pw@, unl
     if (!of(chr(t, s), "a") || (s && py::word(t[s - 1]))) return 0;                      // \b[a-z]
     size_t r = run(t, s + 1, "a0+.-", 16);
     if (r < 1 || r > 15 || !lit(t, s + 1 + r, "://")) return 0;
-    size_t user = s + r + 4, ulen = run_not(t, user, ":/@'\""), pw = user + ulen + 1;
+    size_t user = s + r + 4, at = user + run_not(t, user, "@");
+    if (chr(t, user) == '[' && chr(t, at) == '@' && ((at > user + 1 && t[at - 1] == ']') || chr(t, at + 1) == ']')) return 0;    // [user:pw]@ is a form to fill in
+    size_t ulen = run_not(t, user, ":/@'\""), pw = user + ulen + 1;
     if (!ulen || chr(t, user + ulen) != ':') return 0;
     size_t plen = run_not(t, pw, ":/@'\"$<{%");
     if (plen < 4 || chr(t, pw + plen) != '@') return 0;
@@ -593,7 +684,7 @@ size_t url_password(const Cps& t, size_t s) {          // scheme://user:pw@, unl
     }
     if (caps || xs || stars) return 0;                 // an ALL_CAPS placeholder, xxxx, ****
     if (plen == ulen && std::equal(t.begin() + user, t.begin() + user + ulen, t.begin() + pw)) return 0;
-    for (const char* w : {"pass", "password", "secret", "changeme", "hunter2"})
+    for (const char* w : {"pass", "passd", "passwor", "password", "pwd", "secret", "changeme", "hunter2"})
         if (low.size() == std::strlen(w) && lit(low, 0, w)) return 0;
     for (size_t k = 0; k < low.size(); ++k)
         for (const char* w : {"example", "dummy", "fake", "test"}) if (lit(low, k, w)) return 0;
@@ -805,17 +896,44 @@ const char* secret_kind(const Cps& text) {
 }  // namespace
 
 GHM_HOOK(secrets_write) {
-    const Json& ask = ev["tool_input"];
-    if (!ask.is_obj()) return Json();
+    const Json& given = ev["tool_input"];
+    if (!given.is_obj()) return Json();
     std::vector<std::string> texts;
     for (const char* k : {"content", "new_string", "new_source", "command"})
-        if (ask[k].is_str()) texts.push_back(ask[k].str);
-    for (auto& e : ask["edits"].arr) if (e.is_obj() && e["new_string"].is_str()) texts.push_back(e["new_string"].str);
+        if (given[k].is_str()) texts.push_back(given[k].str);
+    for (auto& e : given["edits"].arr) if (e.is_obj() && e["new_string"].is_str()) texts.push_back(e["new_string"].str);
     std::string lines, joined;                         // joined: a key split across MultiEdit edits
     for (size_t i = 0; i < texts.size(); ++i) { lines += (i ? "\n" : "") + texts[i]; joined += texts[i]; }
     const char* found = secret_kind(py::decode(lines));
     if (!found && texts.size() > 1) found = secret_kind(py::decode(joined));
     if (!found) return Json();
+    Cps word;
+    std::vector<Cps> typed;                            // each key the person typed: what is left without them decides
+    for (int32_t c : py::decode(said_by_person(ev) + " ")) {
+        if (!py::space(c) && !of(c, "'\"`,;<>")) { word.push_back(c); continue; }
+        if (word.size() >= 12 && secret_kind(word)) typed.push_back(word);
+        word.clear();
+    }
+    if (!typed.empty()) {
+        Cps apart, close;
+        for (size_t i = 0; i < texts.size(); ++i) {
+            Cps rest = py::decode(texts[i]);
+            for (const Cps& w : typed) {
+                Cps kept;
+                for (size_t k = 0; k < rest.size();) {
+                    if (k + w.size() <= rest.size() && std::equal(w.begin(), w.end(), rest.begin() + k)) k += w.size();
+                    else kept.push_back(rest[k++]);
+                }
+                rest = kept;
+            }
+            if (i) apart.push_back('\n');
+            apart.insert(apart.end(), rest.begin(), rest.end());
+            close.insert(close.end(), rest.begin(), rest.end());
+        }
+        if (!secret_kind(apart) && !secret_kind(close))
+            return ask(std::string("This puts the ") + found + " you gave into a file or a command as it is: whoever can read that can use it. "
+                       "Allow it only if you meant exactly that.");
+    }
     return kit::deny(std::string("[secrets.write] This edit or command holds a secret (") + found + "). Put it in an "
                      "env var or a git-ignored file and write only the variable's name here.");
 }
@@ -869,7 +987,7 @@ GHM_HOOK(scope_path) {
 
 // ---- kits/limit/wip/wip.cap -------------------------------------------------------------------------------
 GHM_HOOK(wip_cap) {
-    std::string path = path_of(ev);
+    std::string path = path_of(ev).empty() ? ev["tool_input"]["notebook_path"].text() : path_of(ev);
     if (path.empty()) return Json();
     fs::path top = kit::root(ev);
     long long cap = 0;                               // int(GHM_WIP or 12): where int() raises, the hook says nothing
@@ -889,15 +1007,16 @@ GHM_HOOK(wip_cap) {
     std::set<std::string> files = now;
     if (!sid.empty()) {
         Json state = kit::load(top, "wip-cap.json");
-        if (state["sid"].kind != Json::Str || state["sid"].str != sid) {
-            Json before = Json::array();
+        if (state[sid].kind != Json::Arr) {          // one entry a session: two at work here must not wipe each other's pile
+            Json before = Json::array(), next = Json::object();
             for (const std::string& name : now) before.arr.push_back(name);
-            state = Json::object();
-            state.set("sid", sid);
-            state.set("before", before);
+            for (size_t i = state.obj.size() > 9 ? state.obj.size() - 9 : 0; i < state.obj.size(); ++i)
+                if (state.obj[i].second.kind == Json::Arr) next.set(state.obj[i].first, state.obj[i].second);
+            next.set(sid, before);
+            state = next;
             kit::save(top, "wip-cap.json", state);
         }
-        for (const Json& name : state["before"].arr) files.erase(name.str);
+        for (const Json& name : state[sid].arr) files.erase(name.str);
     }
     bool inside = false;
     std::string rel = kit::rel_to(fs::path(path).is_absolute() ? fs::path(path) : top / path, top, &inside);
@@ -1156,28 +1275,9 @@ std::pair<long long, std::string> seen(const std::string& path, const std::strin
     std::map<std::string, std::string> ran;
     long long n = 0;
     std::string error;
-    auto byte = [&](size_t i) { return i < text.size() ? static_cast<unsigned char>(text[i]) : 0u; };
-    for (size_t at = 0; at < text.size();) {
-        size_t end = at, next = text.size();           // str.splitlines(): every line end Python knows
-        for (; end < text.size(); ++end) {
-            unsigned c = byte(end);
-            size_t len = c == '\r' ? (byte(end + 1) == '\n' ? 2 : 1)
-                       : c == '\n' || c == '\v' || c == '\f' || (c >= 0x1c && c <= 0x1e) ? 1
-                       : c == 0xC2 && byte(end + 1) == 0x85 ? 2
-                       : c == 0xE2 && byte(end + 1) == 0x80 && (byte(end + 2) == 0xA8 || byte(end + 2) == 0xA9) ? 3 : 0;
-            if (len) { next = end + len; break; }
-        }
-        std::string line = text.substr(at, end - at);
-        at = next;
+    for (const std::string& line : lines_in(text)) {
         Json rec;
-        try {
-            kit::Reader r(line);
-            rec = r.value();
-            r.ws();
-            if (r.i != line.size()) continue;
-        } catch (...) {
-            continue;
-        }
+        if (!row_of(line, &rec)) continue;
         const Json& message = rec["message"];
         bool user = is(rec["type"], "user");
         if (!message.is_obj() || !(user || is(rec["type"], "assistant"))) continue;
@@ -1235,6 +1335,44 @@ std::pair<long long, std::string> seen(const std::string& path, const std::strin
     }
     return {n, error};
 }
+
+// How many tries the owner's last message asked for, when it gives a number ("run it five times"); else 0.
+long long ordered(const std::string& path) {
+    static const char* const counted[] = {"two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"};
+    if (path.find('\0') != std::string::npos) throw Raised();
+    std::error_code e;
+    if (path.empty() || fs::is_directory(fs::path(path), e)) return 0;
+    std::ifstream f(fs::path(path), std::ios::binary);
+    if (!f) return 0;
+    std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>()), last;
+    for (const std::string& line : lines_in(text)) {
+        Json row;
+        if (!row_of(line, &row)) return 0;
+        if (!row.is_obj() || !is(row["type"], "user")) continue;
+        if (row["message"].truthy() && !row["message"].is_obj()) throw Raised();
+        if (row["message"]["content"].is_str()) last = row["message"]["content"].str;
+    }
+    Cps t = py::decode(last);
+    for (int32_t& c : t) c = py::fold(c);
+    auto spaces = [&](size_t i) { size_t n = 0; while (i + n < t.size() && py::space(t[i + n])) ++n; return n; };
+    auto unit = [&](size_t i) {                        // \s+(?:more\s+)?(?:times|tries|attempts)\b
+        size_t n = spaces(i);
+        if (!n) return false;
+        i += n;
+        if (lit(t, i, "more") && spaces(i + 4)) i += 4 + spaces(i + 4);
+        for (const char* w : {"times", "tries", "attempts"})
+            if (lit(t, i, w) && !(i + std::strlen(w) < t.size() && py::word(t[i + std::strlen(w)]))) return true;
+        return false;
+    };
+    for (size_t i = 0; i < t.size(); ++i) {
+        if (i && py::word(t[i - 1])) continue;
+        size_t digits = run(t, i, "0", 2);
+        if (digits && unit(i + digits)) return digits == 1 ? t[i] - '0' : (t[i] - '0') * 10 + t[i + 1] - '0';
+        for (long long k = 0; k < 9; ++k)
+            if (lit(t, i, counted[k]) && unit(i + std::strlen(counted[k]))) return k + 2;
+    }
+    return 0;
+}
 }  // namespace
 
 GHM_HOOK(breaker_trip) {
@@ -1276,7 +1414,7 @@ GHM_HOOK(breaker_trip) {
         fails.set(key, now);
     } else if (event == "PostToolUse" && !was.obj.empty()) {
         fails.erase(key);
-    } else if (event == "PreToolUse" && was["n"].num() >= after) {
+    } else if (event == "PreToolUse" && was["n"].num() >= std::max(after, ordered(ev["transcript_path"].text()))) {
         Json half = was;
         half.set("n", (long long)(after - 1));
         fails.set(key, half);

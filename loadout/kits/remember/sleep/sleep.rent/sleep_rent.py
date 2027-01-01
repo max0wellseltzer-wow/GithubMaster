@@ -119,6 +119,9 @@ def selftest() -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["-h"], ["--help"]):
+        print(__doc__)
+        sys.exit(0)
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     n = night(kit.root({"cwd": os.getcwd()}), int(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("GHM_RENT_DAYS", "30")))

@@ -31,7 +31,8 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
     settings      .claude/settings.json names one key twice in one place (JSON keeps the last, so the first
                   is dropped unseen: a second "SessionEnd" stopped shutdown_stub.py --end, 2026-12-12 to
                   2026-12-16), or its deny list takes away a tool no session works without (CORE)
-    missing       a piece of a stack the workspace recorded ships a hook file that is not there. A piece the
+    missing       a piece of a stack the workspace recorded ships a hook file that is not there, or the doctor's own
+                  start hook, which lies under every stack, is gone from the settings. A piece the
                   workspace left out (`without` in its config/stack.txt) is not looked for; one it added is
     no limit      hooks without the time limit installers now write
     twice         one script runs twice on one event: a hook of .claude/settings.json and one of
@@ -99,8 +100,14 @@ BY_HAND = {"fractal_rules.py",      # copied to be run by a person (`fractal_rul
 ELSEWHERE = {"moments.py": ".claude/moments", "wake.py": ".claude/moments",     # copied by its installer outside .claude/hooks/
              "first_bad.py": ".claude/skills/first-bad",
              "ship.py": ".claude/bin",     # breath.ship: every workspace with it was called NOT ALIVE (seen 2026-12-24, stack factory)
-             "situation.py": ".claude/hooks/situations"}     # called missing in every workspace with situations.router (2026-12-24)
-STAYS = {"bench_pick.py"}     # GithubMaster's own bench beside a piece: its installer copies it nowhere
+             "situation.py": ".claude/hooks/situations",     # called missing in every workspace with situations.router (2026-12-24)
+             "leanp.py": ".claude/bin", "fixtests.py": ".claude/bin", "preflight.py": ".claude/bin"}     # and these (2026-12-26)
+STAYS = {"bench_pick.py",     # GithubMaster's own bench beside a piece: its installer copies it nowhere
+         "lean_p.py", "dupes_hooks.py",   # nor one it runs from GithubMaster's own folder
+         "state.py",                      # nor one its installer adds only where the repo has background gates
+         "test_conflict_markers.py", "test_autobuild.py",      # nor a piece's own test cases
+         "mainpush_githook.py", "secrets_githook.py"}     # copied into the git folder (settings_merge.git_hook). These were
+# called missing in every workspace with the stack `safe`, right after it was applied (2026-12-26)
 RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an installer copies under another name
 SHIPPED = {path.name: path for path in sorted(p for piece in apply.settings_merge.piece_folders(G) for p in piece.glob("*.py"))
            if path.name != "install.py"}   # only files a piece's installer copies, at any depth: a workspace's own alive.py
@@ -127,6 +134,7 @@ MEND = {"missing": (True, "ghm apply {ws}"), "broken": (True, "ghm apply {ws}"),
         "cloud": (False, "run the cloud setup again (cloud-environment/)"),
         "tool": (False, "ghm ready {ws} --install-tools"),
         "nothing": (False, "ghm go {ws}"),
+        "no folder": (False, "check the path; ghm list names the workspaces this PC knows"),
         "doctor": (False, "ghm doctor {ws}")}
 TYPED = re.compile(r"(?:ghm|git|python|graphify|uv|npm) ")       # how a remedy starts when it is a line to run
 BY_EYE = "by hand: the line says what"                          # the one remedy that names no command and no act
@@ -158,7 +166,7 @@ def on_record(repo: Path) -> list[str]:
     out += [f"kept        {len(kept)} hook file{'s' if len(kept) > 1 else ''} different from GithubMaster's on purpose ({', '.join(kept)}), by {KEPT}"] if kept else []
     said = "\n".join(text for path, text in scripts_said(hooks) if SHIPPED.get(path.name, G).is_relative_to(G / "guards")) if hooks.is_dir() else ""
     knobs = [f"{name}={value}" for name, value in sorted(session_env(repo).items()) if name.startswith("GHM_") and name != "GHM_OWNER" and name in said]
-    return [line for line in out if line] + ([f"set         by hand, read by the guards here: {', '.join(knobs)}"] if knobs else [])
+    return [line for line in out if line] + ([f"set         in the settings, by hand or by a piece, and read by the guards here: {', '.join(knobs)}"] if knobs else [])
 
 
 # A project with no environment picked runs on claude.ai's built-in one, which has no setup script: on 2026-12-26 every
@@ -678,6 +686,8 @@ def trusted(compiled: Path, source: Path) -> bool:
 def faults(repo: Path, starting: bool = False) -> list[str]:
     out, hooks = [], repo / ".claude" / "hooks"
     settings = repo / ".claude" / "settings.json"
+    if not repo.is_dir():                # `ghm go` was named as its remedy, and refuses a folder that is not there
+        return [f"no folder   {repo} is not there: a mistyped path, or a workspace that was moved or deleted"]
     if not (repo / ".claude").is_dir():
         return [f"nothing     {repo} has no .claude folder: it is not a workspace, or the path is wrong"]
     wired = settings.read_text(encoding="utf-8-sig", errors="replace") if settings.is_file() else "{}"
@@ -727,6 +737,8 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         users = [path.name for path in sorted(hooks.glob("*.py")) if re.search(r"^\s*(?:import|from) hookkit\b", path.read_text(encoding="utf-8", errors="replace"), re.M)]
         out += [f"missing     {KIT} (kits, imported by {len(users)} of the hooks here, and none of them works without it)"] if users else []
     for piece, _, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
+        # the doctor ships no file, so its hook was never looked for: with every start hook gone a workspace was ALIVE (2026-12-24)
+        out += [f"missing     the start hook that runs this doctor ({piece}, {source})"] * (piece.endswith("/doctor.base") and "doctorGHM.py" not in runs)
         out += [f"missing     {path.name} ({piece}, {source})" for path in sorted((G / piece).glob("*.py"))
                 if path.name != "install.py" and path.name not in STAYS and not path.name.startswith("test_")       # a piece's own test is copied nowhere
                 and not (repo / ELSEWHERE.get(path.name, ".claude/hooks") / path.name).is_file()
@@ -784,7 +796,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         if refused.is_file():
             out.append("tool        the code graph's last rebuild failed: " + refused.read_text(encoding="utf-8", errors="replace")[:120])
     if itself:
-        out += checkupGHM.faults()
+        out += checkupGHM.faults(**({"without": checkupGHM.SLOW} if hasattr(checkupGHM, "SLOW") else {}))   # a worktree may hold an older one
     return out
 
 
@@ -1388,6 +1400,23 @@ def selftest() -> int:
     problems += ["settings_shape missed denied core tools"] * ("denies Grep, Task:" not in "".join(settings_shape(core)))
     problems += ["settings_shape called --no-agents a fault"] * bool(settings_shape('{"permissions": {"deny": ["Task", "Agent"]}}'))
     problems += ["settings_shape failed on text that does not parse"] * bool(settings_shape("{"))
+    listed = with_start_list(Path("/nowhere"), {"model": "x", "hooks": {"Stop": []}})
+    problems += [f"a start list lost the settings around it: {listed}"] * (not isinstance(listed, dict) or listed.get("model") != "x")
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / ".claude").mkdir()
+        (Path(tmp) / ".claude" / "startpack.txt").write_text("python x.py\n", encoding="utf-8")
+        runs_it = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "python cache_startpack.py --hook"}]}]}}
+        (Path(tmp) / ".claude" / "settings.json").write_text(json.dumps(runs_it), encoding="utf-8")
+        listed = with_start_list(Path(tmp), runs_it)
+        problems += [f"the start list's own lines are not read as start hooks: {listed}"] * ("python x.py" not in json.dumps(listed))
+        (Path(tmp) / ".claude" / "settings.local.json").write_text("[1]", encoding="utf-8")
+        problems += ["a settings.local.json that is a list was not left alone"] * bool(untwin(Path(tmp)))
+    lost = Path(tempfile.gettempdir()) / "ghm-no-such-folder"
+    problems += ["a folder that is not there was not told as that, with a next step of its own"] * (
+        [line.split()[0:2] for line in faults(lost)] != [["no", "folder"]] or "ghm ready" in "".join(map(str, remedy(faults(lost)[0]))))
+    # what an installer copies elsewhere, or nowhere, is never "missing": every name in these lists is a file that ships
+    gone = sorted(name for name in (set(ELSEWHERE) | STAYS) if name not in SHIPPED)
+    problems += [f"ELSEWHERE or STAYS names a file no piece ships: {gone}"] * bool(gone)
     problems += ["wired_by named no installer for a piece that has one"] * ("install.py" not in wired_by(SHIPPED["cache_keep.py"]))
     problems += ["wired_by named an installer for a file with none"] * bool(wired_by(Path(__file__)))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -1434,6 +1463,15 @@ def selftest() -> int:
         (repo / ".claude" / "settings.json").write_text('{"hooks": {"SessionEnd": [{"hooks": [{"command": "python .claude/hooks/sleep_runner.py"}]}]}}',
                                                         encoding="utf-8")
         cases += [("and there it does", "python x.py" in runners(repo, servers=False))]
+        startless = Path(tmp) / "startless"
+        for name, text in (("config/stack.txt", "handoff\n"), (".claude/settings.json", "{}")):
+            (startless / name).parent.mkdir(parents=True, exist_ok=True)
+            (startless / name).write_text(text, encoding="utf-8")
+        blind = [fault for fault in faults(startless) if "runs this doctor" in fault]
+        (startless / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
+            {"type": "command", "command": f'python -B "{(G / "doctorGHM.py").as_posix()}" --start "$CLAUDE_PROJECT_DIR"', "timeout": 1800}]}]}}), encoding="utf-8")
+        cases += [("a stack whose start hooks are gone is a fault ghm fix mends, and one that has the doctor's is not",
+                   len(blind) == 1 and remedy(blind[0])[0] and not any("runs this doctor" in fault for fault in faults(startless)))]
         (repo / "loadout").mkdir()
         (repo / "loadout" / "doctorGHM.py").write_text("", encoding="utf-8")
         cases += [("a GHM copy is pointed at its own loadout/, never at another checkout's whole path",
@@ -1799,7 +1837,7 @@ def leave(code: int) -> None:
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")      # a path an ASCII locale could not read holds surrogates
     if "--selftest" in sys.argv:
         sys.exit(selftest())
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
@@ -1857,8 +1895,9 @@ if __name__ == "__main__":
     for repo in map(Path, args):
         found = faults(repo.resolve())
         bad += len(found)
-        mend += [f"next: ghm fix {repo}"] if any(remedy(line, repo)[0] for line in found) else [
-            "next: " + first_step([(line, remedy(line, repo)[1].replace("{ws}", str(repo))) for line in found])] if found else []
+        typed = f'"{repo}"' if " " in str(repo) else str(repo)
+        mend += [f"next: ghm fix {typed}"] if any(remedy(line, repo)[0] for line in found) else [
+            "next: " + first_step([(line, remedy(line, repo)[1].replace("{ws}", typed)) for line in found])] if found else []
         print(f"{repo}: " + ("alive" if not found else f"{len(found)} faults"))
         print("".join(f"    {line}\n" for line in (*found, *on_record(repo.resolve()))), end="")
     print(__doc__ if not args else "\n".join([f"{'ALIVE' if not bad else 'NOT ALIVE'}: {bad} faults", *mend]))

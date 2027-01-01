@@ -1,6 +1,6 @@
 ---
 name: stale-sweep-queue
-description: Turn each stale or never-verified vault note into one parked question for the owner - "re-check this, or retire it?" - after he says yes to the list. Use when a stale-sweep found notes the owner must decide about, or when no one has time to re-check a vault. Asks before every question is written.
+description: Turns stale vault notes into one owner question each. Use when a stale-sweep found notes the owner must decide on, or nobody can re-check a vault. Asks before each.
 ---
 
 # Stale sweep (queue)
@@ -24,3 +24,7 @@ drives a choice, so each stale note becomes one owner question, parked in the qu
 - One question per note. Never a question about the vault as a whole.
 - The question names the note, the date and the two choices. Nothing else.
 - Do not re-check or retire a note here. Only ask.
+
+## When
+
+Turn each stale or never-verified vault note into one parked question for the owner - "re-check this, or retire it?" - after he says yes to the list. Use when a stale-sweep found notes the owner must decide about, or when no one has time to re-check a vault. Asks before every question is written.

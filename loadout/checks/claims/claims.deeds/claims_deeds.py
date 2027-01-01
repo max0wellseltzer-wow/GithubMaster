@@ -188,6 +188,8 @@ def selftest() -> int:
            ("someone else", say("You pushed this yesterday, and Max committed to it."), ""),
            ("in quotes", say('The log says "I pushed it".'), ""),
            ("another sense", say("I pushed back on that idea."), "")])
+    check([("a file that only speaks of a push", call("Write", "ok", file_path="notes.txt", content="then git push") + say("I pushed it."), "no push ran"),
+           ("another command", call("Bash", "", command="ls -la") + say("I pushed it."), "no push ran")])
     check([("a file nothing touched", say("I fixed src/a.py and it is done."), "src/a.py"),
            ("in backticks, by its bare name", say("Updated `a.py`."), "a.py"),
            ("a file a command named", call("Bash", "", command="sed -i s/1/2/ src/a.py") + say("I fixed src/a.py."), ""),
@@ -199,6 +201,7 @@ def selftest() -> int:
     edit = call("Edit", "ok", file_path=str(top / "src" / "a.py"), old_string="1", new_string="2")
     check([("a commit that never ran", edit + say("I committed the change."), "no commit went through"),
            ("a commit that failed", edit + call("Bash", "gate failed", True, command="git commit -m x") + say("Committed."), "no commit went through"),
+           ("a release script is no commit", edit + call("Bash", "", command="./tools/release.sh") + say("I committed it."), "no commit went through"),
            ("another's unsaved file", say("I committed the change."), ""),
            ("changed by some other hand", say("I fixed src/a.py."), ""),
            ("a commit ran", edit + call("Bash", "", command="git commit -am x") + say("I committed it."), "")])

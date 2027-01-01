@@ -94,6 +94,9 @@ def retire_named(repo: Path, piece: str) -> tuple:
 IDLE_HOMES = ("loadout", ".claude", "install", "apps", "config", ".github", "workshop/bench", "workshop/build",
               "cloud-environment")
 IDLE_KINDS = {".py", ".json", ".txt", ".js", ".ts", ".sh", ".ps1", ".toml", ".yml", ".yaml", ""}
+# Files that list pieces and run none: the speed budget, what people say when they look for one, the needs a preset covers, and
+# the synth's picture of the repo, which name nearly every piece (they made `retireGHM idle` say 0 of 344, 2026-12-26).
+IDLE_LISTS = ("loadout/hear.txt", "workshop/bench/panelGHM.py", "apps/modular/")
 
 
 def idle_code(path: Path, text: str) -> str:
@@ -108,7 +111,7 @@ def idle_code(path: Path, text: str) -> str:
 
 def retire_idle(repo: Path, usage: str) -> list:
     """Pieces with nothing for or against them: no preset, stack, tool or other piece in use names them or their script in
-    its code (docstrings, comments, notes, maps and the speed budget do not count, nor does a piece that is idle itself),
+    its code (docstrings, comments, notes, maps and IDLE_LISTS do not count, nor does a piece that is idle itself),
     the bench has no row naming them, and their own install.py says "Measured: not measured" (or "nothing"), or has no
     Measured line at all (2026-12-18: 97 pieces had none and were missed). Not a verdict: an idle piece may be good and
     unused; it is the list a person reads to keep (with a reason) or retire (renames.txt, Max's word).
@@ -119,7 +122,7 @@ def retire_idle(repo: Path, usage: str) -> list:
     by_name, corpus, scripts = {p.name: p for p in pieces}, [], Counter()
     for home in IDLE_HOMES:
         for f in (repo / home).rglob("*"):
-            if (f.is_file() and f.suffix in IDLE_KINDS and f.name != "budget.json"
+            if (f.is_file() and f.suffix in IDLE_KINDS and not f.relative_to(repo).as_posix().startswith(IDLE_LISTS)
                     and not {"archive", "node_modules"} & set(f.parts)):
                 scripts[f.name] += "loadout" in f.parts
                 try:
@@ -180,7 +183,8 @@ def retire_unheard_inputs(projects: Path) -> tuple:
     import re
     data = Path(os.environ.get("GHM_DATA", Path.home() / ".githubmaster"))
     listed = data / "workspaces.txt"
-    spaces = [Path(x) for x in listed.read_text(encoding="utf-8").split("\n") if x.strip()] if listed.is_file() else [GM]
+    lines = listed.read_text(encoding="utf-8").split("\n") if listed.is_file() else None
+    spaces = [GM] if lines is None else [Path(x) for x in lines if x.strip() and not x.startswith("#")]     # ghm writes a header line
     names = {p.parent.name for p in GM.glob("loadout/**/install.py") if "archive" not in p.parts}
     installed, transcripts = {}, []
     for ws in spaces:
@@ -482,7 +486,11 @@ def retire_main() -> int:
         return 1 if idle else 0
     if argv[:1] == ["unheard"]:
         opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d  # noqa: E731
-        days = float(opt("--days", 30))
+        try:
+            days = float(opt("--days", 30))
+        except (IndexError, ValueError):
+            print("REFUSED: --days takes a number of days")
+            return 2
         installed, transcripts = retire_unheard_inputs(Path(opt("--projects", Path.home() / ".claude/projects")))
         import wakesGHM
         found = wakesGHM.by_piece(wakesGHM.ears.tally(days))
@@ -621,6 +629,9 @@ def retire_selftest() -> int:
         (root / "loadout/presets/use/p.json").write_text('{"pieces": ["a.used"]}', encoding="utf-8")
         (root / "workshop/maps").mkdir(parents=True)
         (root / "workshop/maps/PIECES.md").write_text("a.idle a.used a.rows a.proven a.silent", encoding="utf-8")   # docs name all
+        for listed in ("loadout/hear.txt", "apps/modular/page/modules.json"):    # lists run nothing
+            (root / listed).parent.mkdir(parents=True, exist_ok=True)
+            (root / listed).write_text("a.idle a.used a.rows a.proven a.silent", encoding="utf-8")
         got = retire_idle(root, '{"arm": "x~a.rows"}')
         # 2026-12-24: being talked about is not being used, and two idle pieces that call each other are both idle
         kit = root / "loadout/kits/a"
@@ -648,6 +659,22 @@ def retire_selftest() -> int:
     two = retire_ears(["a.used", "a.dull", "a.mute", "a.named"], {"a.used": said(changed=1, nothing=9), "a.dull": said(nothing=2, unclear=1), "a.mute": said(silent=3)})
     bad += [f"ears found {two}"] * (two != ([("a.dull", 2)], ["a.mute", "a.named"]))
     bad += [f"unheard found {got}"] * (got != {"w": ["memory.base", "gate.base"]})
+    # the header line ghm writes into workspaces.txt is no workspace, and a --days that is no number is refused
+    import contextlib
+    import io
+    with tempfile.TemporaryDirectory() as tmp:
+        had, argv = os.environ.get("GHM_DATA"), sys.argv
+        (Path(tmp) / "workspaces.txt").write_text(f"# The workspaces GithubMaster knows\n{Path(tmp).as_posix()}\n", encoding="utf-8")
+        os.environ["GHM_DATA"], sys.argv = tmp, ["retireGHM.py", "unheard", "--days", "soon"]
+        try:
+            spaces = list(retire_unheard_inputs(Path(tmp) / "none")[0])
+            with contextlib.redirect_stdout(io.StringIO()) as told:
+                code = retire_main()
+        finally:
+            os.environ.pop("GHM_DATA") if had is None else os.environ.__setitem__("GHM_DATA", had)
+            sys.argv = argv
+    bad += [f"workspaces read as {spaces}"] * (spaces != [str(Path(tmp))])
+    bad += [f"--days soon: {code} {told.getvalue()!r}"] * (code != 2 or not told.getvalue().startswith("REFUSED: "))
     print("RETIREGHM selftest:", "OK" if not bad else "FAILED: " + "; ".join(bad))
     return 1 if bad else 0
 

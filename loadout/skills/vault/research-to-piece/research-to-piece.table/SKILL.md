@@ -1,6 +1,6 @@
 ---
 name: research-to-piece-table
-description: Turn a research survey into a finding-to-piece table - each finding, its source, and the repo piece, file or tool it became (or "left, and why") - so every idea in the survey has a traceable place in the repo. Use after a survey of outside tools, papers or repos, or when someone asks "what did we take from this". Shows the table first and asks before saving.
+description: Turns a research survey into a finding-to-piece table. Use after a survey of tools, papers or repos, or on "what did we take from this". Shows it and asks before saving.
 ---
 
 # Research to piece (table)
@@ -29,3 +29,7 @@ table, one row per finding, and names the repo path each built piece lives at.
 - A name in backticks must be a real path or piece name in the repo. If it is not built yet, write "left" instead.
 - One row per finding, not per source. A source with three findings has three rows.
 - Do not claim a piece was built from a finding unless the piece's own file says so.
+
+## When
+
+Turn a research survey into a finding-to-piece table - each finding, its source, and the repo piece, file or tool it became (or "left, and why") - so every idea in the survey has a traceable place in the repo. Use after a survey of outside tools, papers or repos, or when someone asks "what did we take from this". Shows the table first and asks before saving.

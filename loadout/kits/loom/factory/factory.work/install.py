@@ -5,14 +5,14 @@
 
 Why: the factory Max asked to outdo (2026-12-23) rents a cloud sandbox per job so that a job is isolated, cannot reach
 GitHub, and is never lost. GithubMaster already had that worker: `ghm away` (loadout/awayGHM.py) clones the repo,
-removes the clone's remote, denies push, merge and gh, and caps dollars, tokens, minutes and the weekly plan. This
+removes the clone's remote, denies push, merge and gh, and holds any cap the recipe names. This
 piece wires it to a ticket instead of building a second runner: a brief that starts with a goal line and carries the
 owner's answers, the last failure, the repo's memory and a start map; one small-model triage before any run, so a
 ticket that would need a guess costs about 2,000 tokens and a question, not a run; and the recipe's checks run on the
 commit the run left. awayGHM.run gained `branch` and `base` for it, so a job's later run goes on from its own branch.
 What it adds: .claude/hooks/factory_work.py and .claude/hooks/hookkit.py. No hook, no setting, no rule.
 Needs on the machine that runs a job: GithubMaster ($GHM_HOME or a clone) for awayGHM, and `claude` signed in.
-Cost every session: 0 at start, 0 hook runs. A run costs what the recipe's `worker` caps allow (default $3, 45 min).
+Cost every session: 0 at start, 0 hook runs. A run costs what it needs, for 45 minutes at most by default; dollars are capped only when the recipe's `worker` says so.
 Measured: not measured (no real ticket has run through it yet; the selftest drives awayGHM with a stand-in claude).
 """
 

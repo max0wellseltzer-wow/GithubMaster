@@ -3,6 +3,7 @@ arena         the presets ranked by head-to-head exam wins (--cost: by price)
 breakeven     when a fresh session would have been cheaper: <transcript>, or --scan
 claims        which session is building what: list, claim, release
 contractdiff  CONTRACT.md's rows against what each command printed
+core          the good parts that are always on, the need each answers, and whether each is sealed
 diet          what the default setup costs a session, moment by moment, against the ceiling
 fulluse       how much of GithubMaster is in use, in percent
 history       git commits by kind of fix, and the piece that stands against each kind now
@@ -17,7 +18,9 @@ notes         a note on a file that confused you: leave, gather
 oneline       pieces that cannot be explained in one line
 panel         what each preset has for twelve needs, and which it leaves empty
 persona       a character sheet for each preset, from its exam runs
+roundtrip     every stack: does it go on, live, and come off again (40 s)
 sheets        a new exam sheet from a repo's own code: <repo> --out <file>
+signals       every meter's open findings, each with who should act on it (`ghm agents` is AGENTS.md)
 split         where a preset's dollars went, turn by turn: --sheet --model
 touch         the pieces that touch a file or a function: <file or function>
 tri           each preset against bare, measured three ways (needs Deck)

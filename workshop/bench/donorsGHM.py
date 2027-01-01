@@ -22,6 +22,7 @@ Cost: no model, no tokens unless a piece is dying; a gate where none is: one git
 from __future__ import annotations
 
 import ast
+import os
 import re
 import subprocess
 import sys
@@ -201,7 +202,8 @@ def selftest() -> int:
         put("loadout/kits/a/a.near/install.py", '"""Print a label for each parcel.\n"""\n')
         put("loadout/kits/a/a.far/install.py", '"""Count commits by weekday.\n"""\n')
         subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
-        for args in (("config", "user.name", "t"), ("config", "user.email", "t@example.invalid"), ("add", "-A"), ("commit", "-qm", "one"), ("checkout", "-qb", "work")):
+        for args in (("config", "user.name", "t"), ("config", "user.email", "t@example.invalid"), ("config", "core.autocrlf", "false"), ("config", "core.safecrlf", "false"), ("config", "commit.gpgsign", "false"),
+                     ("config", "core.hooksPath", os.devnull), ("add", "-A"), ("commit", "-qm", "one"), ("checkout", "-qb", "work")):
             run(*args)
         none = lambda *_: {}  # noqa: E731
         bad += ["spoke with nothing dying"] * bool(unsettled(repo, stops=none))

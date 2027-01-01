@@ -201,7 +201,7 @@ def folder(tmp: Path) -> Path:
 
 def commit(repo: Path, why: str) -> None:
     who = {**settings_merge.unsigned(), "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z", **{f"GIT_{role}_{part}": "t@t.invalid" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}}
-    for args in (["init", "-q", "--template="], ["add", "-A"], ["commit", "-qm", why, "--no-verify"]):
+    for args in (["init", "-q", "--template="], ["config", "core.autocrlf", "false"], ["config", "core.safecrlf", "false"], ["add", "-A"], ["commit", "-qm", why, "--no-verify"]):
         subprocess.run(["git", *args], cwd=repo, env=who, capture_output=True)
 
 

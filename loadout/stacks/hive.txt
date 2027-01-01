@@ -1,0 +1,3 @@
+# The hive (2026-12-25): Haiku bots a session sends to read for it. Adds on top of any stack; nothing is wired and nothing
+# is said at start, so a session that calls no bot pays nothing. The bots' own presets are in bee.base/hive-bots.json.
+kits/hive/bee/bee.base

@@ -1,0 +1,2127 @@
+diff --git a/loadout/checks/dupes/dupes.clones/dupes_check.py b/loadout/checks/dupes/dupes.clones/dupes_check.py
+--- a/loadout/checks/dupes/dupes.clones/dupes_check.py
++++ b/loadout/checks/dupes/dupes.clones/dupes_check.py
+@@ -58,7 +58,7 @@
+ 
+ 
+ def git(*args: str) -> str:
+-    return subprocess.run(["git", *args], cwd=guard.ROOT, capture_output=True, text=True, encoding="utf-8",
++    return subprocess.run(["git", *args], cwd=guard.REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace").stdout
+ 
+ 
+@@ -77,7 +77,7 @@
+     """(file, name) for every name or Python function that is not in the last commit."""
+     out = set()
+     for rel, before in changed().items():
+-        now = guard.read(guard.ROOT / rel)
++        now = guard.read(guard.REPO_ROOT / rel)
+         names = set(guard.TOP.findall(now)) - set(guard.TOP.findall(before))
+         if rel.endswith(".py"):
+             names |= set(bodies(now)) - set(bodies(before))
+@@ -113,9 +113,9 @@
+             out.append((f"same words  {', '.join(sorted(names))}", {(file, name) for name in names for file in known[name]}))
+     marks = defaultdict(set)
+     for path in guard.live():
+-        if path.suffix == ".py" and not kept(path.relative_to(guard.ROOT).as_posix()):
++        if path.suffix == ".py" and not kept(path.relative_to(guard.REPO_ROOT).as_posix()):
+             for name, mark in bodies(guard.read(path)).items():
+-                marks[mark].add((path.relative_to(guard.ROOT).as_posix(), name))
++                marks[mark].add((path.relative_to(guard.REPO_ROOT).as_posix(), name))
+     for places in marks.values():
+         if len(places) > 1 and not guard.allowed(*(name for _, name in places)):
+             out.append(("same body   " + " = ".join(f"{name} ({rel})" for rel, name in sorted(places)), places))
+@@ -142,7 +142,7 @@
+             "            out.append((item.name, item.size * 2))\n    total = sum(size for _, size in out)\n"
+             "    return sorted(out), total\n")
+     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+-        root = guard.ROOT = Path(tmp).resolve()
++        root = guard.REPO_ROOT = Path(tmp).resolve()
+         (root / "a").mkdir()
+         (root / "b").mkdir()
+         (root / "a/first.py").write_text("def guard_edit(items):\n" + body, encoding="utf-8")
+diff --git a/loadout/checks/gate/gate.base/check_gate.py b/loadout/checks/gate/gate.base/check_gate.py
+--- a/loadout/checks/gate/gate.base/check_gate.py
++++ b/loadout/checks/gate/gate.base/check_gate.py
+@@ -28,7 +28,7 @@
+ 
+ GIT_LENDS = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX")
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+ OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
+ CHECKS = "config/checks.txt"
+ TAIL = 30
+@@ -36,13 +36,13 @@
+ 
+ 
+ def commands() -> list[str]:
+-    path = ROOT / CHECKS
++    path = REPO_ROOT / CHECKS
+     lines = path.read_text(encoding="utf-8", errors="replace").splitlines() if path.is_file() else []
+     return [line.strip() for line in lines if line.strip() and not line.strip().startswith("#")]
+ 
+ 
+ def git(*args: str) -> str:
+-    done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
++    done = subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+     return done.stdout.strip() if done.returncode == 0 else ""
+ 
+ 
+@@ -50,7 +50,7 @@
+     """Run one check without the variables git lends a commit's hook. With them, a check that runs git in
+     another folder (a selftest's throwaway repo) writes into this commit's index and the commit fails."""
+     env = {name: value for name, value in os.environ.items() if name not in GIT_LENDS}
+-    done = subprocess.run(command, cwd=ROOT, shell=True, capture_output=True, text=True, encoding="utf-8",
++    done = subprocess.run(command, cwd=REPO_ROOT, shell=True, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", env=env)
+     lines = (done.stdout + done.stderr).strip().splitlines()
+     hidden = [line for line in lines[:-TAIL] if "FAILED" in line]       # a failure above the tail is still named
+@@ -74,7 +74,7 @@
+     Asked of git first, read off .git when git does not answer, and None when there is neither. Never the
+     repo root: on 2026-11-17 git answered nothing inside a Stop hook and both files landed there."""
+     named = git("rev-parse", "--absolute-git-dir")
+-    dot = ROOT / ".git"
++    dot = REPO_ROOT / ".git"
+     try:
+         return Path(named) if named else dot if dot.is_dir() else Path(
+             dot.read_text(encoding="utf-8").split("gitdir:", 1)[1].strip())
+@@ -128,7 +128,7 @@
+ 
+ 
+ def main() -> int:
+-    global ROOT
++    global REPO_ROOT
+     sys.stdout.reconfigure(encoding="utf-8")
+     if "--list" in sys.argv:
+         print("\n".join(commands()) or "(no checks)")
+@@ -144,9 +144,9 @@
+     # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+     # Without this a session in a worktree is never checked, and is sent back for what another left in the main one.
+     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+-    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
++    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or REPO_ROOT)))
++    REPO_ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
++                                   for note in (REPO_ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), REPO_ROOT)
+     return stop(event)
+ 
+ 
+diff --git a/loadout/checks/rebuild/rebuild.island/island_check.py b/loadout/checks/rebuild/rebuild.island/island_check.py
+--- a/loadout/checks/rebuild/rebuild.island/island_check.py
++++ b/loadout/checks/rebuild/rebuild.island/island_check.py
+@@ -44,7 +44,7 @@
+ 
+ 
+ def git(*args: str) -> str:
+-    return subprocess.run(["git", *args], cwd=guard.ROOT, capture_output=True, text=True, encoding="utf-8",
++    return subprocess.run(["git", *args], cwd=guard.REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace").stdout
+ 
+ 
+@@ -55,7 +55,7 @@
+         rel = line[3:].strip().strip('"').split(" -> ")[-1]
+         parts = rel.split("/")
+         if Path(rel).suffix in guard.CODE and not set(parts) & guard.SKIP and not any(p.startswith(".") for p in parts) \
+-                and (guard.ROOT / rel).is_file():
++                and (guard.REPO_ROOT / rel).is_file():
+             (new if line[:2] == "??" or line[0] == "A" else changed).add(rel)
+     return new, changed
+ 
+@@ -83,11 +83,11 @@
+            and not any(guard.allowed(parent.as_posix()) for parent in Path(rel).parents)}
+     if not new:
+         return []
+-    old = [path.relative_to(guard.ROOT).as_posix() for path in guard.live() if path.suffix in guard.CODE]
++    old = [path.relative_to(guard.REPO_ROOT).as_posix() for path in guard.live() if path.suffix in guard.CODE]
+     old = [rel for rel in old if rel not in new]
+-    if sum(lines(guard.read(guard.ROOT / rel)) for rel in old) < MIN_REPO:
++    if sum(lines(guard.read(guard.REPO_ROOT / rel)) for rel in old) < MIN_REPO:
+         return []
+-    texts = {rel: named(guard.read(guard.ROOT / rel)) for rel in new | changed}
++    texts = {rel: named(guard.read(guard.REPO_ROOT / rel)) for rel in new | changed}
+     old_modules = {module(rel) for rel in old} | {part for rel in old for part in Path(rel).parent.parts}
+     old_names = {name for name, files in guard.index().items() if len(guard.words(name)) > 1 and files - new}
+ 
+@@ -112,7 +112,7 @@
+     for rel in new:
+         if top(rel) not in joined:
+             blocks.setdefault(top(rel), []).append(rel)
+-    sized = [(sum(lines(guard.read(guard.ROOT / rel)) for rel in files), sorted(files)) for files in blocks.values()]
++    sized = [(sum(lines(guard.read(guard.REPO_ROOT / rel)) for rel in files), sorted(files)) for files in blocks.values()]
+     return sorted((item for item in sized if item[0] >= MIN_ISLAND), reverse=True)
+ 
+ 
+@@ -120,7 +120,7 @@
+     found = islands()
+     if not found:
+         return 0
+-    state = (guard.home() or guard.ROOT / ".git") / STATE
++    state = (guard.home() or guard.REPO_ROOT / ".git") / STATE
+     mark = hashlib.sha1(json.dumps(found).encode()).hexdigest()
+     if not strict and state.parent.is_dir():
+         if mark in json.loads(guard.read(state) or "[]"):
+@@ -131,7 +131,7 @@
+         print(f"ISLAND: {size} lines of new code in {len(files)} file(s) use nothing this repo already had, and "
+               f"nothing here uses them:\n" + "\n".join("  " + rel for rel in files[:12]))
+         close = [hit for rel in files[:6] for hit in guard.nearest(
+-            Path(rel).stem, guard.TOP.findall(guard.read(guard.ROOT / rel)), known) if hit[0] not in files]
++            Path(rel).stem, guard.TOP.findall(guard.read(guard.REPO_ROOT / rel)), known) if hit[0] not in files]
+         for file, shared, _ in sorted(set((f, tuple(s), ()) for f, s, _ in close))[:5]:
+             print(f"  existing code with the same words ({', '.join(shared)}): {file}")
+     print("That is what a rebuild looks like. Three ways out. If existing code already does this job, use it and "
+@@ -147,7 +147,7 @@
+     import io
+     import tempfile
+     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+-        root = guard.ROOT = Path(tmp).resolve()
++        root = guard.REPO_ROOT = Path(tmp).resolve()
+         (root / "src/app").mkdir(parents=True)
+         (root / "config").mkdir()
+         filler = "".join(f"    total_{i} = value + {i}\n" for i in range(170))
+@@ -177,9 +177,9 @@
+         cases.append(("a small new file that uses nothing", run(True), 0))
+         # in a git worktree .git is a file: an island there must still be reported once, not at every reply's end
+         subprocess.run(["git", "worktree", "add", "-q", str(root / "tree"), "-b", "tree"], cwd=root, capture_output=True)
+-        guard.ROOT = root / "tree"
+-        (guard.ROOT / "src/fast").mkdir(parents=True)
+-        (guard.ROOT / "src/fast/engine.py").write_text("def fetch(value):\n" + filler + "    return value\n", encoding="utf-8")
++        guard.REPO_ROOT = root / "tree"
++        (guard.REPO_ROOT / "src/fast").mkdir(parents=True)
++        (guard.REPO_ROOT / "src/fast/engine.py").write_text("def fetch(value):\n" + filler + "    return value\n", encoding="utf-8")
+         cases += [("an island in a git worktree", run(), 1), ("the same island there, already reported", run(), 0)]
+         problems = [f"{label}: wanted {want}, got {got}" for label, got, want in cases if got != want]
+     for line in problems:
+diff --git a/loadout/checks/rebuild/rebuild.judge/judge_check.py b/loadout/checks/rebuild/rebuild.judge/judge_check.py
+--- a/loadout/checks/rebuild/rebuild.judge/judge_check.py
++++ b/loadout/checks/rebuild/rebuild.judge/judge_check.py
+@@ -51,13 +51,13 @@
+ 
+ 
+ def git(*args: str) -> str:
+-    return subprocess.run(["git", *args], cwd=guard.ROOT, capture_output=True, text=True, encoding="utf-8",
++    return subprocess.run(["git", *args], cwd=guard.REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace").stdout
+ 
+ 
+ def about(rel: str) -> tuple[str, list]:
+     """(what a file says it is, the names it defines): its docstring or leading comment, and its top names."""
+-    text = guard.read(guard.ROOT / rel)
++    text = guard.read(guard.REPO_ROOT / rel)
+     said = ""
+     if rel.endswith(".py"):
+         try:
+@@ -76,10 +76,10 @@
+         rel = line[3:].strip().strip('"').split(" -> ")[-1]
+         parts = rel.split("/")
+         if (line[:2] == "??" or line[0] == "A") and Path(rel).suffix in guard.CODE and not set(parts) & guard.SKIP \
+-                and not any(p.startswith(".") for p in parts) and (guard.ROOT / rel).is_file() \
++                and not any(p.startswith(".") for p in parts) and (guard.REPO_ROOT / rel).is_file() \
+                 and not guard.allowed(rel, Path(rel).name, Path(rel).stem) \
+                 and not any(guard.allowed(parent.as_posix()) for parent in Path(rel).parents) \
+-                and sum(1 for row in guard.read(guard.ROOT / rel).splitlines() if row.strip()) >= MIN_LINES:
++                and sum(1 for row in guard.read(guard.REPO_ROOT / rel).splitlines() if row.strip()) >= MIN_LINES:
+             out.append(rel)
+     return sorted(out)
+ 
+@@ -127,12 +127,12 @@
+     new = new_files()
+     if not new:
+         return 0
+-    store = Path(git("rev-parse", "--absolute-git-dir").strip() or guard.ROOT) / VERDICTS
++    store = Path(git("rev-parse", "--absolute-git-dir").strip() or guard.REPO_ROOT) / VERDICTS
+     kept = json.loads(guard.read(store) or "{}")
+-    marks = {rel: hashlib.sha1((guard.ROOT / rel).read_bytes()).hexdigest() for rel in new}
++    marks = {rel: hashlib.sha1((guard.REPO_ROOT / rel).read_bytes()).hexdigest() for rel in new}
+     pending = [rel for rel in new if marks[rel] not in kept][:MAX_FILES]
+     if pending:
+-        old = sorted(p.relative_to(guard.ROOT).as_posix() for p in guard.live() if p.suffix in guard.CODE)
++        old = sorted(p.relative_to(guard.REPO_ROOT).as_posix() for p in guard.live() if p.suffix in guard.CODE)
+         old = [rel for rel in old if rel not in new]
+         answer = ask(prompt(pending, old)) if old else ""
+         if answer is None:
+@@ -148,7 +148,7 @@
+             if store.parent.is_dir():
+                 store.write_text(json.dumps(kept), encoding="utf-8")
+     found = [(rel, kept[marks[rel]]) for rel in new if kept.get(marks[rel], "NEW") != "NEW"]
+-    found = [(rel, verdict) for rel, verdict in found if (guard.ROOT / verdict.split(":")[0]).is_file()]
++    found = [(rel, verdict) for rel, verdict in found if (guard.REPO_ROOT / verdict.split(":")[0]).is_file()]
+     if not found:
+         return 0
+     for rel, verdict in found:
+@@ -167,7 +167,7 @@
+     filler = "".join(f"    step_{i} = value + {i}\n" for i in range(45))
+     real, calls = ask, []
+     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+-        root = guard.ROOT = Path(tmp).resolve()
++        root = guard.REPO_ROOT = Path(tmp).resolve()
+         (root / "src").mkdir()
+         (root / "config").mkdir()
+         (root / "src/price_store.py").write_text('"""Load prices."""\ndef load_prices(value):\n' + filler + "    return value\n", encoding="utf-8")
+diff --git a/loadout/cloudGHM.py b/loadout/cloudGHM.py
+--- a/loadout/cloudGHM.py
++++ b/loadout/cloudGHM.py
+@@ -45,8 +45,8 @@
+ from pathlib import Path
+ 
+ sys.dont_write_bytecode = True
+-ROOT = Path(__file__).resolve().parents[1]             # the GithubMaster checkout this file is in
+-LOADOUT = ROOT / "loadout"
++REPO_ROOT = Path(__file__).resolve().parents[1]             # the GithubMaster checkout this file is in
++LOADOUT = REPO_ROOT / "loadout"
+ FALLBACK = "lean-long"
+ RECEIPT = "cloudGHM.json"     # in GithubMaster's git folder: what the last setup did; doctorGHM reads it at every start
+ EXCLUDE = ("graphify-out/", "__pycache__/", ".claude/worktrees/")
+@@ -94,7 +94,7 @@
+ 
+ def steps(folder: Path) -> list[tuple[str, object]]:
+     """(what it is, a command list or a function) for every step, in order."""
+-    py, ghm = sys.executable or "python3", ROOT
++    py, ghm = sys.executable or "python3", REPO_ROOT
+     preset, told = preset_of(ghm)
+     preset_py = str(LOADOUT / "presets" / "presetGHM.py")
+     sys.path.insert(0, str(LOADOUT))
+@@ -142,7 +142,7 @@
+ def run(folder: Path, dry: bool = False) -> int:
+     import time
+     os.environ["PATH"] = os.pathsep.join(["/root/.local/bin", "/root/.cargo/bin", os.environ.get("PATH", "")])
+-    preset, told = preset_of(ROOT)
++    preset, told = preset_of(REPO_ROOT)
+     failed: list[str] = []
+     for what, do in steps(folder):
+         if do is None:
+@@ -164,7 +164,7 @@
+         failed += [what] * (not ok)
+     if not dry:
+         try:
+-            receipt(ROOT, preset, told, failed, time.time())
++            receipt(REPO_ROOT, preset, told, failed, time.time())
+         except OSError as error:
+             print(f"FAILED      the receipt for the doctor: {error}", flush=True)
+     return 0
+@@ -188,18 +188,18 @@
+         bad += ["the excludes were not all added"] * (add_excludes(repo) != list(EXCLUDE))
+         bad += ["a second run added the excludes again"] * (add_excludes(repo) != [])
+         bad += ["the exclude file holds a line twice"] * (len((repo / ".git" / "info" / "exclude").read_text().splitlines()) != len(EXCLUDE))
+-        record = ROOT / ".claude" / "preset.txt"           # this checkout's own record must name a real preset
++        record = REPO_ROOT / ".claude" / "preset.txt"           # this checkout's own record must name a real preset
+         if record.is_file():
+-            bad += [f"this checkout's preset.txt names no preset: {preset_of(ROOT)[1]}"] * ("NOT FOUND" in preset_of(ROOT)[1])
++            bad += [f"this checkout's preset.txt names no preset: {preset_of(REPO_ROOT)[1]}"] * ("NOT FOUND" in preset_of(REPO_ROOT)[1])
+         listed = [what for what, _ in steps(Path(tmp))]
+         bad += ["the preset is not applied to the folder and to GithubMaster"] * (sum(w.startswith("preset ") and "--local" in w for w in listed) != 2)
+-        bad += ["graphify is not registered for GithubMaster itself"] * (not any(w == f"graphify MCP for {ROOT.name}" for w in listed))
++        bad += ["graphify is not registered for GithubMaster itself"] * (not any(w == f"graphify MCP for {REPO_ROOT.name}" for w in listed))
+         bad += ["the twins are not taken out last"] * (listed[-1] != "twin hooks out of settings.local.json")
+         cmds = [do for _, do in steps(Path(tmp)) if isinstance(do, list)]
+         own = [i for i, c in enumerate(cmds) if c[:3] == ["claude", "plugin", "install"] and c[3] == "caveman@githubmaster"]
+-        added = [c for c in cmds if c[:4] == ["claude", "plugin", "marketplace", "add"] and Path(c[4]) == ROOT]
++        added = [c for c in cmds if c[:4] == ["claude", "plugin", "marketplace", "add"] and Path(c[4]) == REPO_ROOT]
+         bad += ["GithubMaster's own caveman plugin is not installed from this checkout"] * (not own or not added)
+-        bad += ["this checkout's marketplace does not list caveman"] * ('"./apps/caveman-plugin"' not in (ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
++        bad += ["this checkout's marketplace does not list caveman"] * ('"./apps/caveman-plugin"' not in (REPO_ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+         ran = [arg for _, do in steps(Path(tmp)) if isinstance(do, list) for arg in do if arg.endswith(".py")]
+         bad += [f"a step runs a file that is not there: {arg}" for arg in ran if not Path(arg).is_file()]
+         bad += ["no step runs a GithubMaster file (the check above checked nothing)"] * (not ran)
+diff --git a/loadout/guards/dupes/dupes.graph/dupes_guard.py b/loadout/guards/dupes/dupes.graph/dupes_guard.py
+--- a/loadout/guards/dupes/dupes.graph/dupes_guard.py
++++ b/loadout/guards/dupes/dupes.graph/dupes_guard.py
+@@ -36,7 +36,7 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+ OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
+ ALLOWED = "config/twins-allowed.txt"
+ MACHINE_ALLOWED = Path("C:/Program Files/ClaudeCode/sacred/rebuilds-allowed.txt")   # Max's; sessions cannot write it
+@@ -100,7 +100,7 @@
+ 
+ 
+ def allowed(*names: str) -> bool:
+-    return any(fnmatch.fnmatch(name, pattern) for name in names for pattern in patterns(ROOT / ALLOWED))
++    return any(fnmatch.fnmatch(name, pattern) for name in names for pattern in patterns(REPO_ROOT / ALLOWED))
+ 
+ 
+ def twin_workspace(folder: Path) -> str:
+@@ -112,7 +112,7 @@
+ 
+ def live() -> list[Path]:
+     out = []
+-    for root, dirs, names in os.walk(ROOT):
++    for root, dirs, names in os.walk(REPO_ROOT):
+         dirs[:] = [d for d in dirs if d not in SKIP and not d.startswith(".")]
+         out += [Path(root) / name for name in names]
+     return out
+@@ -133,7 +133,7 @@
+     """name -> the live files that define it. The graph first, then every code file the graph does not
+     hold or that is newer than it (a moved file keeps its date, so the date alone is not enough)."""
+     found: dict[str, set] = defaultdict(set)
+-    graph, built, held = ROOT / "graphify-out" / "graph.json", 0.0, set()
++    graph, built, held = REPO_ROOT / "graphify-out" / "graph.json", 0.0, set()
+     if graph.is_file():
+         try:
+             nodes = json.loads(read(graph) or "{}").get("nodes", [])
+@@ -146,11 +146,11 @@
+             name = label[:-2] if label.endswith("()") else label
+             if node.get("file_type") == "code" and re.fullmatch(r"[A-Za-z_]\w*", name) \
+                     and not set(source.split("/")) & SKIP and not any(p.startswith(".") for p in source.split("/")) \
+-                    and defined(name, read(ROOT / source)):
++                    and defined(name, read(REPO_ROOT / source)):
+                 found[name].add(source)
+                 held.add(source)
+     for path in live():
+-        rel = path.relative_to(ROOT).as_posix()
++        rel = path.relative_to(REPO_ROOT).as_posix()
+         if path.suffix in CODE and (rel not in held or path.stat().st_mtime > built):
+             for name in TOP.findall(read(path)):
+                 found[name].add(rel)
+@@ -177,7 +177,7 @@
+ def home() -> Path | None:
+     """The checkout's git folder, where what must never be tracked is kept: .git, or in a git worktree the
+     folder its .git file points at, so each worktree has its own. None when there is neither."""
+-    dot = ROOT / ".git"
++    dot = REPO_ROOT / ".git"
+     try:
+         return dot if dot.is_dir() else Path(dot.read_text(encoding="utf-8").split("gitdir:", 1)[1].strip())
+     except (OSError, IndexError):
+@@ -208,7 +208,7 @@
+     if given not in ("Write", "Edit", "MultiEdit") or not tool.get("file_path"):
+         return 0
+     try:
+-        rel = target.resolve().relative_to(ROOT)
++        rel = target.resolve().relative_to(REPO_ROOT)
+     except ValueError:
+         return 0
+     if set(rel.parts) & SKIP or any(part.startswith(".") for part in rel.parts):
+@@ -216,8 +216,8 @@
+     stem, creating = target.stem, not target.exists()
+     if creating and not allowed(stem, target.name, rel.as_posix()):
+         for folder in reversed(rel.parents[:-1]):        # the outermost folder this write would make
+-            if not (ROOT / folder).exists():
+-                twin = twin_folder(ROOT / folder)
++            if not (REPO_ROOT / folder).exists():
++                twin = twin_folder(REPO_ROOT / folder)
+                 if twin and not allowed(folder.name, folder.as_posix()):
+                     return refuse(f"`{folder.as_posix()}/`: this folder", f"`{twin}/` beside it", folder.name)
+                 break
+@@ -227,7 +227,7 @@
+             versioned = unversioned(stem) != stem and unversioned(stem) == other.stem
+             shuffled = len(words(stem)) > 1 and words(stem) == words(other.stem)
+             if versioned or shuffled:
+-                return refuse(f"`{rel.as_posix()}`: this file", f"`{other.relative_to(ROOT).as_posix()}`", stem)
++                return refuse(f"`{rel.as_posix()}`: this file", f"`{other.relative_to(REPO_ROOT).as_posix()}`", stem)
+     if target.suffix not in CODE:
+         return 0
+     text = given == "Write" and tool.get("content") or "\n".join(
+@@ -266,18 +266,18 @@
+     import contextlib
+     import io
+     import tempfile
+-    global ROOT
++    global REPO_ROOT
+     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+-        ROOT = Path(tmp).resolve()
+-        (ROOT / "a").mkdir()
+-        (ROOT / "config").mkdir()
+-        (ROOT / "a/settings_merge.py").write_text(
++        REPO_ROOT = Path(tmp).resolve()
++        (REPO_ROOT / "a").mkdir()
++        (REPO_ROOT / "config").mkdir()
++        (REPO_ROOT / "a/settings_merge.py").write_text(
+             "def guard_edit(items):\n    return items\n\ndef load(x):\n    return x\n", encoding="utf-8")
+ 
+         def write(rel, content, tool="Write"):
+             key = "content" if tool == "Write" else "new_string"
+             with contextlib.redirect_stdout(io.StringIO()) as said:
+-                code = before_write({"tool_name": tool, "tool_input": {"file_path": str(ROOT / rel), key: content}})
++                code = before_write({"tool_name": tool, "tool_input": {"file_path": str(REPO_ROOT / rel), key: content}})
+             return code, said.getvalue()
+ 
+         def code(*args):
+@@ -303,14 +303,14 @@
+                   "a/settings_merge.py" in write("b/helper.py", "def merge_all_settings(x):\n    return x\n")[1], True),
+                  ("no hint for a new file that shares nothing",
+                   write("b/report.py", "def write_report(rows):\n    return rows\n")[1], "")]
+-        (ROOT / ALLOWED).write_text("guard_edit\n", encoding="utf-8")
++        (REPO_ROOT / ALLOWED).write_text("guard_edit\n", encoding="utf-8")
+         cases.append(("a twin the owner allowed", code("b/other.py", "def guard_edit():\n    pass\n"), 0))
+-        (ROOT / "proj").mkdir()
+-        (ROOT / "step1").mkdir()
+-        cases += [("a workspace that is a version of the one beside it", twin_workspace(ROOT / "Proj.2"), "proj"),
+-                  ("a workspace named as a rebuild", twin_workspace(ROOT / "proj-rebuild"), "proj"),
+-                  ("the next folder in a series", twin_workspace(ROOT / "step2"), ""),
+-                  ("a workspace with its own name", twin_workspace(ROOT / "other"), "")]
++        (REPO_ROOT / "proj").mkdir()
++        (REPO_ROOT / "step1").mkdir()
++        cases += [("a workspace that is a version of the one beside it", twin_workspace(REPO_ROOT / "Proj.2"), "proj"),
++                  ("a workspace named as a rebuild", twin_workspace(REPO_ROOT / "proj-rebuild"), "proj"),
++                  ("the next folder in a series", twin_workspace(REPO_ROOT / "step2"), ""),
++                  ("a workspace with its own name", twin_workspace(REPO_ROOT / "other"), "")]
+         problems = [f"{label}: wanted {want!r}, got {got!r}" for label, got, want in cases if got != want]
+     for line in problems:
+         print("  " + line, file=sys.stderr)
+@@ -319,7 +319,7 @@
+ 
+ 
+ def main() -> int:
+-    global ROOT
++    global REPO_ROOT
+     sys.stdout.reconfigure(encoding="utf-8")
+     if "--selftest" in sys.argv:
+         return selftest()
+@@ -332,9 +332,9 @@
+     # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
+     # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+-    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
++    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or REPO_ROOT)))
++    REPO_ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
++                                   for note in (REPO_ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), REPO_ROOT)
+     return before_write(event)
+ 
+ 
+diff --git a/loadout/guards/herdr/herdr.verbs/herdr_guard.py b/loadout/guards/herdr/herdr.verbs/herdr_guard.py
+--- a/loadout/guards/herdr/herdr.verbs/herdr_guard.py
++++ b/loadout/guards/herdr/herdr.verbs/herdr_guard.py
+@@ -59,7 +59,7 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+ PROGRAMS = {"hc", "herdr-core", "herdr-app"}
+ HOMES = {"herdr-core", "herdr-app"}       # a program in a folder of this name is herdr's, whatever its file is called
+ MENTION = re.compile(r"(?i)(?<![\w.-])(?:hc|herdr-core|herdr-app)(?:\.exe)?(?![\w./\\-])")       # the name, as a word
+@@ -602,7 +602,7 @@
+ 
+ def homes() -> set[str]:
+     """The checkouts of this workspace's repository: its root and its git worktrees. It raises when git does not answer."""
+-    done = subprocess.run(["git", "-C", str(ROOT), "worktree", "list", "--porcelain"], capture_output=True, text=True,
++    done = subprocess.run(["git", "-C", str(REPO_ROOT), "worktree", "list", "--porcelain"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=20, check=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+     return {os.path.normcase(os.path.realpath(line[9:].strip())) for line in done.stdout.splitlines() if line.startswith("worktree ")}
+@@ -773,9 +773,9 @@
+ 
+ def ledger(text: str) -> None:
+     """One line where rebuild.notice shows it to Max before his next message. No git folder: no line, no error."""
+-    dot = ROOT / ".git"
++    dot = REPO_ROOT / ".git"
+     try:
+-        folder = dot if dot.is_dir() else ROOT / dot.read_text(encoding="utf-8").partition("gitdir:")[2].strip()
++        folder = dot if dot.is_dir() else REPO_ROOT / dot.read_text(encoding="utf-8").partition("gitdir:")[2].strip()
+         with open(folder / "notice-ledger.jsonl", "a", encoding="utf-8") as book:
+             book.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), "by": "herdr.verbs", "what": text}) + "\n")
+     except OSError:
+@@ -793,10 +793,10 @@
+     if not isinstance(command, str) or event.get("tool_name") not in ("Bash", "PowerShell"):
+         return 0
+     cwd = event.get("cwd") if isinstance(event.get("cwd"), str) and event.get("cwd") else os.getcwd()
+-    global ROOT     # in a git worktree the main checkout's hooks run: the ledger is the worktree's, where rebuild.notice reads it
++    global REPO_ROOT     # in a git worktree the main checkout's hooks run: the ledger is the worktree's, where rebuild.notice reads it
+     at = Path(os.path.abspath(cwd))
+-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
++    REPO_ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
++                                   for note in (REPO_ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), REPO_ROOT)
+     try:
+         shown, why = judge(command, event["tool_name"], os.environ.get("HC_TERMINAL_ID", ""), cwd)
+     except Exception as error:      # a guard that falls over exits 1, which Claude Code reads as no opinion: the door open
+@@ -815,7 +815,7 @@
+     import io
+     import shutil
+     import tempfile
+-    global ROOT, read
++    global REPO_ROOT, read
+     problems = []
+     held = {"t5": {"parent": None}, "t7": {"parent": "t5"}, "mine": {"parent": "t5"}, "review": {"parent": "t5"},
+             "t1": {"parent": None}, "theirs": {"parent": "t9"}}
+@@ -860,7 +860,7 @@
+             problems.append("run claude while git cannot list the checkouts: was let through")
+         if judge(usual, "Bash", "t5", str(home), live)[1]:
+             problems.append("run claude at the workspace's own root: refused")
+-        kept, ROOT = ROOT, home
++        kept, REPO_ROOT = REPO_ROOT, home
+         try:
+             for raw in (b"", b"not json {", b"{}", b"[1, 2]", b"\xff\xfe\x81", b'{"tool_name": "Bash"}',
+                         b'{"tool_name": "Bash", "tool_input": {"command": 5}}',
+@@ -883,7 +883,7 @@
+             (own / "gitdir").write_text(str(tree / ".git"), encoding="utf-8")
+             (tree / ".git").write_text(f"gitdir: {own}", encoding="utf-8")
+             fed(json.dumps({"tool_name": "Bash", "cwd": str(tree), "tool_input": {"command": "hc exec git status"}}).encode())
+-            ROOT = home
++            REPO_ROOT = home
+             if not (own / "notice-ledger.jsonl").is_file() or len(book.read_text(encoding="utf-8").splitlines()) != 1:
+                 problems.append("a refusal in a git worktree went to the main checkout's ledger, where rebuild.notice never reads it")
+             real, read = read, lambda *_: 1 / 0         # the guard's own fault must not open the door
+@@ -897,7 +897,7 @@
+             if broken != (2, 0):
+                 problems.append(f"when the guard itself fails on (an hc command, another command): {broken}, wanted (2, 0)")
+         finally:
+-            ROOT = kept
++            REPO_ROOT = kept
+     for line in problems:
+         print("  " + line, file=sys.stderr)
+     print("HERDR GUARD " + ("FAILED" if problems else "OK"))
+diff --git a/loadout/guards/layout/guard.py b/loadout/guards/layout/guard.py
+--- a/loadout/guards/layout/guard.py
++++ b/loadout/guards/layout/guard.py
+@@ -51,9 +51,9 @@
+ 
+ HERE = Path(__file__).resolve()
+ MASTER = HERE.parent.name == "layout"      # run where it lives, in GithubMaster: loadout/guards/layout/guard.py
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()),   # a worktree's .git is a file
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()),   # a worktree's .git is a file
+             HERE.parents[3] if MASTER else HERE.parent)
+-SELF = HERE.relative_to(ROOT).as_posix()
++SELF = HERE.relative_to(REPO_ROOT).as_posix()
+ PROFILE = "master" if MASTER else "project" if HERE.parent.name == "hooks" else "seed"
+ BIG = 40_000              # a Read over this must be searched or ranged instead
+ CAP = 3_000               # how much of README / the handoff is printed at startup
+@@ -155,9 +155,9 @@
+     ("cd -, back where the shell was", "", "cd scratch && cd - && touch NOTES.md", "NOTES.md"),
+     ("pushd, then popd back", "", "pushd scratch && touch a.txt && popd && touch NOTES.md", "NOTES.md"),
+     ("cd to somewhere the text does not say", "", 'cd "$ELSEWHERE" && touch NOTES.md', None),
+-    ("a full path, whatever folder the shell is in", "scratch", "touch " + ROOT.as_posix() + "/NOTES.md", "NOTES.md"),
++    ("a full path, whatever folder the shell is in", "scratch", "touch " + REPO_ROOT.as_posix() + "/NOTES.md", "NOTES.md"),
+ ) + ((("a drive written the Git Bash way", "scratch",
+-       "touch /" + ROOT.drive[:1].lower() + ROOT.as_posix()[2:] + "/NOTES.md", "NOTES.md"),) if ROOT.drive[1:] == ":" else ())
++       "touch /" + REPO_ROOT.drive[:1].lower() + REPO_ROOT.as_posix()[2:] + "/NOTES.md", "NOTES.md"),) if REPO_ROOT.drive[1:] == ":" else ())
+ INSIDE = ("src/pkg/core.py", "tests/test_pkg.py", "tools/check.py", "config/x.toml",
+           "docs/30-reference/terms.md", "scratch/anything", "data/raw/f.csv") + (
+           ("README.md", "CLAUDE.md", ".gitattributes") if PROFILE == "seed" else ())
+@@ -189,7 +189,7 @@
+         if not opaque_writer(command):
+             problems.append("no longer refuses the opaque writer " + label)
+     for label, folder, command, lands in FOLDER_SHELL:
+-        if lands not in [target_relative(target) for target in shell_targets(command, ROOT / folder)]:
++        if lands not in [target_relative(target) for target in shell_targets(command, REPO_ROOT / folder)]:
+             problems.append("shell no longer follows the folder a command runs in: " + label)
+     for relative in INSIDE:
+         if not inside_layout(relative):
+@@ -207,7 +207,7 @@
+ 
+ 
+ def stamped() -> str:
+-    path = ROOT / STAMP
++    path = REPO_ROOT / STAMP
+     return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+ 
+ 
+@@ -218,7 +218,7 @@
+ 
+ 
+ def globs(relative: str) -> list:
+-    path = ROOT / relative
++    path = REPO_ROOT / relative
+     if not path.exists():
+         return []
+     return [line.strip() for line in path.read_text(encoding="utf-8").splitlines()
+@@ -256,7 +256,7 @@
+ 
+ def newest_handoff():
+     for folder in HANDOFFS:
+-        notes = sorted((ROOT / folder).glob("*.md")) if (ROOT / folder).is_dir() else []
++        notes = sorted((REPO_ROOT / folder).glob("*.md")) if (REPO_ROOT / folder).is_dir() else []
+         if notes:
+             return notes[-1]
+     return None
+@@ -272,25 +272,25 @@
+ def startup_load(override=None) -> int:
+     override = override or {}
+     total = 0
+-    claude = ROOT / "CLAUDE.md"
++    claude = REPO_ROOT / "CLAUDE.md"
+     total += override.get("CLAUDE.md", claude.stat().st_size if claude.is_file() else 0)
+-    readme = ROOT / "README.md"
++    readme = REPO_ROOT / "README.md"
+     total += min(override.get("README.md", readme.stat().st_size if readme.is_file() else 0), CAP)
+     note = newest_handoff()
+     if note is not None:
+-        key = note.relative_to(ROOT).as_posix()
++        key = note.relative_to(REPO_ROOT).as_posix()
+         total += min(override.get(key, note.stat().st_size), CAP)
+     return total
+ 
+ 
+ def start() -> int:
+     out = [RULES]
+-    readme = ROOT / "README.md"
++    readme = REPO_ROOT / "README.md"
+     if readme.is_file():
+         out.append("\n--- README.md ---\n" + clip(readme))
+     note = newest_handoff()
+     if note is not None:
+-        out.append("--- newest handoff: " + note.relative_to(ROOT).as_posix() + " ---\n" + clip(note))
++        out.append("--- newest handoff: " + note.relative_to(REPO_ROOT).as_posix() + " ---\n" + clip(note))
+     print("\n".join(out))
+     return 0
+ 
+@@ -376,7 +376,7 @@
+     `cd` in the command moves that folder for what follows, until the bracket it sits in closes. After a
+     `cd` the text does not spell out (a variable, `cd -`) the folder is not known, and a relative path comes
+     back as None: it cannot be judged, so guard_bash refuses it and says to write the path in full."""
+-    found, base, held = [], Path(cwd) if cwd else ROOT, []
++    found, base, held = [], Path(cwd) if cwd else REPO_ROOT, []
+     before, trail = None, []              # where `cd -` goes back to, and what `popd` goes back through
+     # `>|` is a redirect, not a pipe. Normalise it first or the splitter below cuts the
+     # command in half and the target is lost.
+@@ -436,9 +436,9 @@
+         return None
+     candidate = Path(target)
+     if not candidate.is_absolute():
+-        candidate = ROOT / candidate
++        candidate = REPO_ROOT / candidate
+     try:
+-        return candidate.resolve().relative_to(ROOT.resolve()).as_posix()   # both resolved: macOS /var is /private/var
++        return candidate.resolve().relative_to(REPO_ROOT.resolve()).as_posix()   # both resolved: macOS /var is /private/var
+     except (ValueError, OSError):
+         return None
+ 
+@@ -451,7 +451,7 @@
+ 
+ 
+ def listed_renames() -> set:
+-    path = ROOT / RENAMES
++    path = REPO_ROOT / RENAMES
+     lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+     pairs = (line.split("->", 1) for line in lines if "->" in line and not line.strip().startswith("#"))
+     return {(old.strip(), new.strip()) for old, new in pairs}
+@@ -479,14 +479,14 @@
+ def names_refusal(command: str, cwd=None):
+     """Why a mv / git mv / rm -r / git rm is refused, or None. Only a TRACKED path under a frozen folder counts."""
+     tracked = set(git("ls-files").splitlines())
+-    base = Path(cwd) if cwd else ROOT
++    base = Path(cwd) if cwd else REPO_ROOT
+     for segment in SPLIT.split(strip_heredocs(command or "")):
+         words = tokens(segment.strip().lstrip("({ ").rstrip(")} "))
+         if not words:
+             continue
+         name = words[0].rsplit("/", 1)[-1]
+         if name == "cd" and len(words) == 2:
+-            base = place(words[1], base) or ROOT
++            base = place(words[1], base) or REPO_ROOT
+             continue
+         git_verb = words[1] if name == "git" and len(words) > 1 else ""
+         verb = git_verb or name
+@@ -549,8 +549,8 @@
+     import shutil
+     import tempfile
+ 
+-    global ROOT
+-    held, tmp, problems = ROOT, Path(tempfile.mkdtemp()), []
++    global REPO_ROOT
++    held, tmp, problems = REPO_ROOT, Path(tempfile.mkdtemp()), []
+     def run(*args):
+         return subprocess.run(("git",) + args, cwd=tmp, capture_output=True, text=True)
+     def expect(label, got, want):
+@@ -567,7 +567,7 @@
+         (tmp / "scratch/s.txt").write_text("x\n")
+         (tmp / "loadout/new.py").write_text("x\n")          # untracked
+         (tmp / "config").mkdir()
+-        ROOT = tmp
++        REPO_ROOT = tmp
+         expect("git mv of a tracked file", names_refusal("git mv loadout/a.py loadout/z.py") is not None, True)
+         expect("mv of a tracked file", names_refusal("mv workshop/w.py workshop/v.py") is not None, True)
+         expect("rm -r refused", names_refusal("rm -r loadout/old") is not None, True)
+@@ -602,7 +602,7 @@
+         run("mv", "loadout/old/b.py", "loadout/old/c.py")
+         expect("merge: a move of our own still fails", names_staged(), [("loadout/old/b.py", "loadout/old/c.py")])
+     finally:
+-        ROOT = held
++        REPO_ROOT = held
+         shutil.rmtree(tmp, ignore_errors=True)
+     for problem in problems:
+         print("FAIL " + problem)
+@@ -629,7 +629,7 @@
+         relative = target_relative(target)
+         if relative is None:
+             continue                      # outside this repo: not ours to police
+-        if (ROOT / relative).exists() or inside_layout(relative):
++        if (REPO_ROOT / relative).exists() or inside_layout(relative):
+             continue
+         return deny("this command would make " + relative + ", outside the layout this repo "
+                     "allows. A new file goes in scratch/, or a folder the layout already names; "
+@@ -664,7 +664,7 @@
+         return CAP
+     note = newest_handoff()
+     if HANDOFFS and relative.startswith(HANDOFFS[0] + "/") and relative.endswith(".md"):
+-        if note is None or relative >= note.relative_to(ROOT).as_posix():
++        if note is None or relative >= note.relative_to(REPO_ROOT).as_posix():
+             return CAP
+     return None
+ 
+@@ -675,12 +675,12 @@
+             return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited. If it "
+                         "is genuinely wrong, say so and stop; the owner changes that list.")
+     if MASTER and not copy and subprocess.run(
+-            ["git", "-C", str(ROOT), "check-ignore", "-q", relative], capture_output=True).returncode != 0:
++            ["git", "-C", str(REPO_ROOT), "check-ignore", "-q", relative], capture_output=True).returncode != 0:
+         # No lock and no "is another session live": those go stale. The main folder is simply never a session's to edit.
+         return deny(relative + " is in GithubMaster's main folder, which no session edits (on 2026-11-17 sessions "
+-                    "writing in one folder overwrote each other). Work in your own copy. In " + ROOT.as_posix() + " run "
++                    "writing in one folder overwrote each other). Work in your own copy. In " + REPO_ROOT.as_posix() + " run "
+                     "`git worktree add .claude/worktrees/<name> -b <name>`, edit .claude/worktrees/<name>/" + relative
+-                    + " instead, commit there, then in " + ROOT.as_posix() + " run `git merge <name>`.")
++                    + " instead, commit there, then in " + REPO_ROOT.as_posix() + " run `git merge <name>`.")
+     if not path.exists() and not inside_layout(relative):
+         return deny(relative + " is a new file outside the layout this repo allows. Put it in "
+                     + ("" if MASTER else "scratch/, or ") + "a folder the layout already names; a new top-level folder is "
+@@ -713,7 +713,7 @@
+ 
+ 
+ def git(*args: str) -> str:
+-    done = subprocess.run(("git",) + args, cwd=ROOT, capture_output=True, text=True)
++    done = subprocess.run(("git",) + args, cwd=REPO_ROOT, capture_output=True, text=True)
+     return done.stdout.strip() if done.returncode == 0 else ""
+ 
+ 
+@@ -750,7 +750,7 @@
+         return 2
+     if not (git("status", "--porcelain") or git("rev-list", "@{u}..HEAD")):
+         return 0
+-    done = subprocess.run([sys.executable, "-B", "tools/check.py"], cwd=ROOT,
++    done = subprocess.run([sys.executable, "-B", "tools/check.py"], cwd=REPO_ROOT,
+                           capture_output=True, text=True)
+     if done.returncode != 0:
+         tail = "\n".join((done.stdout + done.stderr).strip().splitlines()[-30:])
+@@ -777,7 +777,7 @@
+ 
+ 
+ def main() -> int:
+-    global ROOT
++    global REPO_ROOT
+     sys.stdout.reconfigure(encoding="utf-8")
+     if "--selftest" in sys.argv:
+         return selftest()
+@@ -791,9 +791,9 @@
+     # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
+     # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+-    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
++    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or REPO_ROOT)))
++    REPO_ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
++                                   for note in (REPO_ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), REPO_ROOT)
+     if "--start" in sys.argv:
+         return start()
+     if "--stop" in sys.argv:
+@@ -805,11 +805,11 @@
+                           event.get("cwd") if isinstance(event.get("cwd"), str) else None)
+     try:
+         path = Path(tool_input.get("file_path") or "").resolve()
+-        relative = path.relative_to(ROOT).as_posix()
++        relative = path.relative_to(REPO_ROOT).as_posix()
+     except (ValueError, OSError):
+         return 0                      # not a file in this repo
+-    if tool in EDITING:               # ROOT is already the checkout that holds the file; a worktree's .git is a file
+-        return guard_edit(tool, tool_input, path, relative, copy=(ROOT / ".git").is_file())
++    if tool in EDITING:               # REPO_ROOT is already the checkout that holds the file; a worktree's .git is a file
++        return guard_edit(tool, tool_input, path, relative, copy=(REPO_ROOT / ".git").is_file())
+     size = path.stat().st_size if path.is_file() else 0
+     reason = read_refusal(relative, size, bool(tool_input.get("limit")))
+     return deny(reason) if reason else 0
+diff --git a/loadout/guards/rebuild/rebuild.notice/rebuild_notice.py b/loadout/guards/rebuild/rebuild.notice/rebuild_notice.py
+--- a/loadout/guards/rebuild/rebuild.notice/rebuild_notice.py
++++ b/loadout/guards/rebuild/rebuild.notice/rebuild_notice.py
+@@ -28,13 +28,13 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+ ROOTS = ("src",)       # where a new folder is a new package
+ MOST = 12              # lines shown; older ones are counted
+ 
+ 
+ def home() -> Path | None:
+-    done = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True)
++    done = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=REPO_ROOT, capture_output=True, text=True)
+     return Path(done.stdout.strip()) if done.returncode == 0 and done.stdout.strip() else None
+ 
+ 
+@@ -83,12 +83,12 @@
+     if event.get("tool_name") != "Write" or not target:
+         return 0
+     try:
+-        parts = Path(target).resolve().relative_to(ROOT).parts
++        parts = Path(target).resolve().relative_to(REPO_ROOT).parts
+     except ValueError:
+         return 0
+-    if len(parts) < 3 or parts[0] not in ROOTS or (ROOT / parts[0] / parts[1]).exists():
++    if len(parts) < 3 or parts[0] not in ROOTS or (REPO_ROOT / parts[0] / parts[1]).exists():
+         return 0
+-    have = sorted(p.name for p in (ROOT / parts[0]).iterdir() if p.is_dir() and not p.name.startswith((".", "_")))
++    have = sorted(p.name for p in (REPO_ROOT / parts[0]).iterdir() if p.is_dir() and not p.name.startswith((".", "_")))
+     if not have:                                 # the first package of a new repo is not a second system
+         return 0
+     bits = lambda name: set(re.findall(r"[a-z]+|\d+", re.sub(r"([a-z])([A-Z])", r"\1 \2", name).lower()))
+@@ -105,12 +105,12 @@
+     import contextlib
+     import io
+     import tempfile
+-    global ROOT
++    global REPO_ROOT
+     problems = []
+     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+-        ROOT = Path(tmp).resolve()
+-        subprocess.run(["git", "init", "-q"], cwd=ROOT, capture_output=True)
+-        (ROOT / "src" / "order_book").mkdir(parents=True)
++        REPO_ROOT = Path(tmp).resolve()
++        subprocess.run(["git", "init", "-q"], cwd=REPO_ROOT, capture_output=True)
++        (REPO_ROOT / "src" / "order_book").mkdir(parents=True)
+         quiet = io.StringIO()
+         with contextlib.redirect_stderr(quiet), contextlib.redirect_stdout(quiet):
+             if hold() != 0:
+@@ -124,7 +124,7 @@
+                 problems.append("the list did not count the repeat or name the refusal")
+             if hold() != 0:
+                 problems.append("the same list held a second message")
+-            write = lambda rel: {"tool_name": "Write", "tool_input": {"file_path": str(ROOT / rel), "content": "x"}}
++            write = lambda rel: {"tool_name": "Write", "tool_input": {"file_path": str(REPO_ROOT / rel), "content": "x"}}
+             before = quiet.getvalue()
+             ask(write("src/order_feed/core.py"))
+             asked = quiet.getvalue()[len(before):]
+@@ -142,7 +142,7 @@
+ 
+ 
+ def main() -> int:
+-    global ROOT
++    global REPO_ROOT
+     sys.stdout.reconfigure(encoding="utf-8")
+     if "--selftest" in sys.argv:
+         return selftest()
+@@ -155,9 +155,9 @@
+     # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+     # Each worktree has its own ledger, so Max is shown what was refused in the session he is typing to.
+     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+-    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
++    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or REPO_ROOT)))
++    REPO_ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
++                                   for note in (REPO_ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), REPO_ROOT)
+     return hold() if "--prompt" in sys.argv else ask(event)
+ 
+ 
+diff --git a/loadout/guards/rules/rules.base/rule_guard.py b/loadout/guards/rules/rules.base/rule_guard.py
+--- a/loadout/guards/rules/rules.base/rule_guard.py
++++ b/loadout/guards/rules/rules.base/rule_guard.py
+@@ -36,7 +36,7 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()      # the root, whether this was copied into .claude/hooks/ or runs where it lives
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+ OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
+ NOTE_DIR = "rule-guard"                 # inside git_dir(): .git/rule-guard, or a worktree's own folder
+ DO_NOT_EDIT = "config/do-not-edit.txt"
+@@ -149,35 +149,35 @@
+ 
+ def take_snapshot(note: Path) -> None:
+     note.parent.mkdir(parents=True, exist_ok=True)
+-    note.write_text(json.dumps(snapshot(ROOT)), encoding="utf-8")
++    note.write_text(json.dumps(snapshot(REPO_ROOT)), encoding="utf-8")
+ 
+ 
+ def on_start(event: dict) -> int:
+-    if git_dir(ROOT) is None:
+-        return 0
+-    note = note_path(ROOT, event.get("session_id", ""))
++    if git_dir(REPO_ROOT) is None:
++        return 0
++    note = note_path(REPO_ROOT, event.get("session_id", ""))
+     if not note.is_file():                         # a resumed session keeps the snapshot it first took
+         take_snapshot(note)
+     return 0
+ 
+ 
+ def on_stop(event: dict) -> int:
+-    if git_dir(ROOT) is None:
++    if git_dir(REPO_ROOT) is None:
+         return 0
+     if event.get("stop_hook_active"):              # already blocked once this turn: never loop
+         return 0
+-    note = note_path(ROOT, event.get("session_id", ""))
++    note = note_path(REPO_ROOT, event.get("session_id", ""))
+     try:
+         snap = json.loads(note.read_text(encoding="utf-8"))
+     except (OSError, ValueError):
+         take_snapshot(note)                        # no SessionStart seen: start counting from here
+         return 0
+     spared = set(snap.get("rules", []))
+-    new_rules = {p for p in rule_files(ROOT) if p not in spared}
+-    hits = sorted(set(protected_changes(ROOT, snap)) | new_rules)
++    new_rules = {p for p in rule_files(REPO_ROOT) if p not in spared}
++    hits = sorted(set(protected_changes(REPO_ROOT, snap)) | new_rules)
+     # The hook sees the disk, not who wrote it: Max or another session may have made the change. So each
+     # change is reported once, for Max to decide, and never ordered undone - undoing could destroy his work.
+-    current = hashes(ROOT, hits)
++    current = hashes(REPO_ROOT, hits)
+     reported = snap.get("reported", {})
+     new = [p for p in hits if reported.get(p) != current[p]]
+     if not new:
+@@ -195,7 +195,7 @@
+ def on_edit(event: dict) -> int:
+     tool_input = event.get("tool_input") or {}
+     try:
+-        rel = Path(tool_input.get("file_path") or "").resolve().relative_to(ROOT).as_posix()
++        rel = Path(tool_input.get("file_path") or "").resolve().relative_to(REPO_ROOT).as_posix()
+     except (ValueError, OSError):
+         return 0
+     if not is_rule_file(rel):
+@@ -251,7 +251,7 @@
+ 
+ 
+ def main() -> int:
+-    global ROOT
++    global REPO_ROOT
+     sys.stdout.reconfigure(encoding="utf-8")
+     if "--install" in sys.argv:
+         install(Path(sys.argv[sys.argv.index("--install") + 1]))
+@@ -264,9 +264,9 @@
+     # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
+     # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+-    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
++    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or REPO_ROOT)))
++    REPO_ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
++                                   for note in (REPO_ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), REPO_ROOT)
+     if "--start" in sys.argv:
+         return on_start(event)
+     if "--stop" in sys.argv:
+diff --git a/loadout/kits/find/graphify/graphify.base+map/graph_map.py b/loadout/kits/find/graphify/graphify.base+map/graph_map.py
+--- a/loadout/kits/find/graphify/graphify.base+map/graph_map.py
++++ b/loadout/kits/find/graphify/graphify.base+map/graph_map.py
+@@ -39,8 +39,8 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+-GRAPH = ROOT / "graphify-out" / "graph.json"
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
++GRAPH = REPO_ROOT / "graphify-out" / "graph.json"
+ HOME = GRAPH      # the graph of the checkout this file is in: a new git worktree is mapped from it until its own is built
+ CAP = 16_000      # Max, 2026-11-19: "I am doubling the start maps budget"
+ NAMES = 40        # functions and classes named per file. With the doubled CAP every telling name fits (10,645 B, 2026-11-19)
+diff --git a/loadout/kits/find/graphify/graphify.base+repos/graph_repos.py b/loadout/kits/find/graphify/graphify.base+repos/graph_repos.py
+--- a/loadout/kits/find/graphify/graphify.base+repos/graph_repos.py
++++ b/loadout/kits/find/graphify/graphify.base+repos/graph_repos.py
+@@ -23,17 +23,17 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+ OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
+ LISTED = "config/repos.txt"
+-MERGED = Path.home() / ".graphify" / "merged" / (ROOT.name + ".json")
++MERGED = Path.home() / ".graphify" / "merged" / (REPO_ROOT.name + ".json")
+ BIG = 50_000_000
+ NAMED = re.compile(r"^\s*(?:async\s+)?(?:def|class|function|func|fn)\s+([A-Za-z_]\w*)", re.M)
+ 
+ 
+ def members() -> tuple[list, list]:
+     """(the graphs to merge with this repo's, the repos left out and why)."""
+-    path = ROOT / LISTED
++    path = REPO_ROOT / LISTED
+     graphs, left = [], []
+     for line in path.read_text(encoding="utf-8").splitlines() if path.is_file() else []:
+         graph = Path(line.strip()) / "graphify-out" / "graph.json"
+@@ -48,7 +48,7 @@
+ 
+ def start() -> str:
+     graphs, left = members()
+-    own = ROOT / "graphify-out" / "graph.json"
++    own = REPO_ROOT / "graphify-out" / "graph.json"
+     if not graphs or not own.is_file():
+         return "Not searched across repos: " + ", ".join(left) + "." if left else ""
+     if not MERGED.is_file() or MERGED.stat().st_mtime < max(graph.stat().st_mtime for graph in [own, *graphs]):
+@@ -73,7 +73,7 @@
+     found = {}
+     for node in json.loads(MERGED.read_text(encoding="utf-8")).get("nodes", []) if mine else []:
+         name = str(node.get("label") or "").removesuffix("()")
+-        if name in mine and node.get("file_type") == "code" and node.get("repo") not in (None, ROOT.name):
++        if name in mine and node.get("file_type") == "code" and node.get("repo") not in (None, REPO_ROOT.name):
+             found.setdefault(name, f"{node.get('repo')}/{str(node.get('source_file')).replace(chr(92), '/')}")
+     return "; ".join(f"`{name}` is in {where}" for name, where in sorted(found.items())[:6])
+ 
+diff --git a/loadout/kits/find/graphify/graphify.base/graph_fresh.py b/loadout/kits/find/graphify/graphify.base/graph_fresh.py
+--- a/loadout/kits/find/graphify/graphify.base/graph_fresh.py
++++ b/loadout/kits/find/graphify/graphify.base/graph_fresh.py
+@@ -26,9 +26,9 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+ OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
+-OUT = ROOT / "graphify-out"
++OUT = REPO_ROOT / "graphify-out"
+ GRAPH, LOCK, KEPT, REFUSED = OUT / "graph.json", OUT / ".fresh.lock", OUT / ".fresh.kept.json", OUT / ".fresh.refused"
+ HOME = GRAPH      # the graph of the checkout this file is in: what a new worktree is mapped from until its own is built
+ # Seconds: a session start waits WAIT for a rebuild; graphify is stopped after LONGEST; a lock older than STUCK
+@@ -52,17 +52,17 @@
+     checkout's hooks and names the worktree only in the event, so the graph kept is the one of the checkout
+     that holds the session's folder: never this file's own. graph_map.py turns with it."""
+     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+-    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
++    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or REPO_ROOT)))
+     return turn(next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+-                                        for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT))
++                                        for note in (REPO_ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), REPO_ROOT))
+ 
+ 
+ def turn(root: Path) -> Path:
+     """Make `root` the checkout whose graph is kept, and return it."""
+-    global ROOT, OUT, GRAPH, LOCK, KEPT, REFUSED
+-    ROOT, OUT = Path(root), Path(root) / "graphify-out"
++    global REPO_ROOT, OUT, GRAPH, LOCK, KEPT, REFUSED
++    REPO_ROOT, OUT = Path(root), Path(root) / "graphify-out"
+     GRAPH, LOCK, KEPT, REFUSED = OUT / "graph.json", OUT / ".fresh.lock", OUT / ".fresh.kept.json", OUT / ".fresh.refused"
+-    return ROOT
++    return REPO_ROOT
+ 
+ 
+ def own_code(root: Path) -> bool:
+@@ -77,17 +77,17 @@
+ 
+ 
+ def repos() -> list:
+-    """The git repos directly inside ROOT whose graphs are kept instead of its own, when it has no code of its
+-    own; [] when ROOT's own graph is the one to keep."""
+-    if own_code(ROOT):
++    """The git repos directly inside REPO_ROOT whose graphs are kept instead of its own, when it has no code of its
++    own; [] when REPO_ROOT's own graph is the one to keep."""
++    if own_code(REPO_ROOT):
+         return []
+-    return sorted(sub for sub in ROOT.iterdir() if sub.is_dir() and not sub.name.startswith(".") and (sub / ".git").exists())
++    return sorted(sub for sub in REPO_ROOT.iterdir() if sub.is_dir() and not sub.name.startswith(".") and (sub / ".git").exists())
+ 
+ 
+ def git(*args: str) -> str:
+     """What git prints for this repo, or '' if git refuses or is not there."""
+     try:
+-        return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True, encoding="utf-8",
++        return subprocess.check_output(["git", "-C", str(REPO_ROOT), *args], text=True, encoding="utf-8",
+                                        errors="replace", stderr=subprocess.DEVNULL).strip()
+     except (OSError, subprocess.CalledProcessError):
+         return ""
+@@ -101,11 +101,11 @@
+     built = mark.stat().st_mtime
+     if code_in(git("log", f"--since=@{int(built)}", *CHANGED)):
+         return "a commit newer than the graph changed code"
+-    ignore = ROOT / ".graphifyignore"
++    ignore = REPO_ROOT / ".graphifyignore"
+     if ignore.is_file() and ignore.stat().st_mtime > built:
+         return "what the graph leaves out was changed"
+     for name in git("ls-files", "-m", "-o", "--exclude-standard").splitlines():
+-        path = ROOT / name
++        path = REPO_ROOT / name
+         if path.suffix in SOURCE and path.is_file() and path.stat().st_mtime > built:
+             return f"{name} changed after the graph was built"
+     return ""
+@@ -130,7 +130,7 @@
+         if before:
+             shutil.copyfile(GRAPH, KEPT)
+         try:
+-            done = subprocess.run(["graphify", "update", ".", "--force"], cwd=ROOT, capture_output=True, timeout=LONGEST)
++            done = subprocess.run(["graphify", "update", ".", "--force"], cwd=REPO_ROOT, capture_output=True, timeout=LONGEST)
+             failed = "" if done.returncode == 0 else f"graphify stopped with exit code {done.returncode}"
+         except subprocess.TimeoutExpired:
+             failed = f"graphify did not finish in {LONGEST} seconds"
+@@ -152,9 +152,9 @@
+ 
+ def git_hooks() -> None:
+     folder = git("rev-parse", "--git-path", "hooks")
+-    hook = ROOT / folder / "post-commit" if folder else None
++    hook = REPO_ROOT / folder / "post-commit" if folder else None
+     if hook and "graphify" not in (hook.read_text(encoding="utf-8", errors="replace") if hook.is_file() else ""):
+-        subprocess.run(["graphify", "hook", "install"], cwd=ROOT, capture_output=True)
++        subprocess.run(["graphify", "hook", "install"], cwd=REPO_ROOT, capture_output=True)
+ 
+ 
+ def keep(wait: int = WAIT) -> str:
+@@ -162,7 +162,7 @@
+     In a folder of repos with no code of its own, each repo's graph instead, one line for each."""
+     if not shutil.which("graphify"):
+         return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy[mcp]). Tell " + OWNER + "."
+-    home, kids = ROOT, repos()
++    home, kids = REPO_ROOT, repos()
+     if not kids:
+         why, first = begin()
+         return told(why, first, wait)
+@@ -180,12 +180,12 @@
+ 
+ 
+ def begin() -> tuple:
+-    """Start a rebuild of ROOT's graph in the background if it is behind: (why it is behind or '', whether this
++    """Start a rebuild of REPO_ROOT's graph in the background if it is behind: (why it is behind or '', whether this
+     is a worktree's first graph)."""
+     git_hooks()
+     why = stale()
+     # a worktree with no graph yet (its .git is a file; a repo held in a folder of repos is no worktree of this one)
+-    first = (ROOT / ".git").is_file() and GRAPH != HOME and HOME.is_file() and not GRAPH.is_file() and not REFUSED.is_file()
++    first = (REPO_ROOT / ".git").is_file() and GRAPH != HOME and HOME.is_file() and not GRAPH.is_file() and not REFUSED.is_file()
+     if LOCK.is_file() and time.time() - LOCK.stat().st_mtime > STUCK:
+         LOCK.unlink(missing_ok=True)
+     if why:
+@@ -197,12 +197,12 @@
+         else:                          # the rebuild is told its checkout: started alone it would take this file's
+             quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+             flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+-            subprocess.Popen([sys.executable, "-S", "-B", str(HERE), "--rebuild", str(ROOT)], cwd=ROOT, creationflags=flags, **quiet)
++            subprocess.Popen([sys.executable, "-S", "-B", str(HERE), "--rebuild", str(REPO_ROOT)], cwd=REPO_ROOT, creationflags=flags, **quiet)
+     return why, first
+ 
+ 
+ def told(why: str, first: bool, wait: int) -> str:
+-    """Wait up to `wait` seconds for ROOT's rebuild, then say how its graph stands ('' when nothing changed)."""
++    """Wait up to `wait` seconds for REPO_ROOT's rebuild, then say how its graph stands ('' when nothing changed)."""
+     end = time.time() + (0 if first else wait)
+     while LOCK.is_file() and time.time() < end:
+         time.sleep(0.5)
+diff --git a/loadout/kits/find/index/index.defs/defs_map.py b/loadout/kits/find/index/index.defs/defs_map.py
+--- a/loadout/kits/find/index/index.defs/defs_map.py
++++ b/loadout/kits/find/index/index.defs/defs_map.py
+@@ -34,7 +34,7 @@
+ 
+ def ranked(root: Path) -> list:
+     """(other files that refer to it, name, the file that defines it), most referred to first."""
+-    guard.ROOT = Path(root).resolve()
++    guard.REPO_ROOT = Path(root).resolve()
+     defined = {name: files for name, files in guard.index().items()
+                if len(files) < COMMON and len(name) > 2 and not name.startswith(("__", "test_")) and name not in dir(builtins)}
+     kinds = {name: {Path(file).suffix for file in files} | NOTES for name, files in defined.items()}
+@@ -45,7 +45,7 @@
+         found, ours = USE.findall(text), modules | {alias for module, alias in ALIAS.findall(text) if module in modules}
+         used = {word for call, _, _, imported in found for word in WORD.findall(call + " " + imported)}
+         used |= {attribute for _, before, attribute, _ in found if before in ours}
+-        rel = path.relative_to(guard.ROOT).as_posix()
++        rel = path.relative_to(guard.REPO_ROOT).as_posix()
+         naming.update(name for name in used & defined.keys() if rel not in defined[name] and path.suffix in kinds[name])
+     out = [(naming[name], name, sorted(files)[0]) for name, files in defined.items()]
+     return sorted(out, key=lambda item: (-item[0], item[1]))
+diff --git a/loadout/kits/find/recall/recall.ledger/read_ledger.py b/loadout/kits/find/recall/recall.ledger/read_ledger.py
+--- a/loadout/kits/find/recall/recall.ledger/read_ledger.py
++++ b/loadout/kits/find/recall/recall.ledger/read_ledger.py
+@@ -28,7 +28,7 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".claude").is_dir()), HERE.parent)
++REPO_ROOT = next((p for p in HERE.parents if (p / ".claude").is_dir()), HERE.parent)
+ LIMIT = 40          # files given back after a compaction; past this they are counted
+ EDITS = 10          # with --edits: files edited since the last compaction, at most this many
+ MARK = "#forgot"    # a line the ledger gets at each compaction, /clear or resume
+@@ -145,9 +145,9 @@
+         said = ""
+         if event.get("source") in ("compact", "clear", "resume"):
+             session = event.get("session_id", "")
+-            said = recall_edits(ROOT, session) if "--edits" in sys.argv[1:] else recall(ROOT, session)
+-            mark(ROOT, session)
++            said = recall_edits(REPO_ROOT, session) if "--edits" in sys.argv[1:] else recall(REPO_ROOT, session)
++            mark(REPO_ROOT, session)
+         if said:
+             print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": said}}))
+     else:
+-        record(ROOT, event)
++        record(REPO_ROOT, event)
+diff --git a/loadout/kits/limit/goal/goal.line/goal_line.py b/loadout/kits/limit/goal/goal.line/goal_line.py
+--- a/loadout/kits/limit/goal/goal.line/goal_line.py
++++ b/loadout/kits/limit/goal/goal.line/goal_line.py
+@@ -34,7 +34,7 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
+ GOALS = "ghm-goal"          # in the checkout's git folder: never tracked, one per worktree
+ SET = re.compile(r"\A\s*goal\s*:\s*(.+?)\s*(?:\|\s*done\s*:\s*(.+?)\s*)?$", re.I | re.M)
+ LONGEST = 300               # characters of a goal kept
+@@ -44,7 +44,7 @@
+ def home() -> Path | None:
+     """The checkout's own git folder: in a git worktree that is .git/worktrees/<name>."""
+     try:
+-        done = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True,
++        done = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=REPO_ROOT, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=20)
+     except (OSError, subprocess.TimeoutExpired):
+         return None
+@@ -113,7 +113,7 @@
+     import contextlib
+     import io
+     import tempfile
+-    global ROOT
++    global REPO_ROOT
+     problems = []
+ 
+     def run(step, event: dict) -> str:
+@@ -123,10 +123,10 @@
+         return quiet.getvalue()
+ 
+     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+-        ROOT = Path(tmp).resolve()
++        REPO_ROOT = Path(tmp).resolve()
+         if run(prompt, {"session_id": "s1", "prompt": "goal: x"}) or run(compact, {"session_id": "s1"}):
+             problems.append("a folder that is not a git repo must store nothing and say nothing")
+-        subprocess.run(["git", "init", "-q"], cwd=ROOT, capture_output=True)
++        subprocess.run(["git", "init", "-q"], cwd=REPO_ROOT, capture_output=True)
+         if HOW not in run(start, {"session_id": "s1", "source": "startup"}):
+             problems.append("a fresh start with no goal was not told how to set one")
+         if run(prompt, {"session_id": "s1", "prompt": "please fix the parser"}):
+@@ -155,7 +155,7 @@
+ 
+ 
+ def main() -> int:
+-    global ROOT
++    global REPO_ROOT
+     sys.stdout.reconfigure(encoding="utf-8")
+     if "--selftest" in sys.argv:
+         return selftest()
+@@ -168,9 +168,9 @@
+     # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+     # Each worktree keeps its own goals, beside its own shutdown stubs.
+     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+-    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
++    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or REPO_ROOT)))
++    REPO_ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
++                                   for note in (REPO_ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), REPO_ROOT)
+     step = prompt if "--prompt" in sys.argv else compact if "--compact" in sys.argv else start
+     try:
+         return step(event)
+diff --git a/loadout/kits/limit/skills/skills.base/skills_start.py b/loadout/kits/limit/skills/skills.base/skills_start.py
+--- a/loadout/kits/limit/skills/skills.base/skills_start.py
++++ b/loadout/kits/limit/skills/skills.base/skills_start.py
+@@ -16,7 +16,7 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+ OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
+ PINNED = "config/skills.txt"
+ CAP, EACH = 1_500, 120
+@@ -33,7 +33,7 @@
+ 
+ 
+ def build() -> str:
+-    path = ROOT / PINNED
++    path = REPO_ROOT / PINNED
+     lines = [line.strip() for line in (path.read_text(encoding="utf-8").splitlines() if path.is_file() else [])
+              if line.strip() and not line.startswith("#")]
+     where = [line.split("=", 1)[1].strip() for line in lines if line.startswith("library") and "=" in line]
+diff --git a/loadout/kits/limit/skills/skills.forced/forced_rules.py b/loadout/kits/limit/skills/skills.forced/forced_rules.py
+--- a/loadout/kits/limit/skills/skills.forced/forced_rules.py
++++ b/loadout/kits/limit/skills/skills.forced/forced_rules.py
+@@ -17,7 +17,7 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".claude").is_dir()), HERE.parent)
++REPO_ROOT = next((p for p in HERE.parents if (p / ".claude").is_dir()), HERE.parent)
+ EACH = 6_000
+ CAP = 16_000
+ HEAD = ("Forced languages of this workspace (skills.forced): apply each one below from now on, without being "
+@@ -51,6 +51,6 @@
+ if __name__ == "__main__":
+     if sys.argv[1:] == ["--selftest"]:
+         sys.exit(selftest())
+-    said = text(ROOT)
++    said = text(REPO_ROOT)
+     if said:
+         print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": said}}))
+diff --git a/loadout/kits/limit/subagents/subagents.base/subagent_start.py b/loadout/kits/limit/subagents/subagents.base/subagent_start.py
+--- a/loadout/kits/limit/subagents/subagents.base/subagent_start.py
++++ b/loadout/kits/limit/subagents/subagents.base/subagent_start.py
+@@ -21,7 +21,7 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
+ CAP = 4_000
+ EACH = 1_600
+ HEAD = ("What the session that started this subagent was told about the workspace at its own start "
+@@ -41,11 +41,11 @@
+ 
+ def told(event: dict) -> str:
+     try:
+-        settings = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
++        settings = json.loads((REPO_ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+     except (OSError, ValueError):
+         return ""
+     payload = json.dumps(dict(event, hook_event_name="SessionStart", source="startup"))
+-    env = dict(os.environ, CLAUDE_PROJECT_DIR=ROOT.as_posix())
++    env = dict(os.environ, CLAUDE_PROJECT_DIR=REPO_ROOT.as_posix())
+     parts = []
+     for group in settings.get("hooks", {}).get("SessionStart", []):
+         for hook in group.get("hooks", []):
+@@ -53,8 +53,8 @@
+             if not command or "subagent_start.py" in command:
+                 continue
+             try:
+-                done = subprocess.run(shlex.split(command.replace("$CLAUDE_PROJECT_DIR", ROOT.as_posix())),
+-                                      input=payload, capture_output=True, text=True, cwd=ROOT, env=env, timeout=20,
++                done = subprocess.run(shlex.split(command.replace("$CLAUDE_PROJECT_DIR", REPO_ROOT.as_posix())),
++                                      input=payload, capture_output=True, text=True, cwd=REPO_ROOT, env=env, timeout=20,
+                                       encoding="utf-8", errors="replace")
+             except (OSError, ValueError, subprocess.TimeoutExpired):
+                 continue                          # a hook that cannot run tells the subagent nothing; it never stops it
+@@ -65,19 +65,19 @@
+                 except ValueError:
+                     pass
+             if text:
+-                parts.append(clip(text, EACH, "echo '{}' | " + command.replace("$CLAUDE_PROJECT_DIR", ROOT.as_posix())))
++                parts.append(clip(text, EACH, "echo '{}' | " + command.replace("$CLAUDE_PROJECT_DIR", REPO_ROOT.as_posix())))
+     return clip("\n\n".join(parts), CAP)
+ 
+ 
+ def selftest() -> int:
+     import tempfile
+-    global ROOT
++    global REPO_ROOT
+     problems = []
+     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+-        ROOT = Path(tmp).resolve()
++        REPO_ROOT = Path(tmp).resolve()
+         say = lambda text: {"hooks": [{"type": "command", "command": f'python -S -B -c "print({text!r})"'}]}
+-        (ROOT / ".claude").mkdir()
+-        (ROOT / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
++        (REPO_ROOT / ".claude").mkdir()
++        (REPO_ROOT / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
+             say("RULE ONE"), say("x" * 5000), {"hooks": [{"type": "command", "command": "no-such-program-here"}]},
+             {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_start.py"'}]},
+         ]}}), encoding="utf-8")
+@@ -93,7 +93,7 @@
+         if any(not row.startswith("line ") or len(row) != len(f"line {i} ") + 40
+                for i, row in enumerate(cut.splitlines()[:-1])):
+             problems.append("a part was cut in the middle of a line")
+-        (ROOT / ".claude/settings.json").unlink()
++        (REPO_ROOT / ".claude/settings.json").unlink()
+         if told({}) != "":
+             problems.append("a workspace with no settings must tell the subagent nothing, not fail")
+     for line in problems:
+diff --git a/loadout/kits/remember/compact/compact.base/compact_keep.py b/loadout/kits/remember/compact/compact.base/compact_keep.py
+--- a/loadout/kits/remember/compact/compact.base/compact_keep.py
++++ b/loadout/kits/remember/compact/compact.base/compact_keep.py
+@@ -35,7 +35,7 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
+ FILES = 40          # uncommitted files named; past this they are counted
+ WORDS, ONE = 8000, 2000     # bytes of the owner's newest messages kept through a compaction; bytes of any one
+ OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
+@@ -50,7 +50,7 @@
+ 
+ def run(*args: str) -> list[str]:
+     try:
+-        done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
++        done = subprocess.run(args, cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=20)
+     except (OSError, subprocess.TimeoutExpired):
+         return []
+@@ -65,7 +65,7 @@
+         out += ["  " + line for line in changed[:FILES]]
+         if len(changed) > FILES:
+             out.append(f"  (+{len(changed) - FILES} more: `git status`)")
+-    memory = ROOT / ".claude" / "hooks" / "memory.py"
++    memory = REPO_ROOT / ".claude" / "hooks" / "memory.py"
+     notes = run(sys.executable, "-S", "-B", str(memory), "list", "working") if memory.is_file() else []
+     if notes:
+         out.append("Short-term memory notes (keep each path; the note holds the detail, so do not restate it):")
+@@ -124,7 +124,7 @@
+ 
+ def saved(session: str) -> Path:
+     name = "".join(c for c in session if c.isalnum() or c in "-_")[:64] or "session"
+-    return ROOT / "scratch" / "compact" / f"{name}.txt"
++    return REPO_ROOT / "scratch" / "compact" / f"{name}.txt"
+ 
+ 
+ def keep_words(event: dict) -> None:
+@@ -143,27 +143,27 @@
+         return ""
+     return (f"The conversation before this point was summarized. These are the last messages {OWNER} typed, word "
+             f"for word, oldest first (copied from the transcript before the summary was written: "
+-            f"{where.relative_to(ROOT).as_posix()}). Where the summary differs from them, they are right. "
++            f"{where.relative_to(REPO_ROOT).as_posix()}). Where the summary differs from them, they are right. "
+             f"Do not redo work the summary says is done.\n\n" + where.read_bytes().decode("utf-8", "replace"))
+ 
+ 
+ def selftest() -> int:
+     import tempfile
+-    global ROOT
++    global REPO_ROOT
+     problems = []
+     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+-        ROOT = Path(tmp).resolve()
++        REPO_ROOT = Path(tmp).resolve()
+         if facts() != "":
+             problems.append("a folder that is not a git repo must give no facts, not fail")
+-        subprocess.run(["git", "init", "-q"], cwd=ROOT, capture_output=True)
+-        (ROOT / "half_done.py").write_text("x = 1\n", encoding="utf-8")
++        subprocess.run(["git", "init", "-q"], cwd=REPO_ROOT, capture_output=True)
++        (REPO_ROOT / "half_done.py").write_text("x = 1\n", encoding="utf-8")
+         if "half_done.py" not in facts():
+             problems.append("an uncommitted file was not named")
+         for number in range(FILES + 5):
+-            (ROOT / f"f{number}.txt").write_text("x", encoding="utf-8")
++            (REPO_ROOT / f"f{number}.txt").write_text("x", encoding="utf-8")
+         if "more: `git status`" not in facts():
+             problems.append("a long list was not cut and counted")
+-        talk = ROOT / "t.jsonl"
++        talk = REPO_ROOT / "t.jsonl"
+         lines = [{"type": "user", "origin": {"kind": "human"}, "message": {"content": [
+                      {"type": "text", "text": "<system-reminder>injected</system-reminder>"},
+                      {"type": "text", "text": "keep the gate at 8"}]}},
+@@ -180,7 +180,7 @@
+         got = words(talk)
+         if got != ["keep the gate at 8", "<div>pasted html</div>\r\nsecond line"]:
+             problems.append(f"the owner's words, and only those, were not found: {got}")
+-        old = ROOT / "old.jsonl"                             # a transcript from before typed turns were marked
++        old = REPO_ROOT / "old.jsonl"                             # a transcript from before typed turns were marked
+         old.write_text(json.dumps({"type": "user", "message": {"content": "old form " + "w" * 5000}}), encoding="utf-8")
+         got = words(old)
+         if len(got) != 1 or len(got[0].encode()) > ONE + 40:
+@@ -192,16 +192,16 @@
+             problems.append("the words were not given back exactly after a compaction")
+         if give_back({**event, "source": "startup"}) or give_back({"session_id": "other"}):
+             problems.append("words were given back to a session that was not compacted")
+-        keep_words({**event, "transcript_path": str(ROOT / "missing.jsonl")})
++        keep_words({**event, "transcript_path": str(REPO_ROOT / "missing.jsonl")})
+         if give_back({**event, "source": "compact"}):
+             problems.append("an older compaction's words were given back")
+-        many = ROOT / "m.jsonl"
++        many = REPO_ROOT / "m.jsonl"
+         many.write_text("\n".join(json.dumps({"type": "user", "message": {"content": f"msg {i} " + "q" * 900}})
+                                   for i in range(40)), encoding="utf-8")
+         got = words(many)
+         if not got or not got[-1].startswith("msg 39") or sum(len(x.encode()) for x in got) > WORDS + ONE:
+             problems.append("the newest messages were not the ones kept, or the budget was blown")
+-        if words(ROOT / "missing.jsonl") != []:
++        if words(REPO_ROOT / "missing.jsonl") != []:
+             problems.append("a missing transcript must give nothing, not fail")
+     for line in problems:
+         print("  " + line, file=sys.stderr)
+@@ -223,9 +223,9 @@
+         # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+         # Without this the summary is handed the files another session left unfinished in the main checkout.
+         asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+-        at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+-        ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+-                                       for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
++        at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or REPO_ROOT)))
++        REPO_ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
++                                       for note in (REPO_ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), REPO_ROOT)
+         if "--after" in sys.argv:
+             print(give_back(event))
+         else:
+diff --git a/loadout/kits/remember/memory/memory.base/memory.py b/loadout/kits/remember/memory/memory.base/memory.py
+--- a/loadout/kits/remember/memory/memory.base/memory.py
++++ b/loadout/kits/remember/memory/memory.base/memory.py
+@@ -34,7 +34,7 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()      # the root, whether this was copied into .claude/hooks/ or runs where it lives
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+ OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
+ TYPES = "config/memory-types.txt"
+ FREE = {"working", "drafts"}
+@@ -43,7 +43,7 @@
+ 
+ 
+ def types() -> dict[str, str]:
+-    path = ROOT / TYPES
++    path = REPO_ROOT / TYPES
+     lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+     pairs = (line.split("=", 1) for line in lines if "=" in line and not line.lstrip().startswith("#"))
+     return {name.strip(): folder.strip().strip("/") for name, folder in pairs}
+@@ -60,13 +60,13 @@
+     for name, folder in types().items():
+         if only and name != only:
+             continue
+-        for path in sorted((ROOT / folder).rglob("*.md")) if (ROOT / folder).is_dir() else []:
++        for path in sorted((REPO_ROOT / folder).rglob("*.md")) if (REPO_ROOT / folder).is_dir() else []:
+             if path.name.lower() == "readme.md":
+                 continue
+             head = fields(path)
+             title = next((line[2:].strip() for line in path.read_text(encoding="utf-8", errors="replace").splitlines()
+                           if line.startswith("# ")), path.stem)
+-            out.append({"type": name, "path": path.relative_to(ROOT).as_posix(), "title": title,
++            out.append({"type": name, "path": path.relative_to(REPO_ROOT).as_posix(), "title": title,
+                         "date": head.get("date", path.stem[:15]), "stale_after": head.get("stale_after", ""),
+                         "replaces": head.get("replaces", ""), "question": head.get("question", ""),
+                         "answer": head.get("answer", ""), "asked": head.get("waiting_on", "") == OWNER.lower()})
+@@ -84,17 +84,17 @@
+         print(f"REFUSED: {a.type!r} is not a memory type. Types: {', '.join(known)}. A new one is a line {OWNER} adds in {TYPES}.",
+               file=sys.stderr)
+         return 1
+-    if a.replaces and not (ROOT / a.replaces).is_file():
++    if a.replaces and not (REPO_ROOT / a.replaces).is_file():
+         print(f"REFUSED: --replaces {a.replaces} is not a file.", file=sys.stderr)
+         return 1
+     now = dt.datetime.now(dt.timezone.utc)
+-    folder = ROOT / known[a.type]
++    folder = REPO_ROOT / known[a.type]
+     if known[a.type].split("/")[0] == "memory":
+         folder = folder / str(now.year)
+     slug = re.sub(r"[^a-z0-9]+", "-", a.title.lower()).strip("-")[:60] or "note"
+     path = folder / f"{now:%Y-%m-%d_%H%M}_{slug}.md"
+     if path.exists():
+-        print(f"REFUSED: {path.relative_to(ROOT).as_posix()} exists. Notes are not overwritten.", file=sys.stderr)
++        print(f"REFUSED: {path.relative_to(REPO_ROOT).as_posix()} exists. Notes are not overwritten.", file=sys.stderr)
+         return 1
+     body = a.body if a.body is not None else ("" if sys.stdin.isatty() else sys.stdin.read())
+     stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+@@ -109,14 +109,14 @@
+         head += ["waiting_on: " + OWNER.lower(), "question: " + a.ask.replace("\n", " "), "answer:"]
+     folder.mkdir(parents=True, exist_ok=True)
+     path.write_text("---\n" + "\n".join(head) + f"\n---\n# {a.title}\n\n{body.strip()}\n", encoding="utf-8", newline="\n")
+-    print(path.relative_to(ROOT).as_posix())
++    print(path.relative_to(REPO_ROOT).as_posix())
+     return 0
+ 
+ 
+ def edited() -> list[str]:
+     """Notes outside the FREE types that git says were changed or deleted since the last commit."""
+     clean = [folder for name, folder in types().items() if name not in FREE and folder.split("/")[0] == "memory"]
+-    done = subprocess.run(["git", "status", "--porcelain", "--", *clean], cwd=ROOT, capture_output=True, text=True)
++    done = subprocess.run(["git", "status", "--porcelain", "--", *clean], cwd=REPO_ROOT, capture_output=True, text=True)
+     return [line[3:] for line in done.stdout.splitlines() if line[:2].strip() in ("M", "D", "MM", "AM", "RM")] if clean else []
+ 
+ 
+@@ -134,7 +134,7 @@
+ def seen_file() -> Path:
+     import hashlib
+     import tempfile
+-    return Path(tempfile.gettempdir()) / f"ghm-memory-{hashlib.sha1(str(ROOT).encode()).hexdigest()[:12]}.json"
++    return Path(tempfile.gettempdir()) / f"ghm-memory-{hashlib.sha1(str(REPO_ROOT).encode()).hexdigest()[:12]}.json"
+ 
+ 
+ def unchanged(event: dict, text: str) -> bool:
+@@ -167,7 +167,7 @@
+             out.append(f"[{OWNER} answered] {note['question']} -> {note['answer']}  ({note['path']})" if note["answer"]
+                        else f"[waiting on {OWNER}, do not decide this yourself] {note['question']}  ({note['path']})")
+         elif note["type"] == "working":
+-            body = HEAD.sub("", (ROOT / note["path"]).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"))
++            body = HEAD.sub("", (REPO_ROOT / note["path"]).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"))
+             out.append(f"[working] {note['title']}: " + re.sub(r"\A# .*\n", "", body.lstrip())[:400].strip())
+     seen: dict[str, int] = {}
+     for note in found:
+@@ -185,7 +185,7 @@
+     import contextlib
+     import io
+     import tempfile
+-    global ROOT
++    global REPO_ROOT
+     problems = []
+     def shown(event: dict) -> str:
+         out = io.StringIO()
+@@ -194,11 +194,11 @@
+         return out.getvalue()
+ 
+     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+-        ROOT = Path(tmp).resolve()
+-        (ROOT / "config").mkdir()
+-        (ROOT / TYPES).write_text("working = memory/working\n", encoding="utf-8")
+-        (ROOT / "memory/working").mkdir(parents=True)
+-        (ROOT / "memory/working/a.md").write_text("---\ntype: working\ntitle: first\n---\n# first\nhalf done\n", encoding="utf-8")
++        REPO_ROOT = Path(tmp).resolve()
++        (REPO_ROOT / "config").mkdir()
++        (REPO_ROOT / TYPES).write_text("working = memory/working\n", encoding="utf-8")
++        (REPO_ROOT / "memory/working").mkdir(parents=True)
++        (REPO_ROOT / "memory/working/a.md").write_text("---\ntype: working\ntitle: first\n---\n# first\nhalf done\n", encoding="utf-8")
+         full = shown({"session_id": "s1", "source": "startup"})
+         if "half done" not in full:
+             problems.append("a working note was not shown at startup")
+@@ -208,7 +208,7 @@
+             problems.append("a session never shown memory was told it is unchanged")
+         if "half done" not in shown({"session_id": "s1", "source": "compact"}):
+             problems.append("memory was not shown again after a compaction")
+-        (ROOT / "memory/working/b.md").write_text("---\ntype: working\ntitle: second\n---\n# second\nnew fact\n", encoding="utf-8")
++        (REPO_ROOT / "memory/working/b.md").write_text("---\ntype: working\ntitle: second\n---\n# second\nnew fact\n", encoding="utf-8")
+         if "new fact" not in shown({"session_id": "s1", "source": "resume"}):
+             problems.append("memory that changed was not shown again on resume")
+         if "half done" not in shown({}):
+@@ -223,14 +223,14 @@
+     if event.get("tool_name") not in ("Edit", "Write", "MultiEdit") or not target:
+         return 0
+     try:
+-        rel = Path(target).resolve().relative_to(ROOT).as_posix()
++        rel = Path(target).resolve().relative_to(REPO_ROOT).as_posix()
+     except ValueError:
+         return 0
+     if rel == TYPES:
+         print(f"REFUSED: {TYPES} is {OWNER}'s. Ask them to add the type.", file=sys.stderr)
+         return 2
+     for name, folder in types().items():
+-        if name not in FREE and folder.split("/")[0] == "memory" and rel.startswith(folder + "/") and (ROOT / rel).exists():
++        if name not in FREE and folder.split("/")[0] == "memory" and rel.startswith(folder + "/") and (REPO_ROOT / rel).exists():
+             print(f"REFUSED: {rel} is a memory note and notes are never edited. Add the correction as a new note: "
+                   f"python .claude/hooks/memory.py add {name} \"<title>\" --replaces {rel}", file=sys.stderr)
+             return 2
+@@ -238,7 +238,7 @@
+ 
+ 
+ def main() -> int:
+-    global ROOT
++    global REPO_ROOT
+     sys.stdout.reconfigure(encoding="utf-8")
+     if "--selftest" in sys.argv:
+         return selftest()
+@@ -251,9 +251,9 @@
+         # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
+         # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+         asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+-        at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+-        ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+-                                       for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
++        at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or REPO_ROOT)))
++        REPO_ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
++                                       for note in (REPO_ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), REPO_ROOT)
+         return start(event) if "--start" in sys.argv else guard(event)
+     ap = argparse.ArgumentParser()
+     sub = ap.add_subparsers(dest="command", required=True)
+diff --git a/loadout/kits/remember/memory/memory.graph/memory_links.py b/loadout/kits/remember/memory/memory.graph/memory_links.py
+--- a/loadout/kits/remember/memory/memory.graph/memory_links.py
++++ b/loadout/kits/remember/memory/memory.graph/memory_links.py
+@@ -53,7 +53,7 @@
+ 
+ def links(root: Path) -> dict[str, list[dict]]:
+     """Each tied path (a folder ends in /), and the live notes that name it, newest first."""
+-    memory.ROOT = root
++    memory.REPO_ROOT = root
+     files = tracked(root)
+     alone: dict[str, list[str]] = {}
+     for name in files:
+@@ -175,8 +175,8 @@
+         event = {} if sys.stdin.isatty() else json.load(sys.stdin)
+     except (json.JSONDecodeError, ValueError):
+         event = {}
+-    at = Path(os.path.abspath(str((event if isinstance(event, dict) else {}).get("cwd") or memory.ROOT)))
+-    root = next((p for p in (at, *at.parents) if (p / ".git").exists()), memory.ROOT)   # a worktree has its own .git file
++    at = Path(os.path.abspath(str((event if isinstance(event, dict) else {}).get("cwd") or memory.REPO_ROOT)))
++    root = next((p for p in (at, *at.parents) if (p / ".git").exists()), memory.REPO_ROOT)   # a worktree has its own .git file
+     notes, rules, linked = write(root)
+     if notes:
+         print(f"MEMORY LINKS: {notes} notes are tied to the files they name; a file's notes reach you when you first "
+diff --git a/loadout/kits/remember/obsidian/obsidian.base+canvas/canvas_map.py b/loadout/kits/remember/obsidian/obsidian.base+canvas/canvas_map.py
+--- a/loadout/kits/remember/obsidian/obsidian.base+canvas/canvas_map.py
++++ b/loadout/kits/remember/obsidian/obsidian.base+canvas/canvas_map.py
+@@ -58,7 +58,7 @@
+ 
+ if __name__ == "__main__":
+     try:
+-        (graph_map.ROOT / "architecture.canvas").write_text(
++        (graph_map.REPO_ROOT / "architecture.canvas").write_text(
+             json.dumps(build(graph_map.GRAPH, graph_map.SKIP), indent=1), encoding="utf-8")
+     except Exception:                               # a picture that cannot be drawn must never stop a session
+         pass
+diff --git a/loadout/kits/remember/shutdown/shutdown.stub/shutdown_stub.py b/loadout/kits/remember/shutdown/shutdown.stub/shutdown_stub.py
+--- a/loadout/kits/remember/shutdown/shutdown.stub/shutdown_stub.py
++++ b/loadout/kits/remember/shutdown/shutdown.stub/shutdown_stub.py
+@@ -37,7 +37,7 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
+ FOLDER = "ghm-shutdown"     # in the checkout's git folder
+ GOALS = "ghm-goal"          # goal.line writes <git dir>/ghm-goal/<session>.json
+ KEEP = 10                   # stubs kept; older ones are deleted
+@@ -50,7 +50,7 @@
+ 
+ def git(*args: str) -> list[str]:
+     try:
+-        done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
++        done = subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", timeout=20)
+     except (OSError, subprocess.TimeoutExpired):
+         return []
+@@ -117,8 +117,8 @@
+     out = [f"# Ready to resume: what session {session[:8]} left ({why}, {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())})",
+            "Written by a hook from git and the transcript, so it holds facts, not a plan."]
+     branch = git("branch", "--show-current")
+-    out.append(f"Branch: {branch[0] if branch else '(none)'}   Folder: {ROOT.as_posix()}")
+-    goal_file = (home() or ROOT) / GOALS / f"{session}.json"
++    out.append(f"Branch: {branch[0] if branch else '(none)'}   Folder: {REPO_ROOT.as_posix()}")
++    goal_file = (home() or REPO_ROOT) / GOALS / f"{session}.json"
+     try:
+         goal = json.loads(goal_file.read_text(encoding="utf-8"))
+         out.append(f"Goal: {goal.get('goal', '')}" + (f"   Done when: `{goal['done']}` passes" if goal.get("done") else ""))
+@@ -197,24 +197,24 @@
+     import contextlib
+     import io
+     import tempfile
+-    global ROOT
++    global REPO_ROOT
+     problems = []
+     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+-        ROOT = Path(tmp).resolve()
++        REPO_ROOT = Path(tmp).resolve()
+         quiet = io.StringIO()
+         with contextlib.redirect_stdout(quiet):
+             if end({"session_id": "s"}) != 0 or start({"source": "startup"}) != 0 or quiet.getvalue():
+                 problems.append("a folder that is not a git repo must give no stub and no output, and not fail")
+-        subprocess.run(["git", "init", "-q"], cwd=ROOT, capture_output=True)
+-        (ROOT / "kept.py").write_text("x = 1\n", encoding="utf-8")
+-        subprocess.run(["git", "add", "."], cwd=ROOT, capture_output=True)
++        subprocess.run(["git", "init", "-q"], cwd=REPO_ROOT, capture_output=True)
++        (REPO_ROOT / "kept.py").write_text("x = 1\n", encoding="utf-8")
++        subprocess.run(["git", "add", "."], cwd=REPO_ROOT, capture_output=True)
+         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "the first piece"],
+-                       cwd=ROOT, capture_output=True)
+-        (ROOT / "half_done.py").write_text("y = 2\n", encoding="utf-8")
++                       cwd=REPO_ROOT, capture_output=True)
++        (REPO_ROOT / "half_done.py").write_text("y = 2\n", encoding="utf-8")
+         (home() / GOALS).mkdir()
+         (home() / GOALS / "abc12345.json").write_text(json.dumps({"goal": "ship the stub", "done": "python t.py"}),
+                                                       encoding="utf-8")
+-        record = ROOT / "t.jsonl"
++        record = REPO_ROOT / "t.jsonl"
+         said = "Built it.\n\nRESULT: works\nOPEN: wire the bench\nNext: run --meter on a real workspace"
+         record.write_text("\n".join(json.dumps(item) for item in (
+             {"type": "user", "timestamp": "2000-01-01T00:00:00Z", "message": {"content": "goal: ship the stub"}},
+@@ -253,7 +253,7 @@
+             end({"session_id": "abc12345"})
+         if len(list((home() / FOLDER).glob("*_*.md"))) != KEEP:
+             problems.append("old stubs were not cut to KEEP")
+-        bare = ROOT / "bare.jsonl"
++        bare = REPO_ROOT / "bare.jsonl"
+         bare.write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "All set."}]}}),
+                         encoding="utf-8")
+         told = {"session_id": "ask1", "transcript_path": str(bare)}
+@@ -266,8 +266,8 @@
+                 ask(event)
+             if ('"block"' in said_now.getvalue()) != want:
+                 problems.append(why)
+-        subprocess.run(["git", "add", "."], cwd=ROOT, capture_output=True)
+-        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "all in"], cwd=ROOT,
++        subprocess.run(["git", "add", "."], cwd=REPO_ROOT, capture_output=True)
++        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "all in"], cwd=REPO_ROOT,
+                        capture_output=True)
+         with contextlib.redirect_stdout(io.StringIO()) as said_now:
+             ask({"session_id": "ask2", "transcript_path": str(bare)})
+@@ -280,7 +280,7 @@
+ 
+ 
+ def main() -> int:
+-    global ROOT
++    global REPO_ROOT
+     sys.stdout.reconfigure(encoding="utf-8")
+     if "--selftest" in sys.argv:
+         return selftest()
+@@ -293,9 +293,9 @@
+     # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
+     # Each worktree keeps its own stubs, so a session resumes its own work and never another's.
+     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+-    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
+-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
++    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or REPO_ROOT)))
++    REPO_ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
++                                   for note in (REPO_ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), REPO_ROOT)
+     try:
+         return start(event) if "--start" in sys.argv else ask(event) if "--ask" in sys.argv else end(event)
+     except OSError:
+diff --git a/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py b/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py
+--- a/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py
++++ b/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py
+@@ -27,9 +27,9 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
++REPO_ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+ OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
+-SOURCES = [ROOT / ".claude/settings.json", ROOT / ".claude/settings.local.json", Path.home() / ".claude/settings.json"]
++SOURCES = [REPO_ROOT / ".claude/settings.json", REPO_ROOT / ".claude/settings.local.json", Path.home() / ".claude/settings.json"]
+ INSTALLER = "rtk.base/install.py"     # under GHM_HOME/loadout at any depth; GHM_HOME is what the installer wrote into the settings' env
+ 
+ 
+@@ -53,16 +53,16 @@
+     wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []))
+     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
+         loadout = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / "loadout"
+-        if not loadout.is_dir() and (ROOT / "loadout").is_dir():   # GHM_HOME is another PC's path; this is GithubMaster
+-            loadout = ROOT / "loadout"
++        if not loadout.is_dir() and (REPO_ROOT / "loadout").is_dir():   # GHM_HOME is another PC's path; this is GithubMaster
++            loadout = REPO_ROOT / "loadout"
+         installer = next(loadout.rglob(INSTALLER), loadout / INSTALLER) if loadout.is_dir() else loadout / INSTALLER
+         if HERE.parent.name == "hooks" and installer.is_file():
+-            subprocess.run([sys.executable, "-B", str(installer), str(ROOT)], capture_output=True, timeout=120)
++            subprocess.run([sys.executable, "-B", str(installer), str(REPO_ROOT)], capture_output=True, timeout=120)
+             return "RTK's hooks were missing from .claude/settings.json and were put back. They work from the next session."
+         return f"RTK IS OFF: its hooks are missing from .claude/settings.json. Tell {OWNER}: GithubMaster's rtk.base installs them."
+     raw = pytest_raw()
+     try:
+-        done = subprocess.run(["rtk", "gain", "-p", "-f", "json"], cwd=ROOT, capture_output=True, text=True,
++        done = subprocess.run(["rtk", "gain", "-p", "-f", "json"], cwd=REPO_ROOT, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=20)
+         saved = json.loads(done.stdout)["summary"] if done.returncode == 0 else None
+         return (f"RTK is on: {saved['total_saved']:,} tokens saved in this repo so far "
+diff --git a/loadout/kits/test/lift/lift.changed/changed_tests.py b/loadout/kits/test/lift/lift.changed/changed_tests.py
+--- a/loadout/kits/test/lift/lift.changed/changed_tests.py
++++ b/loadout/kits/test/lift/lift.changed/changed_tests.py
+@@ -31,7 +31,7 @@
+ def git(*args: str, where: Path | None = None) -> list[str] | None:
+     """git's -z output split on NUL (no quoting), or None when git fails or is missing."""
+     try:
+-        done = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=where or ROOT, capture_output=True,
++        done = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=where or REPO_ROOT, capture_output=True,
+                               text=True, encoding="utf-8", errors="replace")
+     except OSError:
+         return None
+@@ -43,7 +43,7 @@
+     return Path(found[0].strip()) if found else Path.cwd()
+ 
+ 
+-ROOT = root()
++REPO_ROOT = root()
+ 
+ 
+ def changed() -> list[str]:
+@@ -57,8 +57,8 @@
+ def tests() -> list[Path]:
+     listed = git("ls-files", "-z", "-co", "--exclude-standard")
+     paths = [Path(p) for p in listed] if listed is not None else [
+-        p.relative_to(ROOT) for p in ROOT.rglob("*.py") if not any(part.startswith(".") or part == "node_modules"
+-                                                                   for part in p.relative_to(ROOT).parts)]
++        p.relative_to(REPO_ROOT) for p in REPO_ROOT.rglob("*.py") if not any(part.startswith(".") or part == "node_modules"
++                                                                   for part in p.relative_to(REPO_ROOT).parts)]
+     return sorted(p for p in paths if p.suffix == ".py" and p.name.startswith("test_"))
+ 
+ 
+@@ -67,7 +67,7 @@
+     picked = []
+     for test in tests():
+         try:
+-            text = (ROOT / test).read_text(encoding="utf-8", errors="replace")
++            text = (REPO_ROOT / test).read_text(encoding="utf-8", errors="replace")
+         except OSError:
+             continue
+         said = {part for a, b in IMPORT.findall(text) for item in (a or b).split(",")
+@@ -82,9 +82,9 @@
+     done = None
+     if pytest:
+         done = subprocess.run([sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", str(test)],
+-                              cwd=ROOT, capture_output=True, text=True, errors="replace")
++                              cwd=REPO_ROOT, capture_output=True, text=True, errors="replace")
+         done = None if done.returncode == 5 else done        # 5: no test collected, so it is a script
+-    done = done or subprocess.run([sys.executable, "-B", str(test)], cwd=ROOT, capture_output=True, text=True, errors="replace")
++    done = done or subprocess.run([sys.executable, "-B", str(test)], cwd=REPO_ROOT, capture_output=True, text=True, errors="replace")
+     return done.returncode == 0, "\n".join((done.stdout + done.stderr).strip().splitlines()[-TAIL:])
+ 
+ 
+@@ -92,7 +92,7 @@
+     """A name given on the command line, as a path from the repo root."""
+     path = Path(os.path.realpath(name))
+     try:
+-        return path.relative_to(os.path.realpath(ROOT)).as_posix()
++        return path.relative_to(os.path.realpath(REPO_ROOT)).as_posix()
+     except ValueError:
+         return Path(name).as_posix()
+ 
+diff --git a/loadout/kits/test/stop/stop.decider/stop_decider.py b/loadout/kits/test/stop/stop.decider/stop_decider.py
+--- a/loadout/kits/test/stop/stop.decider/stop_decider.py
++++ b/loadout/kits/test/stop/stop.decider/stop_decider.py
+@@ -20,7 +20,7 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve()
+-ROOT = next((p for p in HERE.parents if (p / ".claude").is_dir()), HERE.parent)
++REPO_ROOT = next((p for p in HERE.parents if (p / ".claude").is_dir()), HERE.parent)
+ CHECK = re.compile(r"(pytest|--selftests?\b|\btest(s)?\b|_test\.py|unittest|\bcheck|gate|ruff|flake8|mypy|npm (run )?test)", re.I)
+ FAILED = re.compile(r"(FAIL|Traceback|Error\b|error:|AssertionError|\bfailed\b|not ok)", re.I)
+ PASSED = re.compile(r"(\bok\b|passed|\bOK\b|GATE OK|0 faults|All .* pass)", re.I)
+@@ -65,6 +65,6 @@
+         event = json.loads(sys.stdin.read() or "{}")
+     except ValueError:
+         sys.exit(0)
+-    said = verdict(event, ROOT / ".claude" / "ledger" / f"decider-{re.sub(r'[^A-Za-z0-9_-]', '_', event.get('session_id') or 's')}.txt")
++    said = verdict(event, REPO_ROOT / ".claude" / "ledger" / f"decider-{re.sub(r'[^A-Za-z0-9_-]', '_', event.get('session_id') or 's')}.txt")
+     if said:
+         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": said}}))
+diff --git a/loadout/plugins/pluginGHM.py b/loadout/plugins/pluginGHM.py
+--- a/loadout/plugins/pluginGHM.py
++++ b/loadout/plugins/pluginGHM.py
+@@ -31,7 +31,7 @@
+ 
+ HERE = Path(__file__).resolve().parent
+ LOADOUT = HERE.parent
+-ROOT = LOADOUT.parent
++REPO_ROOT = LOADOUT.parent
+ OWNER = "max0wellseltzer-wow"
+ HOOKED = re.compile(r'"?(?:\$CLAUDE_PROJECT_DIR|\$\{CLAUDE_PROJECT_DIR[^}]*\})?/?\.claude/hooks/([\w.-]+)"?')
+ RUN = 'sh "${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh" '
+@@ -77,7 +77,7 @@
+     if "--selftest" not in script.read_text(encoding="utf-8", errors="replace"):
+         return True
+     run = subprocess.run([sys.executable, "-S", "-B", str(script), "--selftest"], capture_output=True, text=True,
+-                         timeout=300, cwd=str(ROOT))
++                         timeout=300, cwd=str(REPO_ROOT))
+     return run.returncode == 0
+ 
+ 
+@@ -114,7 +114,7 @@
+                 return match.group(0)
+             if not selftest_ok(found):
+                 bad.append(match.group(1) + " (its selftest fails in place)")
+-            return '"${CLAUDE_PLUGIN_ROOT}/' + found.relative_to(ROOT).as_posix() + '"'
++            return '"${CLAUDE_PLUGIN_ROOT}/' + found.relative_to(REPO_ROOT).as_posix() + '"'
+ 
+         for groups in hooks.values():
+             for group in groups:
+@@ -180,7 +180,7 @@
+                  "skills": lines(folder / "skills.txt") or None}
+         entries.append({k: v for k, v in entry.items() if v is not None})
+     # The marketplace also lists plugins that live in apps/: only this file's own entries are written, in place
+-    market_file = ROOT / ".claude-plugin" / "marketplace.json"
++    market_file = REPO_ROOT / ".claude-plugin" / "marketplace.json"
+     market = json.loads(market_file.read_text(encoding="utf-8")) if market_file.is_file() else \
+         {"name": "githubmaster", "owner": {"name": OWNER}, "plugins": []}
+     ours = {e["name"]: e for e in entries}
+@@ -306,7 +306,7 @@
+     taken out, its LICENSE, icon and README, every script's --selftest run where it now lies. Returns problems.
+     `dest` must be outside GithubMaster: a copy inside would be a twin of every file it holds."""
+     folder, dest = HERE / plugin, Path(dest).resolve()
+-    if dest == ROOT or ROOT in dest.parents:
++    if dest == REPO_ROOT or REPO_ROOT in dest.parents:
+         return [f"{dest} is inside GithubMaster; export somewhere else"]
+     if dest.exists() and any(dest.iterdir()):
+         return [f"{dest} is not empty; give a new or empty folder"]
+@@ -323,7 +323,7 @@
+                                                                                                         "parity.py")
+                   or (p.name.startswith("cases_") and p.suffix == ".py")}
+     for rel in used:
+-        files |= {p for p in (ROOT / rel).parent.iterdir() if p.is_file() and p.name != "install.py"
++        files |= {p for p in (REPO_ROOT / rel).parent.iterdir() if p.is_file() and p.name != "install.py"
+                   and p.suffix == ".py"}
+     todo = [f for f in files if f.suffix == ".py"]
+     while todo:         # a script that imports another piece's module (again.py: price_tag) gets that folder too
+@@ -339,8 +339,8 @@
+         text = src.read_text(encoding="utf-8")
+         for pattern, plain in PRIVATE:
+             text = pattern.sub(plain, text)
+-        problems += [f"{src.relative_to(ROOT)} still names a private path or address"] * bool(SECRET.search(text))
+-        target = dest / src.relative_to(ROOT)
++        problems += [f"{src.relative_to(REPO_ROOT)} still names a private path or address"] * bool(SECRET.search(text))
++        target = dest / src.relative_to(REPO_ROOT)
+         target.parent.mkdir(parents=True, exist_ok=True)
+         target.write_text(text, encoding="utf-8")
+     (dest / "hooks").mkdir(parents=True, exist_ok=True)
+@@ -394,13 +394,13 @@
+     changed = []
+     for path, text in pages(only).items():
+         if not path.is_file() or path.read_text(encoding="utf-8") != text:
+-            changed.append(path.relative_to(ROOT).as_posix())
++            changed.append(path.relative_to(REPO_ROOT).as_posix())
+             if argv[0] == "build":
+                 path.parent.mkdir(parents=True, exist_ok=True)
+                 path.write_text(text, encoding="utf-8")
+-    stale = ROOT / ".claude-plugin" / "plugin.json"      # one root manifest could name one plugin only
++    stale = REPO_ROOT / ".claude-plugin" / "plugin.json"      # one root manifest could name one plugin only
+     if stale.is_file():
+-        changed.append(stale.relative_to(ROOT).as_posix() + " (removed)")
++        changed.append(stale.relative_to(REPO_ROOT).as_posix() + " (removed)")
+         if argv[0] == "build":
+             stale.unlink()
+     print(("wrote " if argv[0] == "build" else "BEHIND: ") + ", ".join(changed) if changed else "plugins current")
+diff --git a/loadout/starts/project/project.base/skeleton/tests/plants.py b/loadout/starts/project/project.base/skeleton/tests/plants.py
+--- a/loadout/starts/project/project.base/skeleton/tests/plants.py
++++ b/loadout/starts/project/project.base/skeleton/tests/plants.py
+@@ -10,7 +10,7 @@
+ import sys
+ import tempfile
+ 
+-ROOT = pathlib.Path(__file__).resolve().parents[1]
++REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+ CODE = "src/PROJNAME/PROJNAME.py"
+ TEST = "tests/test_PROJNAME.py"
+ # (name, text in the code, what replaces it). Add one for every bug the tests are meant to catch.
+@@ -22,8 +22,8 @@
+ for name, old, new in PLANTS:
+     with tempfile.TemporaryDirectory() as tmp:
+         tmp = pathlib.Path(tmp)
+-        shutil.copytree(ROOT / "src", tmp / "src")
+-        shutil.copytree(ROOT / "tests", tmp / "tests")
++        shutil.copytree(REPO_ROOT / "src", tmp / "src")
++        shutil.copytree(REPO_ROOT / "tests", tmp / "tests")
+         code = tmp / CODE
+         text = code.read_text(encoding="utf-8")
+         if old not in text:
+diff --git a/loadout/starts/seed/seed.base/seed.py b/loadout/starts/seed/seed.base/seed.py
+--- a/loadout/starts/seed/seed.base/seed.py
++++ b/loadout/starts/seed/seed.base/seed.py
+@@ -67,12 +67,12 @@
+ import sys
+ from pathlib import Path
+ 
+-ROOT = Path(__file__).resolve().parents[1]
++REPO_ROOT = Path(__file__).resolve().parents[1]
+ 
+ 
+ def load(name: str = "guard"):
+     """Import the guard. A module that exits on import is a dead guard, not a success."""
+-    hook = ROOT / ".claude" / "guard.py"
++    hook = REPO_ROOT / ".claude" / "guard.py"
+     spec = importlib.util.spec_from_file_location(name, hook)
+     module = importlib.util.module_from_spec(spec)
+     try:
+@@ -84,8 +84,8 @@
+ 
+ def stamp_matches() -> tuple:
+     """Hash the guard here, with no import. Catches a guard that cannot even be imported."""
+-    hook = ROOT / ".claude" / "guard.py"
+-    stamp = ROOT / ".claude" / "guard.sha256"
++    hook = REPO_ROOT / ".claude" / "guard.py"
++    stamp = REPO_ROOT / ".claude" / "guard.sha256"
+     if not hook.is_file():
+         return False, "there is no .claude/guard.py: nothing refuses anything"
+     if not stamp.is_file():
+@@ -142,15 +142,15 @@
+     broken = live.self_check()
+     if broken:
+         return False, "the guard's own corpus fails: " + "; ".join(broken[:3])
+-    hook = ROOT / ".claude" / "guard.py"
+-    package = sorted(p.name for p in (ROOT / "src").iterdir() if p.is_dir()) if (ROOT / "src").is_dir() else []
++    hook = REPO_ROOT / ".claude" / "guard.py"
++    package = sorted(p.name for p in (REPO_ROOT / "src").iterdir() if p.is_dir()) if (REPO_ROOT / "src").is_dir() else []
+     wrong = []
+     for label, payload in BATTERY + ALLOWED:
+         body = json.loads(json.dumps(payload).replace("PKG", package[0] if package else "pkg"))
+         target = body["tool_input"].get("file_path")
+         if target:
+-            body["tool_input"]["file_path"] = str(ROOT / target)
+-        done = subprocess.run([sys.executable, "-B", str(hook)], cwd=ROOT,
++            body["tool_input"]["file_path"] = str(REPO_ROOT / target)
++        done = subprocess.run([sys.executable, "-B", str(hook)], cwd=REPO_ROOT,
+                               input=json.dumps(body), capture_output=True, text=True)
+         if done.returncode != 0:
+             return False, "the guard crashed on " + label + ": " + done.stderr.strip()[-90:]
+@@ -171,11 +171,11 @@
+ 
+ 
+ def check_tests() -> tuple:
+-    scripts = sorted((ROOT / "tests").glob("test_*.py"))
++    scripts = sorted((REPO_ROOT / "tests").glob("test_*.py"))
+     if not scripts:
+         return False, "no tests/test_*.py to run"
+     for script in scripts:            # every package's script (seed.py --add makes a second): one failing stops the gate
+-        done = subprocess.run([sys.executable, "-B", str(script)], cwd=ROOT,
++        done = subprocess.run([sys.executable, "-B", str(script)], cwd=REPO_ROOT,
+                               capture_output=True, text=True)
+         tail = (done.stdout + done.stderr).strip().splitlines()
+         if done.returncode != 0:

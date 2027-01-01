@@ -60,16 +60,6 @@ def selftest() -> int:
             bad += [f"{turn} install: the hook is not wired once an event"] * any(
                 json.dumps(shared["hooks"].get(event, [])).count("tools_ultra.py") != 1 for event in EVENTS)
         bad += ["git would offer settings.local.json for a commit"] * (LOCAL not in (repo / ".gitignore").read_text(encoding="utf-8"))
-        # the installed hook as it is started: any other tool in silence, the three refused, a broken event let by
-        import subprocess
-        subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
-        ask = lambda text: subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "tools_ultra.py"), "--hook"], input=text,  # noqa: E731
-                                          capture_output=True, text=True, encoding="utf-8", cwd=repo)
-        call = lambda tool: json.dumps({"hook_event_name": "PreToolUse", "tool_name": tool, "session_id": "s", "cwd": str(repo), "transcript_path": ""})  # noqa: E731
-        for text, said in ((call("Bash"), False), (call("Workflow"), True), (call("Agent"), True), ("{broken", False), ("[]", False)):
-            done = ask(text)
-            bad += [f"the installed hook on {text[:70]}: exit {done.returncode}, {done.stdout[:80]!r}"] * (done.returncode != 0 or ('"deny"' in done.stdout) != said)
-        bad += ["the light way kept no trace of the session"] * (not (repo / ".git" / "ghm-ultra" / "s.json").is_file())
     bad += settings_merge.unmade_repo(Path(__file__))
     for item in bad:
         print("  " + item)

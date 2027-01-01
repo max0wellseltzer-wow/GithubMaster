@@ -147,7 +147,8 @@ def banner(gaps: dict, where: str, shift: int = 0, colour: bool = False) -> str:
     for name, users in gaps.items():
         lines += [f"  ✗ {name:9} {PROGRAMS[name][1]}", f"      stops:  {', '.join(dict.fromkeys(users))}",
                   "      fix:    " + (PROGRAMS[name][0] or "by hand: there is no command to give")]
-    lines += ["", f"  fix all:  {ME} {where} --install-tools", yellow + band + off]
+    typed = f'"{where}"' if " " in where else where
+    lines += ["", f"  fix all:  {ME} {typed} --install-tools", yellow + band + off]
     return "\n".join(lines)
 
 
