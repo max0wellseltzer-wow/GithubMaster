@@ -1761,13 +1761,13 @@ def selftest_more(tmp: Path) -> list[tuple]:
     cases += [("blob_id is git's own name for the bytes", blob_id(b"print('x')\n") == "4b5d2cb5f374cc5e66de7a2ebdf35ff1d210654f")]
     (aged / "loadout").mkdir()
     for text in ("v1", "v2"):
-        (aged / "loadout" / "a.py").write_text(text + "\n", encoding="utf-8")
+        (aged / "loadout" / "a.py").write_bytes((text + "\n").encode())   # bytes: --crlf turns write_text into \r\n, and the ids below are of \n
         for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", text]):
             subprocess.run(["git", *args], cwd=aged, capture_output=True)
     held = past_copies(aged)
     cases += [("every version a checkout's history holds is a past copy", {blob_id(b"v1\n"), blob_id(b"v2\n")} <= held
                and blob_id(b"v3\n") not in held and (aged / ".git" / PAST).is_file())]
-    (aged / "loadout" / "b.py").write_text("b\n", encoding="utf-8")
+    (aged / "loadout" / "b.py").write_bytes(b"b\n")
     for args in (["add", "-A"], ["mv", "loadout/a.py", "loadout/c.py"],
                  ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "moved"]):
         subprocess.run(["git", *args], cwd=aged, capture_output=True)
