@@ -539,7 +539,7 @@ def selftest() -> int:
     bad += ["spoke with no list file"] * (reply(ev) is not None)
     real, os.name = os.name, "nt"
     try:
-        filled = expand_project_dir('python "$CLAUDE_PROJECT_DIR/a.py" ${CLAUDE_PROJECT_DIR} %CLAUDE_PROJECT_DIR%', top)
+        filled = expand_project_dir('python -B "$CLAUDE_PROJECT_DIR/a.py" ${CLAUDE_PROJECT_DIR} %CLAUDE_PROJECT_DIR%', top)
     finally:
         os.name = real
     bad += [f"Windows path not filled in: {filled!r}"] * ("CLAUDE_PROJECT_DIR" in filled or filled.count(str(top)) != 3)
