@@ -1154,8 +1154,8 @@ def selftests_in() -> list[tuple[str, bool]]:
                                    ("hooks_selftest", "checkup hook paths")))]
     inproc = [("bench arms `<preset>@<KEY>=<value>` and `<preset>+<piece>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
               ("bench --incidents rows", incidents_selftest),
-              ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
-              ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
+              ("bench --exam with nothing to pay with", unpaid_selftest), ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
+              ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --exam a refused session", refused_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
               ("bench --rent, --startload", rent_selftest), ("bench --favourites", favourites_selftest), ("bench --hindsight", hindsight_selftest),
               ("no piece makes a repo that is no folder", stray_selftest), ("bench --odds", odds_selftest),
               ("bench --power", power_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
@@ -1550,6 +1550,33 @@ def forget_session(session_id) -> None:
             pass
 
 
+NO_CREDIT = "Credit balance is too low"
+
+
+def unpaid(done) -> str:
+    """Why this session could not be paid for (the API key is out of credit, or an agent's cap refused it, paid.py), or "".
+    Nothing was asked, so there is no row to write: on 2027-01-01 an empty key left 59 rows that read as wrong answers."""
+    found = re.search(r"^(CAP REACHED|NO CREDIT)[^\n]*", done.stderr or "", re.M) if done.returncode == 3 else None
+    if found:
+        return found[0]
+    for line in reversed((done.stdout or "").splitlines()):
+        if line.startswith("{") and '"result"' in line:
+            try:
+                said = json.loads(line)
+            except ValueError:
+                continue
+            if said.get("type") == "result":
+                return f"NO CREDIT: {NO_CREDIT}; no row written" if str(said.get("result") or "").startswith(NO_CREDIT) else ""
+    return ""
+
+
+def unpaid_selftest() -> bool:
+    done = lambda code, out="", err="": subprocess.CompletedProcess([], code, out, err)
+    said = lambda text: json.dumps({"type": "result", "result": text})
+    return (unpaid(done(3, err="CAP REACHED: $40 of $40")).startswith("CAP REACHED") and unpaid(done(1, said(NO_CREDIT + " · Add funds"))) != ""
+            and unpaid(done(0, said("the page says: " + NO_CREDIT))) == "" == unpaid(done(0, said("42"))) == unpaid(done(1)))
+
+
 def paid_purse():
     """The spend book a capped runner named in the environment (seriesGHM.Purse), or None for an ordinary run."""
     if not os.environ.get("GHM_PURSE"):
@@ -1599,6 +1626,14 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         timeout=7200 if build else 1800,
         env={k: v for k, v in {**os.environ, **(env or {})}.items() if not k.startswith("GHM_PURSE")},
         stdin=subprocess.DEVNULL, **CHILD, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if done.returncode == 3 and "CAP REACHED" in done.stderr:   # the launcher's `claude` started nothing: not a run,
+        print(done.stderr.strip()[-300:], file=sys.stderr)       # and a row of it would read as a WRONG answer at $0
+        raise SystemExit(3)
+    if unpaid(done):
+        if grant:
+            purse.settle(grant[0], 0)
+        print(unpaid(done), file=sys.stderr)
+        raise SystemExit(3)
     seconds = round(time.time() - start)
     kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}-{os.getpid()}.jsonl"
     kept.parent.mkdir(exist_ok=True)       # the whole stream, so a failed or odd row can be decoded afterwards
@@ -2178,6 +2213,24 @@ def exam_setup(copy: Path, command: str, folder: Path) -> str:
     return "" if done.returncode == 0 else ((done.stdout + done.stderr).strip()[-400:] or f"exit {done.returncode}")
 
 
+def refused_selftest() -> bool:
+    """A session the spend cap refused ends the exam there: no answer comes back to be graded or written down."""
+    run, paid = subprocess.run, os.environ.pop("GHM_PURSE", None)
+    def refused(args, **how):
+        return subprocess.CompletedProcess(args, 3, "", "CAP REACHED: $40.00 of $40.00 spent or held")
+    subprocess.run = refused
+    try:
+        with tempfile.TemporaryDirectory(prefix="refused-test-", ignore_cleanup_errors=True) as tmp:
+            exam_ask(Path(tmp), "x", "none")
+    except SystemExit as stop:
+        return stop.code == 3
+    finally:
+        subprocess.run = run
+        if paid:
+            os.environ["GHM_PURSE"] = paid
+    return False
+
+
 def setup_selftest() -> bool:
     """A question's `setup` runs in its copy before the session (the grade sees what it made), a script beside the
     sheet is found by its name, and a setup that fails refuses the exam (exit 2) with no session asked."""
@@ -2200,10 +2253,12 @@ def setup_selftest() -> bool:
             bad = exam(repo, {"_dir": str(side), "q": [{"id": "f", "build": True, "ask": "x", "key": key,
                                                          "setup": "python -c \"raise SystemExit(3)\""}]},
                        "none", Path(tmp) / "exams.txt", ask=work, quiet=True, arm="bare")
+            exam(repo, {"_dir": str(side), "q": [{"id": "n", "ask": "x", "key": "python -c \"print()\"", "pick": "^at (x)$"}]},
+                 "none", Path(tmp) / "exams.txt", ask=work, quiet=True, arm="bare")     # no truth: a row, not a crash
             rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
         finally:
             USAGE = kept
-    return good == 0 and bad == 2 and asked == [True] and [r.get("verdict") for r in rows] == ["RIGHT"]
+    return good == 0 and bad == 2 and asked == [True, False] and [r.get("verdict") for r in rows] == ["RIGHT", "NO KEY"]
 
 
 def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
@@ -2449,7 +2504,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        **({"fresh_hop": True} if phase.get("hop") else {}),
                        **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
                        **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
-                       **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
+                       **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in (truth or "") else {}),
                        **({"key_fail": failed} if q.get("build") and failed else {}),
                        **grade, **phase.get("usage", {})}
                 if "key_fail" in row:        # what the rest of the row leaves of 1900: Read cuts a line at 2000
