@@ -51,12 +51,15 @@ A copy with uncommitted changes is never written: a sync has to be something `gi
                then the new one. Assay is found by ASSAY_SRC, else a folder `assay` beside GithubMaster; without
                it the line says `not gated by Assay` and the sync goes on
     written    the new copies and kept-local.txt
-    selftests  each written copy that has a --selftest: one that passed before and fails now, or does not end in
-               120 s (or in 4 times the seconds its old one took here, when that is more). One that did not end
-               in 120 s before the write cannot be checked after it: a `SLOW` line says so
+    selftests  each written copy that has a --selftest: one that passed before and fails now. One that does not end
+               is no failed one: the same selftest ends later on a busier machine, and no limit tells the two apart
+               (a PC beside other sessions, 2027-01-01: one that takes 33 s alone had not ended in 158 s). So one
+               that does not end in 120 s before the write, or after it in 120 s (or in 4 times the seconds its old
+               one took here, when that is more), is stopped with all it started and is not checked: a `SLOW`
+               line says so, and the copy stays written
     harmony    every hook the settings run on PreToolUse, PostToolUse, UserPromptSubmit, Notification and
                SubagentStart (--all: every event) gets its harmless synthetic event before and after the write:
-               one that exits non-zero or refuses now, and did not before
+               one that exits non-zero, refuses or gives no answer in 60 s now, and did not before
 """
 from __future__ import annotations
 
@@ -78,7 +81,7 @@ GM = HERE.parent
 sys.path[:0] = [str(HERE)]
 LAST = 12              # versions of a copy handed to Assay before the new one (it rules at 3)
 WAIT = 120             # seconds one selftest or one Assay call may take
-ROOM = 4               # a copy just written may take this many times the seconds its old one took, when that is more than WAIT
+ROOM = 4               # a copy just written is waited for this many times the seconds its old one took, when that is more than WAIT
 LATE = float("inf")    # the seconds of a selftest that was stopped at its limit: it did not end, whatever the clock read
 # What git hands a program it starts (a hook, `rebase --exec`, `bisect run`). With one of these a selftest's own git
 # calls work on the repository it names, not on the scratch one they are made in: benchGHM.GIT_REPO_VARS, the same names.
@@ -354,14 +357,15 @@ def assay_home() -> Path | None:
 
 def assay_gate(tool: Path, ws: Path, path: Path, new: bytes) -> str:
     """'' when Assay keeps the new copy after the copy's own last versions; else its REFUSED lines, joined."""
+    import warmrun
     rel = below(ws, path)
     past = list(reversed(versions(ws, rel)[:LAST])) if rel else []
     if not past or mark(past[-1]) != mark(path.read_bytes()):
         past.append(path.read_bytes())
     with tempfile.TemporaryDirectory(prefix="ghm-upstream-assay-") as tmp:
         def keep(data: bytes, *more: str):
-            return subprocess.run([sys.executable, "-I", "-B", str(tool), "keep", path.name, "-", "--repo", tmp, "--out",
-                                   str(Path(tmp) / "store"), *more], input=lf(data), capture_output=True, timeout=WAIT)
+            return warmrun.limited([sys.executable, "-I", "-B", str(tool), "keep", path.name, "-", "--repo", tmp, "--out",
+                                    str(Path(tmp) / "store"), *more], WAIT, input=lf(data), capture_output=True)
         try:
             for old in past:
                 keep(old)
@@ -374,7 +378,9 @@ def assay_gate(tool: Path, ws: Path, path: Path, new: bytes) -> str:
 
 def selftest_of(ws: Path, path: Path, limit: float = WAIT) -> tuple[bool | None, float]:
     """(whether the copy's own --selftest passes, the seconds it ran); (None, 0) when it has none to run. One that has
-    not ended after `limit` seconds is stopped and has not passed: its seconds are then LATE."""
+    not ended after `limit` seconds is stopped, and all it started with it, and has not passed: its seconds are then
+    LATE."""
+    import warmrun
     if b"--selftest" not in path.read_bytes():
         return None, 0.0
     # The session's project is left out of the selftest's environment, as the bench leaves it out (benchGHM.selftests).
@@ -388,9 +394,11 @@ def selftest_of(ws: Path, path: Path, limit: float = WAIT) -> tuple[bool | None,
     # while a child of it held one, and so counted as not ended at the limit; and Windows' subprocess.run, having stopped
     # a selftest at its limit, reads the pipes to their end, which comes only when the last such child has ended.
     quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    # At its limit the whole of it is stopped (warmrun.limited), not the selftest alone: the sync goes on to the next
+    # copy, and what a stopped one had started would run on beside it and slow it, on a PC already too slow for the first.
     began = time.monotonic()
     try:
-        passed = subprocess.run([sys.executable, "-B", str(path), "--selftest"], cwd=ws, timeout=limit, env=calm, **quiet).returncode == 0
+        passed = warmrun.limited([sys.executable, "-B", str(path), "--selftest"], limit, cwd=ws, env=calm, **quiet).returncode == 0
     except subprocess.TimeoutExpired:
         return False, LATE
     except OSError:
@@ -399,16 +407,20 @@ def selftest_of(ws: Path, path: Path, limit: float = WAIT) -> tuple[bool | None,
 
 
 def room(before: float) -> float:
-    """The whole seconds a copy just written may take for its own selftest, given what its old one took here: WAIT, or
-    ROOM times the old one's seconds when that is more. A slow machine is measured by itself: a selftest that grew a
-    few cases must not undo a whole sync by crossing WAIT on a PC where it was near it already."""
+    """The whole seconds the sync waits for a copy just written to end its own selftest, given what its old one took
+    here: WAIT, or ROOM times the old one's seconds when that is more, so that a slow machine is measured by itself.
+    It is how long the sync waits and no verdict on the copy: what has not ended by then is not checked (sync)."""
     return max(WAIT, math.ceil(ROOM * before))
 
 
 def harmony(ws: Path, every: bool = False) -> dict:
     """{(event, tool, command): '' or what went wrong} for each hook the settings run, asked once with the
-    physiotherapist's harmless event for it, as Claude Code would run it."""
+    physiotherapist's harmless event for it, as Claude Code would run it. One that gives no answer in time is stopped
+    with all it started: on Windows a hook runs under Git's bash, and with bash alone stopped the hook lived on, holding
+    the pipes subprocess.run there reads to their end, so a hook that never answers kept the sync for good (read in
+    CPython's subprocess.run; not seen on a PC)."""
     import physiotherapistGHM as physio
+    import warmrun
     events = physio.PROBE_EVENTS + (EVERY if every else ())
     env, said = {**os.environ, "CLAUDE_PROJECT_DIR": str(ws)}, {}
     for hook in physio.hooks_of(ws):
@@ -417,9 +429,9 @@ def harmony(ws: Path, every: bool = False) -> dict:
         for tool in physio.tools_for(hook):
             call = physio.hook_call(hook["command"], ws)
             try:
-                run = subprocess.run(call["args"], shell=call["shell"], cwd=ws, env=env, capture_output=True, text=True,
-                                     input=physio.event_json(hook["event"], tool, ws), encoding="utf-8", errors="replace",
-                                     timeout=physio.PROBE_TIMEOUT * 4)
+                run = warmrun.limited(call["args"], physio.PROBE_TIMEOUT * 4, shell=call["shell"], cwd=ws, env=env,
+                                      capture_output=True, text=True, input=physio.event_json(hook["event"], tool, ws),
+                                      encoding="utf-8", errors="replace")
                 wrong = f"exit {run.returncode}" if run.returncode else refuses(run.stdout)
             except subprocess.TimeoutExpired:
                 wrong = "no answer in time"
@@ -484,9 +496,12 @@ def sync(ws: Path, source_of, root: Path, write: bool = False, every: bool = Fal
         if passed:
             limit = room(seconds)
             still, took = selftest_of(ws, row["path"], limit)
-            if not still:                                   # out of time is not a failed case: the line says which
-                broke.append(f"{row['name']}'s own selftest passed before " + (
-                    f"in {seconds:.1f} s and did not end in {limit:g} s now" if took == LATE else "and fails now"))
+            if took == LATE:                                # out of time is not a failed case, and takes nothing back:
+                slow.append(row["name"])                    # it is told, with both times, and counted as not checked
+                lines.append(f"SLOW       {row['name']}: its own selftest passed before in {seconds:.1f} s and did not end in "
+                             f"{limit:g} s after the write, so it is not checked")
+            elif not still:
+                broke.append(f"{row['name']}'s own selftest passed before and fails now")
     if todo and not broke:
         broke = [f"{event} {tool + ' ' if tool else ''}hook `{command[-70:]}` now {wrong}"
                  for (event, tool, command), wrong in harmony(ws, every).items() if wrong and not asked.get((event, tool, command))]
@@ -504,7 +519,7 @@ def sync(ws: Path, source_of, root: Path, write: bool = False, every: bool = Fal
                  + (f", {marks} new fingerprint(s) and {len(moved) - marks} line(s) out of kept-local.txt" if moved else "")
                  + (f"; {len(refused)} refused" if refused else "") + (f"; {left} left for a person" if left else "")
                  + (f". Checked: each parses, {'Assay kept each' if tool else 'no Assay'}, "
-                    f"{sum(1 for _, passed, _ in before.values() if passed)} selftest(s) still pass"
+                    f"{sum(1 for name, (_, passed, _) in before.items() if passed and name not in slow)} selftest(s) still pass"
                     f"{f', {len(slow)} not checked (slow)' if slow else ''}, {len(asked)} hook call(s) in harmony"
                     if todo else ": nothing to write") + (". Look with `git diff`, then commit" if todo else ""))
     return (1 if refused or left else 0), lines
@@ -629,13 +644,16 @@ def selftest() -> int:
             (hooks / "selfcheck.py").write_bytes(v1["selfcheck"])
             commit(ws, "its upstream bytes again")
 
-        # a copy whose selftest passed and now fails takes the whole sync back; so does a hook that starts to fail
+        # a copy whose selftest passed and now fails takes the whole sync back; so does a hook that starts to fail. One
+        # whose selftest does not end takes nothing back: it is told, stays written and is counted as not checked; and
+        # beside a hook that starts to fail it is told too, and that hook still takes the sync back
         (hooks / "stale_line.py").write_bytes(v1["stale_line"])
         commit(ws, "behind again")
         endless = "import time", "if '--selftest' in sys.argv: time.sleep(30)"          # a selftest that does not end
         failing = body("if '--selftest' in sys.argv: sys.exit(3)")                      # and one that fails at once
+        late = "SLOW       selfcheck.py: its own selftest passed before in {:.1f} s and did not end in 0.1 s after the write, so it is not checked"
         for bad, told in ((failing, "selfcheck.py's own selftest passed before and fails now"),
-                          (body(*endless), "s and did not end in 0.1 s now"),
+                          (body(*endless), " s and did not end in 0.1 s after the write, so it is not checked"),
                           (None, "UserPromptSubmit hook `")):
             given, handed = room, []
             if bad:
@@ -646,24 +664,30 @@ def selftest() -> int:
                     commit(src, "the selftest upstream")
                 (src / "kit" / "selfcheck.py").write_bytes(bad)
             else:
-                (src / "kit" / "selfcheck.py").write_bytes(body("# --selftest passes"))
+                (src / "kit" / "selfcheck.py").write_bytes(body(*endless))
                 (hooks / "behind.py").write_bytes(v2["behind"])
                 commit(ws, "behind.py behind again")
                 (src / "kit" / "behind.py").write_bytes(body("# behind four").replace(b"sys.exit(0)", b"sys.exit(3)"))
             was = {path.name: path.read_bytes() for path in hooks.iterdir()}
-            if bad == body(*endless):                     # whatever the old one took on this machine, the new one gets 0.1 s
+            if bad is not failing:                        # whatever the old one took on this machine, the endless one gets 0.1 s
                 globals()["room"] = lambda before: handed.append(before) or 0.1
             try:
                 code, lines = sync(ws, source_of, src, write=True, assay=None)
             finally:
                 globals()["room"] = given
             said = "\n".join(lines)
-            assert code == 1 and told in said and "TAKEN BACK" in lines[-1], said
-            assert {path.name: path.read_bytes() for path in hooks.iterdir()} == was, "a sync taken back left a file changed"
-            if bad == body(*endless):                     # the limit is asked for once, with the seconds the old copy took
+            if bad is not failing:                        # the limit is asked for once, with the seconds the old copy took
                 assert len(handed) == 1 and 0 < handed[0] < WAIT, handed
-                assert (f"BROKE      selfcheck.py's own selftest passed before in {handed[0]:.1f} s and did not end "
-                        "in 0.1 s now") in lines, said
+                assert late.format(handed[0]) in lines and "selfcheck.py's own selftest passed before and" not in said, said
+            if bad == body(*endless):                     # out of time alone: nothing is taken back, and the count says it
+                assert told in said and "BROKE" not in said and "TAKEN BACK" not in said, said
+                assert "0 selftest(s) still pass, 1 not checked (slow), 1 hook call(s) in harmony" in lines[-1], said
+                assert (hooks / "selfcheck.py").read_bytes() == bad and (hooks / "stale_line.py").read_bytes() == v3["stale_line"], said
+                for name, data in was.items():            # the next case starts where this one did
+                    (hooks / name).write_bytes(data)
+            else:
+                assert code == 1 and told in said and "TAKEN BACK" in lines[-1], said
+            assert {path.name: path.read_bytes() for path in hooks.iterdir()} == was, "a sync taken back left a file changed"
         assert "now exit 3" in said, said
         (src / "kit" / "behind.py").write_bytes(v3["behind"] + b"# five\n")
         (src / "kit" / "selfcheck.py").write_bytes(body("# --selftest passes", "# and still does"))
@@ -715,6 +739,43 @@ def selftest() -> int:
         assert selftest_of(ws, probe)[0] is True, "a copy's selftest was handed a pipe for its output"
         probe.write_bytes(body(*endless))
         assert selftest_of(ws, probe, 0.1) == (False, LATE)
+        # and all it started is stopped with it: the sync goes on to the next copy, and a child left running slows that
+        # one. So with a hook that gives no answer: under a shell, stopping the shell alone left the hook running
+        import physiotherapistGHM as physio
+        beat, still = Path(tmp) / "beat", "the {} was stopped at its limit and what it had started ran on"
+        pulse = f"import time\nfor n in range(600):\n    open({str(beat)!r}, 'a').write('.')\n    time.sleep(0.05)\n"
+
+        def stopped(ask) -> bool:
+            """Whether what ASK starts has stopped writing its beat when ASK is back; ASK is given 1, 5 and 25 times a
+            short limit until the beat was heard at all, so a slow machine is not a stopped child."""
+            for times in (1, 5, 25):
+                beat.unlink(missing_ok=True)
+                ask(times)
+                time.sleep(0.3)
+                heard = beat.stat().st_size if beat.is_file() else 0
+                time.sleep(0.5)
+                if heard:
+                    return beat.stat().st_size == heard
+            return False
+        probe.write_text("import subprocess, sys, tempfile, time\n# --selftest\n"
+                         f"subprocess.Popen([sys.executable, '-c', {pulse!r}], cwd=tempfile.gettempdir())\ntime.sleep(60)\n", encoding="utf-8")
+        assert stopped(lambda times: selftest_of(ws, probe, times)), still.format("selftest")
+        never = Path(tmp) / "never"
+        (never / ".claude" / "hooks").mkdir(parents=True)
+        (never / ".claude" / "hooks" / "never.py").write_text(pulse, encoding="utf-8")
+        (never / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"UserPromptSubmit": [{"hooks": [
+            {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" "$CLAUDE_PROJECT_DIR/.claude/hooks/never.py"; true'}]}]}}),
+            encoding="utf-8")
+        wait, answers = physio.PROBE_TIMEOUT, []
+
+        def ask_never(times: int) -> None:
+            physio.PROBE_TIMEOUT = times / 4                 # harmony waits four of these
+            answers[:] = harmony(never).values()
+        try:
+            assert stopped(ask_never), still.format("hook")
+        finally:
+            physio.PROBE_TIMEOUT = wait
+        assert answers == ["no answer in time"], answers
         probe.write_bytes(failing)                           # one that fails by itself has ended, however near its limit
         passed, seconds = selftest_of(ws, probe)
         assert passed is False and seconds < WAIT, (passed, seconds)
