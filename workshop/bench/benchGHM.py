@@ -2859,6 +2859,9 @@ def armer_selftest() -> bool:
             and "CRASHED on 3 of 3" in found["crasher"] and all("ARMED" in line for line in twice) and not left)
 
 
+BUILDING = re.compile(r"\b(rebuilding|being built) in the background\b")      # graph_fresh.py's passing line
+
+
 def start_bytes(repo: Path) -> dict:
     """What a workspace's own files put in front of every session, in bytes, counted with no session: what its
     SessionStart hooks print, the name and description line of each skill the model is shown (`model_skills`: one
@@ -2873,6 +2876,8 @@ def start_bytes(repo: Path) -> dict:
     # Settled means the same BYTES, not only the same size: the prompt cache keeps a prefix only while it is identical,
     # so a counter or a clock in start text makes every session pay for all that follows it again (cache writes cost
     # 1.25x, reads 0.1x). A hook still printing something new after 10 starts is named in `unstable`.
+    # Nor is it settled while a hook says its index is still building: on a busy PC two starts say so alike, and
+    # spark-long read 2,731 for its 2,582 (2027-01-01).
     before: list = []
     hooks = run_hooks(repo, "SessionStart", texts=before)[1]
     for _ in range(10):
@@ -2880,9 +2885,10 @@ def start_bytes(repo: Path) -> dict:
         now: list = []
         hooks = run_hooks(repo, "SessionStart", texts=now)[1]
         settled, unstable, before = now == before, [c for (c, a), (_, b) in zip(now, before) if a != b], now
+        settled = settled and not any(BUILDING.search(said) for _, said in now)
         if settled:
             break
-    skills = sum(skill_bytes(head) for head in model_skills(repo).values())
+    skills =sum(skill_bytes(head) for head in model_skills(repo).values())
     # each subagent's name and description is in the Agent tool's listing at every start, as a skill's is in the skill list
     agents = sum(skill_bytes(match.group(1)) for page in sorted((repo / ".claude" / "agents").glob("*.md"))
                  if (match := re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)))
@@ -3066,6 +3072,10 @@ def startgate_selftest() -> bool:
         first = start_bytes(repo)["hooks"]
         (repo / ".claude" / "hooks" / "say.py").write_text("import time\nprint(time.time_ns())\n", encoding="utf-8")   # a clock
         clock = start_bytes(repo)["unstable"]
+        (repo / ".claude" / "hooks" / "say.py").write_text(      # a slow build: the same passing line at two starts (3 runs each)
+            "import pathlib\nm = pathlib.Path(__file__).with_name('built')\nn = len(m.read_text()) if m.exists() else 0\n"
+            "print('x' * 99 if n > 5 else 'The code graph is rebuilding in the background (a.py changed)')\nm.write_text('.' * (n + 1))\n", encoding="utf-8")
+        built = start_bytes(repo)["hooks"]
     made = lambda name, repo: (repo / "CLAUDE.md").write_text("q" * 300, encoding="utf-8")  # noqa: E731
 
     def stopped() -> list:                       # a preset that cannot be laid is counted out by name, not passed over
@@ -3087,7 +3097,7 @@ def startgate_selftest() -> bool:
     # the wire from the verdict to what --startgate prints and returns: a preset that is not there, so nothing is applied
     wired = subprocess.run([sys.executable, "-B", __file__, "--startgate", "no-such-preset"], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=300)
-    return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "agents": 7 + 19, "rules": 40, "claude_md": 7, "total": 209,
+    return (first == built == 100 and parts == {"hooks": 100, "skills": 9 + 27, "agents": 7 + 19, "rules": 40, "claude_md": 7, "total": 209,
                                          "unstable": []} and listed == ["a"] and len(clock) == 1 and "say.py" in clock[0]
             and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
             and "within its budget of 300" in lines[1] and "no budget set" in lines[2] and stopped()[-1] == "measured 1 of 2 presets; NOT measured: stops"
