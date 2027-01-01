@@ -629,6 +629,17 @@ def session_env(repo: Path) -> dict:
     return out
 
 
+def does_nothing(program: str) -> bool:
+    """Whether a program on PATH is one of ghmGHM.stand_ins' empty ones, judged by its whole text: it only exits 0.
+    The start gate lends one for each program a machine lacks, and was told at every start that it is unguarded: 212
+    bytes, which put three presets over their budget (2027-01-01)."""
+    try:
+        with open(program, "rb") as file:
+            return file.read(64).split() in ([b"#!/bin/sh", b"exit", b"0"], [b"@exit", b"/b", b"0"])
+    except OSError:
+        return False
+
+
 def imposters(repo: Path) -> list[str]:
     """What Python would run in place of a module the hooks import. It looks in the hook's own folder first, takes a
     package or a compiled module before a .py file, and trusts a compiled copy whose header names the file's time and
@@ -773,7 +784,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     out += cloud_fault(repo) if itself else []        # the cloud setup is GithubMaster's own (cloudGHM.py)
     if "rtk_guard.py" in wired and not (shutil.which("rtk") and "rtk hook claude" in wired):
         out.append("tool        RTK is off: rtk is not installed, or `rtk hook claude` is not among the hooks")
-    if shutil.which("hc") and "herdr_guard.py" not in wired:
+    if (found := shutil.which("hc")) and not does_nothing(found) and "herdr_guard.py" not in wired:
         out.append("tool        herdr-core (hc) is on this PC and nothing here guards it: `hc exec` runs any command "
                    "unasked (guards/herdr/herdr.verbs)")
     graph = repo / "graphify-out" / "graph.json"
@@ -1374,6 +1385,15 @@ def selftest() -> int:
     tests the telling, not the examining. Then settings_shape() on made-up settings."""
     import tempfile
     problems = []
+    import ghmGHM
+    with tempfile.TemporaryDirectory(prefix="doctor-standin-") as tmp:      # the real maker's own files, then a real program
+        ghmGHM.stand_ins(Path(tmp))
+        lent = [path.name for path in sorted(Path(tmp).iterdir()) if not does_nothing(str(path))]
+        problems += [f"ghmGHM.stand_ins' own files were taken for real programs: {lent}"] * bool(lent)
+        (Path(tmp) / "real").write_text("#!/bin/sh\nexit 0\n" + "#" * 80 + "\necho ran\n", encoding="utf-8", newline="\n")
+        (Path(tmp) / "short").write_text('#!/bin/sh\nexec "$@"\n', encoding="utf-8", newline="\n")
+        problems += [f"a program that is no stand-in was waved through: {name}" for name in ("real", "short", "absent")
+                     if does_nothing(str(Path(tmp) / name))]
     good = '{"permissions": {"deny": ["Edit(x)", "WebFetch"]}, "hooks": {"SessionEnd": []}}'
     two = '{"hooks": {"SessionEnd": [], "Stop": [], "SessionEnd": []}}'
     core = '{"permissions": {"deny": ["Grep", "Task", "Bash(rm -rf*)"]}}'
