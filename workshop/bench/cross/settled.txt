@@ -6,8 +6,9 @@
 # wait for the reader pull request). Fired again the same day on master 838db4cc, three pull requests later: no line
 # moved. On Linux with the workspaces under /tmp. Never run on Windows or macOS: lines may differ there.
 # 2027-01-01, joined with master a3b598c7: three mends this list came in with change a sealed core piece each
-# (envdump.refuse, guard.forcepush, breath.ladder), so they were taken out to wait for the owner's yes in a pull
-# request of their own. One case is judged the other way again for it (forge-envdump-74) and is parked here.
+# (envdump.refuse, guard.forcepush, breath.ladder), so they were taken out to wait for the owner's yes: kept as a
+# patch, to come back in a pull request of their own. One case is judged the other way again for it
+# (forge-envdump-74) and is parked here.
 # What a line waits for:
 #   the reader pull request    a fault in the shared shell reader (CROSS-1, 2, 3: hookkit.py and its C++ copy); the fix is
 #                              written and was held back from the pull request this list came in with, to be proven alone
@@ -52,7 +53,7 @@ dechch-git-140 | waits: a reading by hand | su -c and script -c run the text the
 forge-envdump-41 | waits: a fix nobody has opened | CROSS-8: a .env file fed in with < is not seen as read
 forge-envdump-42 | waits: a fix nobody has opened | CROSS-8: a .env file fed in with < is not seen as read
 forge-envdump-71 | waits: a fix nobody has opened | CROSS-9: scp -i uses the key and prints nothing; ssh -i passes
-forge-envdump-74 | waits: the owner | `echo $PWD` is refused as a secret: PWD is read as a password. The mend is written and changes envdump.refuse, a sealed core piece: it waits for the owner's yes in a pull request of its own (2027-01-01)
+forge-envdump-74 | waits: the owner | `echo $PWD` is refused as a secret: PWD is read as a password. The mend is written and changes envdump.refuse, a sealed core piece: it was taken out to wait for the owner's yes and comes back in a pull request of its own (2027-01-01)
 forge-envdump-95 | waits: a fix nobody has opened | CROSS-15 (the PowerShell tool was not wired to this guard then; it is since PR 607); this spelling still got through with PR 607's files; still so on master with PR 607 merged (2026-12-26)
 forge-envdump-115 | waits: a fix nobody has opened | CROSS-15 (the PowerShell tool was not wired to this guard then; it is since PR 607); this spelling still got through with PR 607's files; still so on master with PR 607 merged (2026-12-26)
 forge-envdump-116 | waits: a fix nobody has opened | CROSS-15 (the PowerShell tool was not wired to this guard then; it is since PR 607); this spelling still got through with PR 607's files; still so on master with PR 607 merged (2026-12-26)

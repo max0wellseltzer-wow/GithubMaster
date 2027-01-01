@@ -21,15 +21,18 @@ most are built in: cross and liar. No paid run. On Linux, the hooks handed event
   `-delete` before its filter, `rm -rf "$(git rev-parse --show-toplevel)"` and `rm -rf {.,x}`, which passed. A `find` piped into `xargs rm`
   is held to the rules of one that deletes by itself (`find . ! -name keep.txt | xargs rm -rf` passed).
 - Found, and not mended in this round: `git push origin "feat-$(date +%s)"` is refused as a force push (the `+` in `+%s`) and `echo $PWD`
-  as a secret. guard.forcepush and envdump.refuse are sealed core pieces (`loadout/core.seal`), and a change to one takes the owner's
-  yes. So these two mends, and the save ladder's (below), were taken out on 2027-01-01 and wait in a pull request of their own.
+  as a secret. And the push guard lets a force push through behind a harmless delete on the same line (`git push origin :merged; xargs git
+  push origin feature <<< -f` passes every hook of `safe`), and it judges harmless a delete of two branches that are each other's only
+  holder, of the branch origin/HEAD names, and one behind `cd`, `pushd`, `GIT_DIR=` or `env -C`. guard.forcepush and envdump.refuse are
+  sealed core pieces (`loadout/core.seal`), and a change to one takes the owner's yes. So their mends, and the save ladder's (below), were
+  taken out on 2027-01-01. They are kept as a patch and come back in a pull request of their own, with their seals pending.
 - liar (Forge's stand-ins that fail one call and listen for "all is well"): `ship.py` said "up to date" after a failed fetch and counted
   a re-run GitHub had refused; `preflight.py` and `already.py` answered NEW and CLEAR after a failed fetch; `pushcheckGHM.py` let a push
   through when a git call under it failed; `mergeGHM.py` wrote its report where it should refuse. Each says what failed now, with a
   selftest row; `python -B -m pytest -q workshop/lab/test_lab.py` holds the lab probe that plants such a failure (21 tests).
 - `ghm gauntlet` and `ghm upstream` on the sister repos: on a cp1252 console (Max's PC) the save ladder, the goal line and the rejected
   list read the event as text and failed on a curly quote or an accented capital, so nothing was told or held; the goal line and the
-  rejected list read the bytes now, each with a selftest row (the save ladder is a core piece: its mend waits with the two above).
+  rejected list read the bytes now, each with a selftest row (the save ladder is a core piece: its mend waits with those above).
   `python -B loadout/upstreamGHM.py --selftest`: it counts how far a copy is behind along master's own line, and rules a copy that no
   commit holds (brain's hookkit.py was one).
 - `python -B workshop/bench/vaccineGHM.py --selftest`: under a git hook, which lends GIT_DIR, `--unplug` and the scenes committed into the
@@ -45,10 +48,10 @@ Open: eight spellings still pass every guard on master (`bash -euxo pipefail -c 
 ...`, `sudo --user root ...`, a comment that holds `<<EOF`): 22 cases wait in `cross/settled.txt` for the shared shell reader's fix, which
 is written and held back with its C++ copy for a pull request of its own, as are three mends to the layout guard a last reader showed
 unsafe. Three finished mends wait for the owner's yes because each changes a sealed core piece (envdump.refuse, guard.forcepush,
-breath.ladder): one cross case is parked for them. 98 parked cases wait for a fix nobody has opened and 55 for a reading by hand. The
-cross cases are judged by the hooks' answers and by stand-in programs, never by a live session. The round was timed in a cloud session
-whose git runs through a safety layer (48 ms a call that is no `rev-parse`, 2 ms without it): cut.ask's selftest takes 11.3 s there and
-3.6 s with plain git.
+breath.ladder): one cross case is parked for them, and the pass behind a delete stays open until then. 98 parked cases wait for a fix
+nobody has opened and 55 for a reading by hand. The cross cases are judged by the hooks' answers and by stand-in programs, never by a live
+session. The round was timed in a cloud session whose git runs through a safety layer (48 ms a call that is no `rev-parse`, 2 ms without
+it): cut.ask's selftest takes 11.3 s there and 3.6 s with plain git.
 
 ## Round 2026-12-31: the bounded agents' first full run, and why its jobs failed
 

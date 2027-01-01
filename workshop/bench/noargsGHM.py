@@ -110,23 +110,42 @@ def selftest():
     """Three planted scripts that run past the limit: each is ended with every process it started, and judged as before."""
     global ROOT
     held, bad = ROOT, []
-    sleeper = "import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', {kid!r}, {beat!r}])\n{say}time.sleep(30)\n"
-    kid = "import sys, time\nfor n in range(300):\n    open(sys.argv[1], 'w').write(str(time.time()))\n    time.sleep(0.1)\n"
-    plants = {"slowGHM.py": ('"""\n    python -B slowGHM.py     # a long report\n"""\n', ""), "quietGHM.py": ("", ""), "talkGHM.py": ("", "print('usage: x')\n")}
-    with tempfile.TemporaryDirectory() as copy:
+    sleeper = "import subprocess, sys, time\n{wait}subprocess.Popen([sys.executable, '-c', {kid!r}, {beat!r}])\n{say}time.sleep(30)\n"
+    # The beat is written beside its file and moved over it, so a reader never finds the file empty. Written in place, a
+    # child ended between the truncate and the write left it empty, and the case said "never started" (2027-01-01)
+    kid = ("import os, sys, time\nfor n in range(300):\n    try:\n        open(sys.argv[1] + '.new', 'w').write(str(time.time()))\n"
+           "        os.replace(sys.argv[1] + '.new', sys.argv[1])\n    except OSError:\n        pass\n    time.sleep(0.1)\n")
+    # lateGHM.py starts its process only after the first limit has passed, as any of them does on a machine busy enough
+    plants = {"slowGHM.py": ('"""\n    python -B slowGHM.py     # a long report\n"""\n', "", ""), "quietGHM.py": ("", "", ""),
+              "talkGHM.py": ("", "print('usage: x')\n", ""), "lateGHM.py": ("", "", "time.sleep(4)\n")}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as copy:      # Windows: a process still ending may hold a file there
         ROOT = Path(copy)                          # documented() reads the planted scripts, not this repo's
+        beat = lambda name: (ROOT / (name + ".beat")).read_text() if (ROOT / (name + ".beat")).is_file() else ""  # noqa: E731
+
+        def played(names, limit):
+            """What run() said of each script at that limit, and its process's beat half a second and a second after."""
+            with ThreadPoolExecutor(len(names)) as ex:
+                told = dict(zip(names, ex.map(lambda name: run((name, copy), limit), names)))
+            time.sleep(0.5)
+            first = {name: beat(name) for name in names}
+            time.sleep(0.5)
+            return told, first, {name: beat(name) for name in names}
         try:
-            for name, (doc, say) in plants.items():    # each starts a process that writes the time ten times a second, for 30 s
-                (ROOT / name).write_text(doc + sleeper.format(kid=kid, beat=str(ROOT / (name + ".beat")), say=say), encoding="utf-8")
-            with ThreadPoolExecutor(3) as ex:
-                said = dict(zip(plants, ex.map(lambda name: run((name, copy), 3), plants)))
-            time.sleep(0.5)
-            first = {name: (ROOT / (name + ".beat")).read_text() if (ROOT / (name + ".beat")).is_file() else "" for name in plants}
-            time.sleep(0.5)
+            for name, (doc, say, wait) in plants.items():    # each starts a process that writes the time ten times a second, for 30 s
+                (ROOT / name).write_text(doc + sleeper.format(kid=kid, beat=str(ROOT / (name + ".beat")), say=say, wait=wait), encoding="utf-8")
+            said, first, last = played(list(plants), 3)
+            # A script whose process had not started within the limit is asked once more with four times the limit, as the
+            # sweep itself asks a slow script again. The limit counts from the script's start, and a busy machine took
+            # longer than 3 s to start two Pythons: the gate noted this selftest as failing beside the others (2027-01-01)
+            slow = [name for name in plants if not first[name]]
+            bad += ["lateGHM.py had started its process within a limit it sleeps through: the second asking was not tried"] * ("lateGHM.py" not in slow)
+            if slow:
+                for held_so_far, new in zip((said, first, last), played(slow, 12)):
+                    held_so_far.update(new)
             for name in plants:
                 if not first[name]:
                     bad.append(f"{name} never started its process: the case tested nothing")
-                elif (ROOT / (name + ".beat")).read_text() != first[name]:
+                elif last[name] != first[name]:
                     bad.append(f"{name} was stopped at the limit, and the process it had started still runs")
             bad += [f"a documented long run was called a fault: {said['slowGHM.py']}"] * bool(said["slowGHM.py"])
             bad += [f"a script that had said how to use it was called a hang: {said['talkGHM.py']}"] * bool(said["talkGHM.py"])
