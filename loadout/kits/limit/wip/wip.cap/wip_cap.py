@@ -1,6 +1,6 @@
 """Refuses an edit of a new file while more than WIP files of this session are uncommitted; editing a changed file is allowed.
 
-    PreToolUse hook (Write|Edit|MultiEdit):  python -S -B .claude/hooks/wip_cap.py
+    PreToolUse hook (Write|Edit|MultiEdit|NotebookEdit):  python -S -B .claude/hooks/wip_cap.py
     python wip_cap.py --selftest
 
 WIP is 12, or the environment's GHM_WIP. The count is `git status --porcelain -uall` (changed, staged, untracked),
@@ -33,15 +33,15 @@ def dirty(top: Path) -> set:
 
 def reply(ev: dict) -> dict | None:
     ask, top = ev.get("tool_input"), kit.root(ev)
-    path = str(ask.get("file_path") or "") if isinstance(ask, dict) else ""
+    path = str(ask.get("file_path") or ask.get("notebook_path") or "") if isinstance(ask, dict) else ""
     if not path:
         return None
     cap = int(os.environ.get("GHM_WIP") or 12)
     now, sid, state = dirty(top), str(ev.get("session_id") or ""), kit.load(top, STATE)
-    if sid and state.get("sid") != sid:
-        state = {"sid": sid, "before": sorted(now)}
+    if sid and not isinstance(state.get(sid), list):          # one entry a session: two at work here must not wipe each other's pile
+        state = {**{k: v for k, v in list(state.items())[-9:] if isinstance(v, list)}, sid: sorted(now)}
         kit.save(top, STATE, state)
-    files = now - set(state.get("before") or []) if sid else now
+    files = now - set(state[sid]) if sid else now
     try:
         rel = (Path(path) if Path(path).is_absolute() else top / path).resolve().relative_to(top.resolve()).as_posix()
     except (ValueError, OSError):
@@ -65,6 +65,9 @@ def selftest() -> int:
         (top / f"mine{n}.txt").write_text("x", encoding="utf-8")
     bad += ["a session's own pile was not counted beside the owner's files"] * (not asks("one.txt", "s"))
     bad += ["a file of the owner's that is changed already was refused"] * asks("own1.txt", "s")
+    bad += ["another session's edit"] * asks("one.txt", "s2")
+    bad += ["another session at work here wiped this one's pile"] * (not asks("one.txt", "s"))
+    bad += ["a new notebook passed over the cap"] * (reply({"cwd": str(top), "session_id": "s", "tool_name": "NotebookEdit", "tool_input": {"notebook_path": str(top / "n.ipynb")}}) is None)
     for f in [*top.glob("own*.txt"), *top.glob("mine*.txt")]:
         f.unlink()
 

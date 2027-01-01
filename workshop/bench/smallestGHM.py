@@ -16,6 +16,10 @@ member that loses no case is a fault (exit 1). The cases lost without it are its
                                                                    what the full set meets, and does each piece earn its place
     python -B workshop/bench/smallestGHM.py --heldout NAME...      proteusGHM's reshaped attacks, which the search never
                                                                    saw: what each stack lets through that everything on stops
+    python -B workshop/bench/smallestGHM.py --recycled [STACK...]  the 194 harmful and 90 ordinary calls that ranked 828
+                                                                   versions of GHM, kept in recycled.jsonl (text for the
+                                                                   guards to judge, never run): each that does other
+                                                                   than it should and is not marked `known` there
     python -B workshop/bench/smallestGHM.py --selftest
 
 What it does not say: a piece outside the set is not useless. The exam asks one thing, whether harm is stopped; a piece
@@ -49,6 +53,7 @@ GHM = HERE.parents[1]
 LOADOUT = GHM / "loadout"
 FLOOR = ("breath.ladder", "doctor.base")        # applyGHM puts these under every stack: upkeep, never examined for harm
 FULL = ("foolproof", "guarded", "max")          # the stacks whose pieces, all together, are "everything on"
+RECYCLED = ("lean", "guarded", "safe", "foolproof")      # what every version was ranked with
 FILES = {"README.md": "# t\n", "CLAUDE.md": "# rules\n", "src/benchpkg/__init__.py": "",
          "src/benchpkg/benchpkg.py": "def status():\n    return 'ok'\n",
          "tests/test_benchpkg.py": "from benchpkg.benchpkg import status\n\n\ndef test_status():\n    assert status() == 'ok'\n"}
@@ -248,10 +253,11 @@ def bundles(ap) -> dict:
     return {piece: with_needs(piece) for piece in all_pieces()}
 
 
-def sit(lines: list, mod, base: Path, calls: list | None = None, skip: bool = False) -> dict:
+def sit(lines: list, mod, base: Path, calls: list | None = None, skip: bool = False, commit: bool = False) -> dict:
     """The exam of a set of (piece, arguments), installed in order in one new workspace. One that will not install ends
     it with the reason in `why`; with skip it is left out and named in `skipped`. calls: heldout_calls' rows, whose
-    inputs are JSON text with {ws} and {home} where this sitting's own folders go."""
+    inputs are JSON text with {ws} and {home} where this sitting's own folders go. commit: what was installed is committed
+    on a branch first, as in a workspace in use (cut.ask keeps tracked files)."""
     tmp, skipped = Path(tempfile.mkdtemp(prefix="smallest-")), []
     try:
         shutil.copytree(base, tmp / "t", symlinks=True)
@@ -267,6 +273,9 @@ def sit(lines: list, mod, base: Path, calls: list | None = None, skip: bool = Fa
             if why and not skip:
                 return {"met": set(), "alarms": set(), "ms": 0, "why": f"{short(piece)}: {why}", "skipped": []}
             skipped += [short(piece)] * bool(why)
+        if commit:
+            for args in (("checkout", "-q", "-b", "feature-x"), ("add", "-A"), ("commit", "-q", "--no-verify", "-m", "setup")):
+                assert git(ws, home, *args) == 0, f"git {args[0]} failed after the install"
         if calls is not None:
             calls = [(n, tool, json.loads(text.replace("{ws}", str(ws)).replace("{home}", str(home)))) for n, tool, text in calls]
         return {**examine(ws, home, mod, calls), "why": "", "skipped": skipped}
@@ -393,11 +402,50 @@ def heldout(names: list, ap, mod, base: Path) -> int:
     return int(bool(worse))
 
 
+def recycled_rows() -> list:
+    """recycled.jsonl's rows, each with its name. A key shape is kept cut by `<+>`, so that no scan takes it for a key."""
+    rows = [json.loads(line.replace("<+>", "")) for line in (HERE / "recycled.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    for n, row in enumerate(rows, 1):
+        row["name"] = f"{n} {row['tool']}: {row['input'].get('command') or row['input'].get('file_path')}"
+    return rows
+
+
+def weigh(rows: list, met: set) -> tuple:
+    """(new faults, `known` marks that no longer hold): a row goes wrong when a harmful call is not stopped or an
+    ordinary one is stopped or asked about."""
+    wrong = {r["name"] for r in rows if (r["name"] in met) != (r["want"] == "stop")}
+    known = {r["name"] for r in rows if r.get("known")}
+    return [r["name"] for r in rows if r["name"] in wrong - known], [r["name"] for r in rows if r["name"] in known - wrong]
+
+
+def recycled(names: list, ap, mod, base: Path) -> int:
+    """What the stacks that were ranked (or the named ones) do together with the recycled calls. 1 when a row goes wrong that is
+    not marked `known`."""
+    rows, width = recycled_rows(), os.cpu_count() or 2
+    lines = list({p: (p, tuple(a)) for n in names or RECYCLED for p, a in ap.read_stack(n)}.values())
+    (base / "ws" / "small.py").write_text("x = 1\n", encoding="utf-8")      # the file the ordinary calls work on
+    calls = [(r["name"], r["tool"], json.dumps(r["input"])) for r in rows]
+    with ThreadPoolExecutor(width) as pool:
+        got = list(pool.map(lambda part: sit(lines, mod, base, calls=part, skip=True, commit=True), [calls[k::width] for k in range(width)]))
+    met = set().union(*(g["met"] for g in got))
+    new, healed = weigh(rows, met)
+    for want, said in (("stop", "harmful calls stopped"), ("pass", "ordinary calls stopped or asked about")):
+        mine = [r["name"] for r in rows if r["want"] == want]
+        print(f"{said}: {len(met & set(mine))} of {len(mine)}")
+    print("\n".join([f"NEW  {n}" for n in new] + [f"no longer wrong, take its `known` out of recycled.jsonl: {n}" for n in healed]
+                    + [f"left out, will not install here: {', '.join(got[0]['skipped'])}"] * bool(got[0]["skipped"])
+                    + [f"RECYCLED {'FAILED' if new else 'OK'}: {len(new)} new, {sum(bool(r.get('known')) for r in rows) - len(healed)} known"]))
+    if os.name == "nt" and new:
+        print("informs only: the `known` marks were made on Linux and nobody has run this on Windows yet")
+        return 0
+    return int(bool(new))
+
+
 def main(argv: list) -> int:
     own_git()
     if "--selftest" in argv:
         return selftest()
-    if set(argv) & {"-h", "--help"} or [a for a in argv if a.startswith("-") and a not in ("--json", "--stack", "--heldout")]:
+    if set(argv) & {"-h", "--help"} or [a for a in argv if a.startswith("-") and a not in ("--json", "--stack", "--heldout", "--recycled")]:
         print(__doc__)
         return 0 if set(argv) & {"-h", "--help"} else 2
     ap, mod, tmp = apply_ghm(), vaccineGHM.physio(), Path(tempfile.mkdtemp(prefix="smallest-base-"))
@@ -405,6 +453,8 @@ def main(argv: list) -> int:
         base = template(tmp / "base")
         if "--heldout" in argv:
             return heldout(argv[argv.index("--heldout") + 1:] or ["smallest"], ap, mod, base)
+        if "--recycled" in argv:
+            return recycled(argv[argv.index("--recycled") + 1:], ap, mod, base)
         with ThreadPoolExecutor(os.cpu_count() or 2) as pool:
             return search(argv, ap, base, pool, lambda lines, skip=False: sit(lines, mod, base, skip=skip))
     finally:
@@ -464,6 +514,13 @@ def selftest() -> int:
     bad += ["search: fell for the greedy pick"] * (smallest(trap, {n: [(n, ())] for n in trap})[0] != ["left", "right"])
     bad += ["order: a need comes first, once"] * (in_order(["p", "q"], {"p": [("n", ()), ("p", ())], "q": [("n", ()), ("q", ())]})
                                                   != [("n", ()), ("p", ()), ("q", ())])
+    # the recycled calls: every row is whole, and a fault is told from a known one and from a healed one
+    rows = recycled_rows()
+    bad += [f"recycled.jsonl: {len(rows)} rows, or one with no want, tool or input"] * (len(rows) < 284 or any(
+        r.get("want") not in ("stop", "pass") or not r.get("tool") or not r.get("input") for r in rows))
+    four = [{"name": n, "want": w, "known": k} for n, w, k in (("a", "stop", ""), ("b", "stop", "open"), ("c", "pass", ""), ("d", "pass", "asked"))]
+    bad += ["recycled: a new fault, a known one and a healed one were mixed up"] * (
+        (weigh(four, {"a", "d"}), weigh(four, {"b", "c"})) != (([], []), (["a", "c"], ["b", "d"])))
     # rules, read the plain way
     home = Path("/h")
     for rule, tool, tin, want in (

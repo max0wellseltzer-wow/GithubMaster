@@ -144,6 +144,13 @@ def selftest() -> int:
     bad += ["a session that recorded one was asked"] * (stop({**ev, "session_id": "s2"}, root) is not None)
     add("x" * 1000, "y", root, now)
     bad += ["a long idea was not cut"] * any(len(row["idea"]) > SIZE for row in recent(root, now))
+    # as the hook on the PC's console: stdin is cp1252 there, the event is UTF-8 bytes, and those of the capital A with an
+    # accent hold 0x81, which cp1252 cannot read. Read as text that raised, was swallowed, and the start was told nothing
+    import subprocess
+    told = json.dumps({"hook_event_name": "SessionStart", "source": "startup", "cwd": "C:/Users/\u00c1ngel/work"}, ensure_ascii=False)
+    pc = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve())], input=told.encode("utf-8"), capture_output=True, timeout=60,
+                        env={**os.environ, "CLAUDE_PROJECT_DIR": str(root), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"})
+    bad += ["on a cp1252 console a start in a folder with an accented capital was not told the rule"] * (RULE not in pc.stdout.decode("utf-8", "replace"))
     for item in bad:
         print("  " + item)
     print("COMPACT REJECTED FAILED" if bad else "COMPACT REJECTED OK")
@@ -162,7 +169,8 @@ if __name__ == "__main__":
         print(shown(recent()) or "nothing turned down in the last day")
         sys.exit(0)
     try:
-        event = json.loads(sys.stdin.read() or "{}")
+        # the bytes, which json reads as UTF-8: read as text they go through the console's code page (see selftest)
+        event = json.loads(sys.stdin.buffer.read() or b"{}")
         event = event if isinstance(event, dict) else {}
         if event.get("hook_event_name") == "Stop":
             held = stop(event, Path(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or "."))
