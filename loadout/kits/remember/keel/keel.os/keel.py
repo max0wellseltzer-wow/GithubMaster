@@ -538,7 +538,8 @@ def selftest() -> int:
         for i in range(30):
             fire(r, {"hook_event_name": "UserPromptSubmit", "session_id": "s4", "prompt": f"filler ask {i} " + "x" * 600})
         reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s5", "source": "startup"}))
-        assert "show 1]" in reg and ("filler ask 29 " + "x" * 50) in reg and len(reg) < ASK_BUDGET + 3000, len(reg)
+        size = len(reg.replace(KEEL, "keel"))       # each pointer names this file's whole path: a long folder is not a budget overrun
+        assert "show 1]" in reg and ("filler ask 29 " + "x" * 50) in reg and size < ASK_BUDGET + 3000, size
         assert "decimal dot" in say(r, "show", "1") and "#1 ask" in say(r, "find", "decimal", "dot")
         assert append(r, kind="note", text="one\u2028two")["text"] == journal(r)[-1].get("text")      # a line break inside a text loses no row
         assert not subprocess.run(["git", "-C", str(r), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
