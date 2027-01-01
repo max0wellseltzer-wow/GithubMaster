@@ -636,9 +636,15 @@ def selftest() -> int:
             for name, data in files.items():
                 (up / "kit" / f"{name}.py").write_bytes(data)
             when = f"{1767268800 + 3600 * next(hours)} +0000"                      # from 2026-01-01 12:00 UTC
+            # git lends names of its own to the hooks it runs, and the gate is one. Under `git merge` that is
+            # GIT_REFLOG_ACTION, and with it `checkout -` finds no branch to go back to: this selftest failed in the gate
+            # of a merge that had no conflict (2027-01-01). None is passed on, as hookkit.git passes none. `lent` is such
+            # an environment on any machine, so the scene below is built only while that holds
+            lent = {**os.environ, "GIT_REFLOG_ACTION": "merge side"}
+            own = {name: value for name, value in lent.items() if not name.startswith("GIT_")}
             for args in (["add", "-A"], list(words)) if files else (list(words),):
                 subprocess.run(["git", *calm, *args], cwd=up, capture_output=True, check=True,
-                               env={**os.environ, "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when})
+                               env={**own, "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when})
         # the branch edits a file's top line and the main line its foot, so git joins the two with no conflict
         side = lambda data: data.replace(b"import sys\n", b"import sys  # side\n")  # noqa: E731
         foot = lambda data: data.replace(b" one\n", b" two\n")                        # noqa: E731
