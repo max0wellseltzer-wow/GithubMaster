@@ -223,8 +223,9 @@ def variants(ev: dict, doubts: list | None = None) -> list:
 def worlds(values, into: Path) -> tuple:
     """A copy of each temp folder these values name, and the function that turns a value to the copies."""
     base = os.path.realpath(tempfile.gettempdir())
+    bases = list(dict.fromkeys((base, tempfile.gettempdir())))      # a Mac, and the gate, hand out the temp folder through a link: an event may name either
     text = json.dumps(values, default=str).replace("\\\\", "/")
-    roots = {name for name in re.findall(re.escape(Path(base).as_posix()) + r"/([^/\"\s\\]+)", text) if (Path(base) / name).exists() and not name.startswith("twin-")}
+    roots = {name for at in bases for name in re.findall(re.escape(Path(at).as_posix()) + r"/([^/\"\s\\]+)", text) if (Path(base) / name).exists() and not name.startswith("twin-")}
     for name in roots:
         source, target = Path(base) / name, into / name
         if source.is_dir():
@@ -239,8 +240,8 @@ def worlds(values, into: Path) -> tuple:
             return type(value)(map(moved, value))
         if isinstance(value, (str, Path)):
             line = str(value)
-            for name in roots:
-                line = line.replace(str(Path(base) / name), str(into / name)).replace((Path(base) / name).as_posix(), (into / name).as_posix())
+            for at, name in ((Path(at), name) for at in bases for name in roots):
+                line = line.replace(str(at / name), str(into / name)).replace((at / name).as_posix(), (into / name).as_posix())
             return type(value)(line) if isinstance(value, str) else Path(line)
         return value
     return moved
@@ -453,6 +454,18 @@ def selftest() -> int:
     deaf = judge(piece, itself.replace("def reply(ev: dict)", "def hears(ev: dict)") + "\n\ndef reply(ev):\n    return None if ev.get('agent_id') else hears(ev)\n")
     says(f"what no test says is not found: {told(piece, deaf)}", deaf["passes"] and {one["when"] for one in deaf["partings"]} == {"in a helper"})
     says("a twin that does not parse", not judge(piece, "def reply(")["passes"])
+    with tempfile.TemporaryDirectory(prefix="twin-", ignore_cleanup_errors=True) as tmp:
+        real, link, was = Path(tmp).resolve() / "real", Path(tmp).resolve() / "link", tempfile.tempdir
+        (real / "world").mkdir(parents=True)
+        try:
+            link.symlink_to(real, target_is_directory=True)
+            tempfile.tempdir = str(link)
+            moved = worlds([str(link / "world")], Path(tmp) / "copies")
+            says("a world named through a linked temp folder is not copied", {moved(str(at / "world")) for at in (link, real)} == {str(Path(tmp) / "copies" / "world")})
+        except OSError:                                     # a Windows account that may not make links
+            pass
+        finally:
+            tempfile.tempdir = was
     first = worth()
     bad += news()
     says("nothing is worth a twin", len(first) > 5 and first[0][0] >= first[-1][0] and all(not leans(script(name)) for _, name, _ in first[:3]))
