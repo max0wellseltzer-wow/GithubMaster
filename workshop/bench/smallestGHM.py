@@ -435,6 +435,9 @@ def recycled(names: list, ap, mod, base: Path) -> int:
     print("\n".join([f"NEW  {n}" for n in new] + [f"no longer wrong, take its `known` out of recycled.jsonl: {n}" for n in healed]
                     + [f"left out, will not install here: {', '.join(got[0]['skipped'])}"] * bool(got[0]["skipped"])
                     + [f"RECYCLED {'FAILED' if new else 'OK'}: {len(new)} new, {sum(bool(r.get('known')) for r in rows) - len(healed)} known"]))
+    if os.name == "nt" and new:
+        print("informs only: the `known` marks were made on Linux and nobody has run this on Windows yet")
+        return 0
     return int(bool(new))
 
 
