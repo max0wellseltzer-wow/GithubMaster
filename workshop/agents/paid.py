@@ -94,7 +94,7 @@ def gate(folder: Path, book: Path, cap: float, real: str | None = None) -> dict:
         (folder / "claude.cmd").write_text(f'@"{sys.executable}" -B "{Path(__file__).resolve()}" %*\r\n', encoding="utf-8")
     else:
         script = folder / "claude"
-        script.write_text(f'#!/bin/sh\nexec "{sys.executable}" -B "{Path(__file__).resolve()}" "$@"\n', encoding="utf-8")
+        script.write_text(f'#!/bin/sh\nexec "{sys.executable}" -B "{Path(__file__).resolve()}" "$@"\n', encoding="utf-8", newline="\n")
         script.chmod(0o755)
     return {"PATH": str(folder) + os.pathsep + os.environ.get("PATH", ""), BOOK: str(book), CAP: str(cap), REAL: real}
 
@@ -113,7 +113,7 @@ def selftest() -> int:
                         "sys.exit(7 if 'fail' in sys.argv else 0)\n", encoding="utf-8")
         real = t / ("real.cmd" if os.name == "nt" else "real")
         real.write_text(f'@"{sys.executable}" "{fake}" %*\r\n' if os.name == "nt"
-                        else f'#!/bin/sh\nexec "{sys.executable}" "{fake}" "$@"\n', encoding="utf-8")
+                        else f'#!/bin/sh\nexec "{sys.executable}" "{fake}" "$@"\n', encoding="utf-8", newline="\n")
         real.chmod(0o755)
         env = {**os.environ, **gate(t / "gate", t / "book.jsonl", 5.0, str(real))}        # $3 to hand out, $2 held back
 

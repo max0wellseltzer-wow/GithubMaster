@@ -912,7 +912,7 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
     since = dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
     wt, branch = (ROOT, "(dry run: no worktree)") if dry_run else worktree(cfg, resume or bool(again), bool(again))
     caps = f"{cfg['max_turns']} turns, ${cfg['max_usd']:.0f} for this session, {cfg['max_minutes']} minutes"
-    caps += (f", ${cfg['bench_usd']:.0f} of bench runs (enforced from usage.d rows)" if cfg.get("bench_usd") else ", no bench runs")
+    caps += (f", ${cfg['bench_usd']:.0f} of bench runs (every paid run it starts, one spend book)" if cfg.get("bench_usd") else ", no bench runs")
     values = {"NAME": name, "GOAL": cfg["goal"], "BRANCH": branch, "WORKTREE": wt, "GHM": wt,
               "DATE": dt.date.today().isoformat(), "BEFORE": board_text(before, targets),
               "TARGETS": "\n".join(f"- {k} {op} {v}" for k, (op, v) in targets.items()), "CAPS": caps,
