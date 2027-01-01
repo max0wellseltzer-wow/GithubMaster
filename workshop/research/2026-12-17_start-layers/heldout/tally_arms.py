@@ -5,7 +5,7 @@ import json, random, shutil, subprocess, sys, tempfile, time, tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, "/home/user/GithubMaster/workshop/bench"); sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parents[2] / "bench"));sys.path.insert(0, str(HERE.parent))
 import benchGHM, hybrids  # noqa: E402
 
 sheet = tomllib.loads((HERE / "sheet" / "tally-resume-exam.toml").read_text())

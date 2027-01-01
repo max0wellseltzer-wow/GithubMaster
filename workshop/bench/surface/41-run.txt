@@ -3,6 +3,7 @@ arena         the presets ranked by head-to-head exam wins (--cost: by price)
 breakeven     when a fresh session would have been cheaper: <transcript>, or --scan
 claims        which session is building what: list, claim, release
 contractdiff  CONTRACT.md's rows against what each command printed
+core          the good parts that are always on, the need each answers, and whether each is sealed
 fulluse       how much of GithubMaster is in use, in percent
 history       git commits by kind of fix, and the piece that stands against each kind now
 idle          the pieces nothing uses and nothing measured

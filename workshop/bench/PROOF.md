@@ -15,9 +15,9 @@ Actions run 52905014510. One page an agent in `workshop/agents/reports/`: what i
 | loom | findings no tool acts on: 5 to 1; `ghm factory owed`, `ghm run signals` (#663) |
 | door-keeper | `ghm` commands with no test: 28 to 5; six commands that crashed or misread mended; finder first on 100 of 110, from 93 (#667) |
 | undone-sweeper | undone items nobody had sorted or checked: 94 to 3; every one of the 105 pull requests its cards call merged or closed is (#677) |
-| wake | pieces seen in a real session: 152, for $3.22 of runs; not in master yet |
-| skill-tuner | descriptions over the cap: 0 of 374; not in master yet |
-| bench-buyer | cut off at 81 minutes, bench.missing 11 to 7; not in master yet |
+| wake | 134 pieces run in real headless sessions for $3.22, 132 of them seen working (`LIVE.md`); six selftests written; `memory.errors` learns from a failure hidden by an `echo` |
+| skill-tuner | skill descriptions the listing cut off: 285 to 0 of 374; with no trigger: 15 to 0; the finder's held-out score is the same |
+| bench-buyer | cut off at 81 minutes; settled that a packet brings back no fact read (0 of 20, 3 seeds) and what `apex-reader` saves as a helper (0.71x) |
 
 Why jobs failed, each with what stops it now:
 - An agent was told to commit, and its settings refuse commits when nobody is there. The workflow commits for it now (`workshop/agents/RULES.md`).
@@ -27,7 +27,12 @@ Why jobs failed, each with what stops it now:
 - A Mac runner never came (50 of 77 runs of ci). `mac-again.yml` asks again, at most twice.
 - The next agent was never told what the last one had done. A launch puts it under the first message now (`agentsGHM.py`, `earlier`).
 
-Open: `bench-buyer`'s end (exit 143) has no known cause. When the gate refuses even the one file, because master itself is red, the work is only in the
+The raw rows of wake and bench-buyer (792 usage, 356 exam) are lost: the save step of that day left new files out, and it keeps them now. Their
+results are in `LIVE.md` and in the two reports: do not buy those runs again only to have the rows.
+
+Open: `edit.near` stays silent on the one call it was built for, because Claude Code 2.1.358 turns such an Edit away before any hook runs. wake's fix
+(`edit_late.py`, a second hook after the refusal; live case FIRED) changes a locked core part, so it waits for the owner's yes in a pull request of its
+own. `bench-buyer`'s end (exit 143) has no known cause. When the gate refuses even the one file, because master itself is red, the work is only in the
 run's artifact, for 90 days.
 
 ## Round 2026-12-26 (branch claude/project-thread-ss939g): a flow's step brings its own guards
@@ -93,7 +98,7 @@ Measured on a 4-CPU cloud container, medians, the same container before and afte
 - That first made hooks slower (526 ms against 377 ms plain): hookd's four places were held by servers of deleted bench
   worktrees, and each hook started one more server that found no room. A server now goes when its workspace does (looked at
   every 5 s), and a killed server's socket holds no place. Both cases were red in `--selftest` before the change.
-- `speedGHM.py` printed the time under load (83.1 s, 8.8x) for a verdict given on the run alone (about 8 s). It prints the
+- The speed proof (deleted 2026-12-31) printed the time under load (83.1 s, 8.8x) for a verdict given on the run alone (about 8 s). It prints the
   one it judged, with the other beside it.
 
 Turned down: a kept bytecode folder (PYTHONPYCACHEPREFIX) for hooks. It hides Python's own standard-library cache, and no
@@ -156,50 +161,14 @@ Same day, second batch (12 claims rerun):
 - Windows CI (red on master): cache.twins split paths on `/`; cache.startpack killed only cmd.exe on a timeout;
   graph_fresh's selftest planted a post-checkout hook with an open quote into the runner's shared hooksPath, so
   every later `git clone` failed. All three fixed in PR #429; Windows `checks` green there.
-- Speed: `speedGHM.py update --missing` (new) adds a budget only where none is, scaled to the old machine; every
+- Speed (deleted 2026-12-31): a new `update --missing` adds a budget only where none is, scaled to the old machine; every
   old budget kept. 57 pieces budgeted.
 Open: 34 more PROOF.md command lines never rerun.
 
-## Round 2026-12-13 (session_012R3CnbjesQWYiWHtmZq8Cj): speed is a proof; PR 332's wins cannot creep back
+## Round 2026-12-13: speed was a proof until 2026-12-31
 
-Asked by Max: a speed proof beside gate, checkup and surface, with a committed budget, a calibration loop, and a
-failure only on a large regression that names the offender. Built on PR 332 (merged into this branch), whose
-`benchGHM --selftests` writes each selftest's wall time to `~/.cache/ghm/selftest-seconds.json`.
-
-What it proves. `speedGHM.py` is verify's 4th proof: every selftest (the gate's own run, timed in its pool) and every
-hook (the bench's hook meter, `meter_rows`, in a throwaway worktree that carries uncommitted edits) stays within
-2x its budget or within 2 s of it. Budgets are in `speed/budget.json` (a new home in HOMES.txt): 843 selftests and
-51 hooks at 1.5x what `update` measured (re-measured after master's merge took the pool from 454 to 843). Four hooks are not timed, each with its reason in the file (graph_fresh,
-graph_map: they rebuild the graph in a fresh worktree; unsaved_push --stop/--end: the network).
-Machine speed: a calibration loop (Python loop, a hash, three child interpreters) runs in a thread the whole time
-the proof measures, so it sees the same load. Measured here: 0.033 s idle, 0.127 s beside the selftest pool (3.9x),
-so the factor follows load, not only the CPU. Times from an earlier run are never judged (their load is gone).
-
-| Check | Command | Result |
-|---|---|---|
-| a planted slow selftest is flagged | `speedGHM.py --selftest` (in the gate as `bench speed`) | a 3 s piece over a 0.3 s budget named in `SLOW` and `SPEED FAILED`; a fast one passes; the rule's edges (2.9x but 1.9 s over passes, 3.1x and 2.1 s fails; 2.1x on a 2x-slower machine passes) |
-| real offenders are named | `speedGHM.py check --budget <copy with everywhereGHM at 2 s, doctor --start at 0.5 s>` | exit 1, exactly those two: everywhereGHM 31.4 s (14.2x), doctorGHM.py --start 5.7 s (10.3x); machine 1.10x |
-| a normal run passes | `verifyGHM.py`, three runs | `SPEED OK (454 selftests, 51 hooks; machine 1.05x / 1.03x / 0.96x)`; the closest call was 1.8x of a 0.1 s budget (the 2 s floor holds it) |
-| a pool-only slowdown is not a failure | `speedGHM.py --selftest` (planted: two pieces 9 s in the pool, one sleeps 3 s) | re-timed alone, the fast one becomes a `load-sensitive` note and the slow one still fails |
-| verify's cost | `time verifyGHM.py` | 1m17s with speed (it waits on the gate it runs beside) |
-
-Found on the way: the hook meter ran a shell-form hook (`F=...; [ -f "$F" ] && python ...`, fresh_start) without a
-shell and reported FileNotFoundError; it now runs those in a shell and names them by their script.
-First design, dropped: `check` judging the last times file with a factor taken now. Idle calibration against
-times from a loaded run flagged golden_snap and lift.changed falsely; standalone `check` now runs the selftests
-itself, as `update` does.
-
-Found after master's merge: fractal.bench's selftest took 6.4 s among 843 (2.2x its budget) and 0.66 s alone; the
-pool-wide factor (1.16x) did not cover uneven load. Every offender is now re-timed alone, the calibration sampled
-meanwhile, before it fails (benchGHM re-runs pool failures alone for the same reason). Then 2 runs: `SPEED OK`, machine 0.80x / 0.85x.
-
-First catch (2026-12-14, merging master): `SLOW  selftest loadout/warmrun.py: 18.5 s, budget 4.2 s x machine 0.89`;
-still slow alone (7.3 s). Deliberate: the warm-pytest round added 13 pytest pairs to that selftest. Re-budgeted with
-`speedGHM.py update` (846 selftests); verify then `SPEED OK`, machine 1.02x.
-
-Open: the budget is one Linux cloud box's (4 CPUs). Windows CI and slower boxes ride on the factor alone; first
-`SPEED FAILED` there that is not a real regression: compare its machine factor, then widen `rule` in the file.
-Re-run: `python -B workshop/bench/speedGHM.py check`; rewrite after a deliberate slowdown: `speedGHM.py update`.
+Max had the speed proof and its budgets deleted on 2026-12-31: it failed changes for how busy the machine was. The round's
+text is in git history.
 
 ## Round 2026-12-16: GithubMaster's own start under 4,000 B (plan task 7, the byte half)
 

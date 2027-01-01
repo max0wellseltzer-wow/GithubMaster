@@ -8,7 +8,9 @@
 
 Tests run as `python -m pytest -q --tb=line -p no:cacheprovider` in the repo, only when it has a tests/ folder
 and pytest is installed. Every run is capped (GHM_TESTS_SECONDS, default 60); a run past it says so, once, and
-nothing else. Output is cut to the failing lines and the summary (at most 1,500 characters).
+nothing else. Output is cut to the failing lines and the summary (at most 1,500 characters). Failures the session was
+told of already are not told again word for word: "the same 1 failing as before" and the summary (a trial session,
+2026-12-28, was handed one old failure ten times, 211 bytes each).
 """
 
 from __future__ import annotations
@@ -42,6 +44,20 @@ def pytest(repo: Path) -> tuple[str, bool] | None:
     lines = [line for line in done.stdout.splitlines() if line.strip()]
     keep = [line for line in lines[:-1] if line.startswith(("FAILED", "ERROR", "E ")) or re.search(r"\.py:\d+: ", line)]
     return " | ".join(keep[:12] + lines[-1:])[:LIMIT], done.returncode == 0
+
+
+def news(repo: Path, event: dict, out: str) -> str:
+    """`out`, or only its summary when this session was already told of exactly these failures. Kept in the git folder."""
+    failing, page = [part.partition(" - ")[0] for part in out.split(" | ")[:-1] if part.startswith(("FAILED", "ERROR"))], repo / ".git" / "ghm-autotest.json"
+    why = [part for part in out.split(" | ") if part.startswith("E ")]
+    told = [str(event.get("session_id") or ""), failing, why]
+    try:
+        before = json.loads(page.read_text(encoding="utf-8")) if page.is_file() else None
+        if page.parent.is_dir() and before != told:
+            page.write_text(json.dumps(told), encoding="utf-8")
+    except (OSError, ValueError):
+        return out
+    return f"the same {len(failing)} failing as before; {out.split(' | ')[-1]}" if failing and before == told else out
 
 
 def reached(repo: Path, out: str) -> list[str]:
@@ -90,12 +106,14 @@ def main() -> int:
             return 0
         result = pytest(repo)
         if result:
-            say("PostToolUse", f"autotest after this edit (`python -m pytest -q`): {result[0]}")
+            say("PostToolUse", f"autotest after this edit (`python -m pytest -q`): {news(repo, event, result[0])}")
     elif "--start" in sys.argv:
         if event.get("source") in ("resume", "compact"):
+            (repo / ".git" / "ghm-autotest.json").unlink(missing_ok=True) if (repo / ".git").is_dir() else None      # what it was told may be summed away
             return 0
         result = pytest(repo)
         if result and not result[1]:
+            news(repo, event, result[0])
             files = reached(repo, result[0])
             say("SessionStart", f"Failing tests at session start (`python -m pytest -q --tb=line`): {result[0]}"
                 + (f"\nRepo code those tests import (read these first): {', '.join(files)}" if files else ""))

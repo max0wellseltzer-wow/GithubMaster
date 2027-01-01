@@ -1,6 +1,6 @@
 ---
 name: hook-timing-audit-run
-description: Run every hook in a repo's settings once, now, and time each one, to find a slow or failing hook on this PC. Use when a hook is suspected slow and the transcripts show nothing, or before a new hook is added to a repo. Runs the repo's hook programs, so it asks first; the transcript version is hook-timing-audit-session.
+description: Runs and times every repo hook now to find a slow or failing one. Use when a hook is suspected slow and transcripts show nothing, or before adding a hook. Asks first.
 ---
 
 # Hook timing audit (run)
@@ -31,3 +31,7 @@ slow in sessions is slowed by the machine, not by itself, so read the result wit
 - Never run hooks without a yes in this conversation.
 - A hook that writes to the repo has written to it. Say so, and show what changed if the owner asks.
 - Compare with the transcript version before saying a hook is slow in sessions.
+
+## When
+
+Run every hook in a repo's settings once, now, and time each one, to find a slow or failing hook on this PC. Use when a hook is suspected slow and the transcripts show nothing, or before a new hook is added to a repo. Runs the repo's hook programs, so it asks first; the transcript version is hook-timing-audit-session.

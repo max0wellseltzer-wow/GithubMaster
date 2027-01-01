@@ -152,8 +152,8 @@ def _labels(nodes: list) -> dict:
 
 
 def _defines(path) -> set:
-    """The names guard.index() takes from the graph for one file, made once per file date: a Python file's top-level
-    ones, any other file's every one (guard.own_names; a helper nested in a function is no definition to point at)."""
+    """guard.own_names() of one file, made once per file date: of a Python file only the names at a line's start. With
+    every name, a helper nested in a function was found wherever a graph had been built, and by guard.index() nowhere."""
     held = _stamped(path)
     if held is None:
         return set()

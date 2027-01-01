@@ -544,8 +544,21 @@ def hand_off(command: list, argv: list, launch=None) -> Path:
     return script
 
 
+def renewed(repo: Path) -> list:
+    """The runs that bring a workspace up to date: its recorded stacks, then its preset, the way each was applied. Until 2026-12-31 a
+    folder with only a preset (every folder on the default one) was refused for want of a stack, and kept the pieces of its first day."""
+    lines, record = [], repo / ".claude" / "preset.txt"
+    if (repo / "config" / "stack.txt").is_file():
+        lines.append(("applyGHM.py", str(repo)))
+    named = record.read_text(encoding="utf-8", errors="replace").splitlines()[:1] if record.is_file() else []
+    if named and named[0].strip():
+        local = ["--local"] if (repo / ".claude" / "state" / "preset-local.json").is_file() else []
+        lines.append(("presets/presetGHM.py", "apply", named[0].strip(), str(repo), *local))
+    return lines
+
+
 def update(argv: list, system: str | None = None, launch=None) -> int:
-    """GithubMaster made current where it is kept, then each tracked workspace's recorded stacks applied again.
+    """GithubMaster made current where it is kept, then each tracked workspace's recorded stacks and preset applied again.
     On Windows a package (not a clone) is updated by hand_off, after this ghm closes."""
     target = home()
     if "--after-package" in argv:
@@ -581,7 +594,7 @@ def update(argv: list, system: str | None = None, launch=None) -> int:
         saved = backup(repo, [repo / ".claude" / "settings.json", repo / ".claude" / "settings.local.json",
                                 *(repo / ".claude" / "hooks").glob("*.py")], "update")
         print(f"\n{repo}" + (f"  (settings and hooks saved in {saved})" if saved else ""))
-        bad += bool(run_tool("applyGHM.py", str(repo)))
+        bad += any([run_tool(*line) for line in renewed(repo)])
     print("UPDATE OK" if not bad else f"UPDATE: {bad} workspace(s) stopped; each says why above")
     return 1 if bad else 0
 
@@ -1512,6 +1525,9 @@ def tune(argv: list) -> int:
     as_json = "--json" in argv
     folders = [arg for arg in argv if not arg.startswith("-")]
     repo = Path(folders[0]).resolve() if folders else here()
+    if not repo.is_dir():
+        print(f"REFUSED: {repo.as_posix()} is not a folder")
+        return 2
     ask = lambda *words: subprocess.run([sys.executable, "-B", str(tool(BOARD_TOOL)), *words, "--json"], capture_output=True,  # noqa: E731
                                         text=True, encoding="utf-8", errors="replace", cwd=str(repo), stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
     _, doctor, _, usage = own_tools()
@@ -1583,6 +1599,7 @@ REPORTS = {
     "breakeven": ("bench/breakevenGHM.py", "when a fresh session would have been cheaper: <transcript>, or --scan"),
     "claims": ("bench/claimGHM.py", "which session is building what: list, claim, release"),
     "contractdiff": ("bench/contractdiffGHM.py", "CONTRACT.md's rows against what each command printed"),
+    "core": ("bench/coreGHM.py", "the good parts that are always on, the need each answers, and whether each is sealed"),
     "fulluse": ("bench/fulluseGHM.py", "how much of GithubMaster is in use, in percent"),
     "history": ("bench/historyGHM.py", "git commits by kind of fix, and the piece that stands against each kind now"),
     "idle": ("bench/retireGHM.py", "the pieces nothing uses and nothing measured"),
@@ -1641,6 +1658,10 @@ def main(argv: list | None = None) -> int:
         raise SystemExit(f"REFUSED: `ghm {' '.join(argv)}` reads like a sentence, and no such folder is here: nothing was run. "
                          f"The command itself: ghm help {argv[0]}")
     word, rest = argv[0], argv[1:]
+    if {"-h", "--help"} & set(rest) and (word in ACTS_BY_HAND or (word == "chain" and rest[0] not in ("run", "save"))):
+        text, code = help_text([word, *(arg for arg in rest[:1] if not arg.startswith("-"))])
+        print(text if not code else help_text([word])[0], end="")
+        return 0
     if word in ("version", "--version"):
         print(f"githubmaster {__version__}")
         return 0
@@ -1782,6 +1803,10 @@ def main(argv: list | None = None) -> int:
     raise SystemExit(refused)
 
 
+# The commands that read their own words, with no argparse to answer --help: main answers it from CONTRACT.md before they
+# run. Until 2026-12-26 `ghm go --help` installed stacks in the folder and `ghm track --help` tracked a folder named --help.
+ACTS_BY_HAND = {"setup", "fix", "go", "update", "tune", "track", "untrack", "haiku", "shell-integration", "context", "cpu", "moments", "do", "agents",
+                "list", "run", "shelf", "prune", "sync"}
 FOLDER_WORDS = {"doctor": 2, "fix": 2, "go": 2, "track": 2, "usage": 2, "tune": 2, "pulse": 2, "list": 1, "update": 1}   # plain words from
 # which on a line starting so is a sentence: these take one folder (doctor: some), `list` and `update` none
 
@@ -1915,6 +1940,18 @@ def selftest() -> int:
                                     str(only)], capture_output=True, stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT, env=settled)
             if not any(row["name"] == "lean" and row["pieces"] for row in api("stacks", [])):
                 problems.append("api stacks did not list lean with its pieces")
+            # --help answers and never acts: no folder tracked, nothing written beside it (ACTS_BY_HAND)
+            stood, desk = Path.cwd(), Path(tmp) / "asked"
+            desk.mkdir()
+            os.chdir(desk)
+            try:
+                for asked in (*([word] for word in sorted(ACTS_BY_HAND)), ["context", "adopt"], ["chain", "off"]):
+                    with contextlib.redirect_stdout(io.StringIO()) as out:
+                        code = main([*asked, "--help"])
+                    if code or not out.getvalue().strip() or list(desk.iterdir()) or tracked():
+                        problems.append(f"ghm {' '.join(asked)} --help acted, or said nothing")
+            finally:
+                os.chdir(stood)
             # `ghm run`: every report it lists is there and has a page, one that is not listed is refused by name
             problems += [f"ghm run lists {name}, and {path} is not there" for name, (path, _) in REPORTS.items()
                          if not (SOURCE / "workshop" / path).is_file()] if (SOURCE / "workshop/bench").is_dir() else []
@@ -2153,6 +2190,17 @@ def selftest() -> int:
             if code != 0 or launched:
                 problems.append("update --after-package updated the package again, or handed off again")
             os.environ.pop("GHM_HOME", None)
+            only = Path(tmp) / "preset-only"             # a folder on the default preset records no stack: `update` refused it until 2026-12-31
+            (only / ".claude" / "state").mkdir(parents=True)
+            (only / ".claude" / "preset.txt").write_text("keel\n[]\n", encoding="utf-8")
+            asked = [renewed(only)]
+            (only / ".claude" / "state" / "preset-local.json").write_text("{}", encoding="utf-8")
+            (only / "config").mkdir()
+            (only / "config" / "stack.txt").write_text("lean\n", encoding="utf-8")
+            asked.append(renewed(only))
+            again = ("presets/presetGHM.py", "apply", "keel", str(only))
+            if asked != [[again], [("applyGHM.py", str(only)), (*again, "--local")]]:
+                problems.append(f"update does not bring a preset up to date the way it was applied: {asked}")
             problems.extend(serve_problems(Path(tmp)))
             table = Path(tmp) / "STACKS.md"          # ghm plan's measured line (#21): the stack file's row, not a namesake
             table.write_text("| stack | pieces | holds | read at start | per edit |\n|---|---|---|---|---|\n"
