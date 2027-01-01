@@ -7,12 +7,15 @@ Blocked while he is away | none
 Rebuilds | checked | loadout/checks/rebuild/rebuild.island/island_check.py | islands
 Who adds a check | checked | loadout/guards/rules/rules.base/rule_guard.py | protected_changes
 A failing check | built | loadout/checks/gate/gate.base/check_gate.py | LIMIT
-This folder | none
+# A new folder is refused once, with the ones that fit it; code that is too much inside a file is judged by nobody.
+This folder | refused | loadout/guards/dupes/dupes.graph/dupes_guard.py | ask_folder
 This folder, after a handoff was written into it | none
 Reports to him | none
-Tests | none
+# Run by hand before finishing (mutantsGHM.py --changed): exit 1 when a new line could be wrong with its test still green.
+Tests | checked | workshop/bench/mutantsGHM.py | score_changed
 A number or a rule he did not give | built | loadout/checks/gate/gate.base/check_gate.py | LIMIT
 A draft he has not approved | none
 Compaction | none
 Cost of tests | none
-A turn he does not have | none
+# A Stop hook where claims.blocked is installed (stack safe), not in every folder.
+A turn he does not have | refused | loadout/checks/claims/claims.blocked/claims_blocked.py | idle_turn

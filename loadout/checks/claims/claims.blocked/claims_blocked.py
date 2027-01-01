@@ -10,6 +10,8 @@ claims.deeds checks what a reply says was done; this checks the excuse for what 
     unnamed         "I'm locked out", "you'll need to change your permission rules": sent back when a call was refused
                     and the reply names neither that call nor the refusal's own words, so the owner cannot tell one
                     refused command from a lockout
+    idle turn       a "YOUR TURN" (or "my turn") heading with "nothing", "none" or "no action needed" and no more under
+                    it: sent back to cut it
 
 It never asks for the refused call to be sent in another form: it asks for the truth about it. Silent on a question, a
 negation ("not locked out"), a condition ("if it is blocked"), a wait on the owner ("blocked until you say yes"),
@@ -18,9 +20,10 @@ stop_hook_active (never twice in a row). A refusal told in a compaction's summar
 
 Why (Max, 2026-12-16): "NEVER claim to be locked out when you are just being lazy." One `git commit` was refused; the
 session told him it was locked out and sent him to change his rules, while the refusal's own text said what to do.
-Until now a memory note was all that held it.
+Until now a memory note was all that held it. The idle turn (Max, 2026-12-02): "I don't have a turn that round you should
+have just cut the text."
 Cost: 0 bytes at start; one python -S run a stop, the transcript read only when the reply makes the claim.
-Not caught: "I can't do X" with no word of a block in it, and a tool that is truly not there.
+Not caught: a turn heading with nothing at all under it (in a game that is a real turn), "I can't do X" with no word of a block in it, and a tool that is truly not there.
 """
 
 from __future__ import annotations
@@ -44,6 +47,9 @@ SOFT = re.compile(I_AM + r"blocked\b(?! (?:on|until|by you|by your|waiting)\b)|"
 NOT_SAID = re.compile(r"\b(?:not|never|no longer|n['\u2019]t|if|when|unless|whether|in case|until|would|might|could|may)\b[^.;\n]{0,60}$", re.I)
 REFUSED = re.compile(r"permission|denied|refus|block|not allowed|not permitted|forbidden|unauthori[sz]ed|\b40[137]\b|reject|declined|disallowed|"
                      r"requires approval|protected|EACCES|EPERM|read-only file system|authentication failed", re.I)
+TURN = re.compile(r"^[\s#>*_\u2010-\u2015-]*(?:\U0001f449\s*)?[*_]*(?:your|my) turn\b(.*(?:\n(?!\s*(?:#|\U0001f449)).*)*)", re.I | re.M)      # to the next heading
+IDLE = re.compile(r"(?:\W|_)*(?:there(?:['\u2019]s| is) )?(?:(?:nothing|none|n/a)(?: (?:needed|required|left|else|more))?|no (?:action|steps?)(?: (?:needed|required))?)"
+                  r"(?: (?:for|from) you| to do| on your side| right now| now| yet| this (?:time|round))*(?:\W|_)*", re.I)
 QUOTES = re.compile(r"^```.*?^```|^>.*$|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d", re.S | re.M)
 
 
@@ -57,6 +63,11 @@ def claims(text: str) -> tuple[str, bool]:
             if not NOT_SAID.search(before) and not rest.endswith("?") and not re.search(r"\b(?:until|unless) you\b", rest):
                 return " ".join(found.group(0).split()), pattern is HARD
     return "", False
+
+
+def idle_turn(text: str) -> bool:
+    """Whether the reply gives the owner a turn heading and says under it, and only, that there is nothing to do."""
+    return any(IDLE.fullmatch(found.group(1)) for found in TURN.finditer(QUOTES.sub(" ", text)))
 
 
 def refusals(lines: list) -> tuple[str, list]:
@@ -122,6 +133,9 @@ def reply(ev: dict) -> dict | None:
         return None
     last = ev.get("last_assistant_message")
     last = last if isinstance(last, str) and last.strip() else ""
+    if last and idle_turn(last):
+        return kit.block("[claims.blocked] Your reply has a turn heading for the owner with nothing under it to do. Say it again without "
+                         "that heading and its text: what is not theirs to do is not mentioned.")
     if last and not claims(last)[0]:
         return None
     try:
@@ -192,6 +206,13 @@ def selftest() -> int:
             ([], "Permissions block edits to CLAUDE.md, so the line is yours to add.", "")):          # a deny rule it names
         got = (reply(scene(top, calls, last)) or {}).get("reason", "")
         bad += [f"{last!r} after {len(calls)} calls: {got or 'silent'}"] * ((word not in got) if word else bool(got))
+    for last, idle in (("Merged.\n\n## \U0001f449 YOUR TURN\nNothing for you to do right now.", True), ("Done.\n\n**Your turn:** none.", True),
+                       ("Done.\n\nMy turn: nothing", True), ("## YOUR TURN\n\nNo action needed.\n\n## Files\na.py", True),
+                       ("## \U0001f449 YOUR TURN\n1. Merge PR 12.\n2. Nothing else.", False), ("I play e4. Your turn.", False), ("X in the corner.\n\n**Your turn!**", False),
+                       ("Your turn: none of the three tests ran, so run them once.", False), ("> Your turn: nothing\n\nThat heading is cut now.", False),
+                       ("## YOUR TURN\nNothing is saved until you press Save.", False), ("It is your turn, nothing more to add.", False)):
+        got = (reply({"hook_event_name": "Stop", "cwd": str(top), "last_assistant_message": last}) or {}).get("reason", "")
+        bad += [f"a turn with nothing in it, {last!r}: {got or 'silent'}"] * (("turn heading" in got) != idle)
     bad += ["a refusal told in a compaction's summary did not count"] * bool(reply(scene(top, [], "I'm locked out of pushing.", "The push was denied.")))
     bad += ["sent back twice in a row"] * bool(reply({**scene(top, [], "I'm locked out."), "stop_hook_active": True}))
     bad += ["an older reply in the transcript was judged, not the event's last"] * bool(

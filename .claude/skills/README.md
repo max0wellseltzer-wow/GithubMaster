@@ -75,3 +75,8 @@ then a brain folder beside, then /home/user/brain); `librarian/find.py` here is 
 says it goes. A row marked `brain` is re-synced from brain by hand: checkup warns (never fails) when one differs from
 brain's committed copy (`brain_drift`).
 `LICENSE-mattpocock-skills` is the MIT license of the mattpocock skills.
+Changed from the source copies (2026-12-31): commit e05d45791 rewrote every description to name its trigger ("Use when ...")
+inside the 250-byte listing cap, mattpocock's, davila7's and trailofbits' copies included. Each one cut from past 500 bytes
+keeps its original text in a closing `## Original description` section, except semgrep and agentic-actions-auditor, whose
+"When to Use" sections already say it (the old text: `git show e05d45791^:<path>`). `checkupGHM.py` warns on a description
+with no trigger or past 500 bytes.

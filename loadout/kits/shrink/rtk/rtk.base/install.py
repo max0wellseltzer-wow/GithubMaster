@@ -59,8 +59,10 @@ def install(repo: Path) -> None:
     }, ["Bash(rtk run*)", "Bash(rtk bypass*)"])
     # rtk looks for its hook in the user's settings only, finds none, and says so on the commands it shortens.
     settings_merge.env(repo, {"RTK_SUPPRESS_HOOK_WARNING": "1"})
-    # where this GithubMaster is, for the hook that puts a missing hook back; written again on every install
-    settings_merge.env(repo, {"GHM_HOME": main_checkout(G.parent).as_posix()}, replace=True)
+    # where this GithubMaster is, for the hook that puts a missing hook back; written again on every install, but in
+    # GithubMaster itself: its settings are in git, the guard finds its loadout/ beside them, and in each clone at
+    # another path a session's start left settings.json changed (git checkout before every commit, 2026-12-24 to 12-31)
+    settings_merge.env(repo, {"GHM_HOME": main_checkout(G.parent).as_posix()}, replace=not (repo / "loadout" / "applyGHM.py").is_file())
 
 
 def selftest() -> int:
@@ -107,6 +109,14 @@ def selftest() -> int:
             before = tree(repo)
             install(repo)
             bad += ["a second install changed the workspace"] * (tree(repo) != before)
+            for itself in (False, True):               # a path from another PC: made true, except in a GithubMaster
+                home = Path(tmp) / f"home-{itself}"
+                (home / "loadout").mkdir(parents=True)
+                (home / "loadout" / ("applyGHM.py" if itself else "x.py")).write_text("", encoding="utf-8")
+                settings_merge.env(home, {"GHM_HOME": "/another/pc"})
+                install(home)
+                now = json.loads((home / ".claude/settings.json").read_text(encoding="utf-8"))["env"]["GHM_HOME"]
+                bad += [f"GHM_HOME after an install in {'GithubMaster itself' if itself else 'a workspace'}: {now}"] * ((now == "/another/pc") != itself)
             settings_merge.merge(repo, deny=["Bash(git reset --hard*)"])        # as deny.base writes it
             home = {**os.environ, "HOME": tmp, "USERPROFILE": tmp, "PATH": held}  # the user's own settings are not read
 

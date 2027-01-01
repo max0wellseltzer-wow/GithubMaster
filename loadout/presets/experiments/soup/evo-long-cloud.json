@@ -1,0 +1,46 @@
+{
+  "name": "evo-long-cloud",
+  "for": "Bred contender, NOT benched and NOT crowned: long-cloud-exam specialist (island-7 / island-8, same genes in all 4 generations): fit +1.765, cost 0.8x bare, RIGHT +20.0 pts on the long-cloud sheets. Soup prediction only (soupGHM.py on the bench's own rows, evolve run 2026-12-31); see CONTENDERS.md beside this file before trusting the numbers. Input to the full proving run.",
+  "pieces": [
+    "compact.base",
+    "deny.base",
+    "fractal.base",
+    "fractal.rules",
+    "graphify.base",
+    "packet.state",
+    "plugins.lean",
+    "plugins.on --on caveman@caveman --on context7@claude-plugins-official",
+    "rtk.base",
+    "subagents.base",
+    "tools.lean",
+    "trim.pointer"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CAVEMAN_DEFAULT_MODE": "ultracave",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
+    "ENABLE_TOOL_SEARCH": "true",
+    "MAX_MCP_OUTPUT_TOKENS": "8000"
+  },
+  "settings": {
+    "autoMemoryEnabled": false,
+    "awaySummaryEnabled": false,
+    "outputStyle": "Concise",
+    "skillListingBudgetFraction": 0.03
+  },
+  "workflow": [
+    "PRESET evo-long-cloud",
+    "End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer.",
+    "Fewer turns: batch independent reads and commands into one message. Every turn re-reads the whole prefix.",
+    "Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
+    "Task changes: /clear. The state packet brings the work back. No model or effort switch mid-task.",
+    "Tests: `pytest -q`; a failing run comes cut to its evidence with a path to the rest. Do not rerun to see more: grep the file.",
+    "Wide reading goes to a subagent (haiku) that returns a card, not the files. Library docs through context7."
+  ],
+  "leaves_out": "every gene the bench rows cannot price, and every gene that does not pay 1% of cost"
+}

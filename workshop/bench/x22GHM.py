@@ -36,9 +36,21 @@ USAGE = HERE / "usage.txt"
 BASE = "lean-long"
 
 
+def api_cut(run: list[dict]) -> bool:
+    """The API or a spending cap ended this session: no verdict on its arm. Dropping only the rows that failed is not enough: on
+    2027-01-01 the API key ran out of credit in step 14 of two 15-step sessions, and their first 13 read as two whole losses."""
+    return any(r.get("stop") == "api_error" or r.get("error") for r in run)
+
+
 def usage_file_rows(path: Path = USAGE) -> list[dict]:
-    rows = [json.loads(line) for line in rowsGHM.lines(path) if line.strip()]
-    return [r for r in rows if r.get("stop") != "api_error" and not void_row(r)]   # a run the API killed is no verdict (armsGHM.load)
+    """The log's rows that can decide something: no void row, no step of a session the API cut short. One arm of one sheet at
+    a time, so sessions of two arms that end together are not taken for each other's steps."""
+    rows, groups = [json.loads(line) for line in rowsGHM.lines(path) if line.strip()], {}
+    for n, r in enumerate(rows):
+        if r.get("phase"):
+            groups.setdefault((r.get("arm"), r.get("sheet"), r.get("model")), []).append({**r, "_n": n})
+    cut = {r["_n"] for group in groups.values() for run in runs_of(group) if api_cut(run) for r in run}
+    return [r for n, r in enumerate(rows) if n not in cut and r.get("stop") != "api_error" and not r.get("error") and not void_row(r)]
 
 
 def runs_of(rows: list[dict]) -> list[list[dict]]:
@@ -191,6 +203,10 @@ def selftest() -> int:
         log.write_text(json.dumps(row(1, "t", 0.1)) + "\n" + json.dumps({**row(1, "t", 0.0, "WRONG"), "stop": "api_error"}) + "\n"
                        + json.dumps({**row(1, "t", 0.1, "WRONG"), "escaped": 2}) + "\n", encoding="utf-8")
         check("an api_error or a void row is not loaded", [r["verdict"] for r in usage_file_rows(log)] == ["RIGHT"])
+        ended = [{**row(n, "2027-01-01T04:40:52", 0.1), **({"stop": "api_error"} if n == 3 else {})} for n in (1, 2, 3)]
+        whole = [row(n, "2027-01-01T05:10:00", 0.2) for n in (1, 2, 3)]
+        log.write_text("".join(json.dumps(r) + "\n" for r in ended + whole), encoding="utf-8")
+        check("of a session the API cut short no step is loaded", usage_file_rows(log) == whole)
     print("x22 selftest: " + ("ALL OK" if not failed else f"{len(failed)} FAILED: " + "; ".join(failed)))
     return 0 if not failed else 1
 
