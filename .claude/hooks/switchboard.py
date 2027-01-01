@@ -150,19 +150,38 @@ def bare(command: str) -> str:
 
 
 _WARM_PY = re.compile(r"^python[\d.]*(\s+-[A-Za-z]+)*\s+")
-_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')
+_FOLDER = re.compile(r'"?(?<![^"\s])([^"\s]*)[\\/]([\w.+-]+\.py)"?')      # "<folder>/x.py": the folder, the name
+
+
+def _by_name(found: re.Match) -> str:
+    """x.py alone for a script in a folder the house runs its own hooks from: .claude/hooks or .claude/bin (an
+    install's copy) or a loadout tree (the piece where it lives), at any path and never through a `..`. These are the
+    folders settings_merge.housed() names, and .claude/bin. A script in any other folder keeps its path: it is
+    another tool's or a person's own, and shares only the name.
+    Two limits, both housed()'s too. A folder BELOW .claude/hooks is not the house's, so the one piece that copies its
+    script there (situations.router: .claude/hooks/situations/situation.py) is a second hook beside a slot that runs
+    it from its loadout folder, and then runs twice; read as the house's, one of a person's a/x.py and b/x.py there
+    would be lost instead. And `at any path` reads the home folder's .claude/hooks, another project's, or any folder
+    named loadout as this workspace's: two same-named scripts there are still one hook, and the second runs nowhere."""
+    parts = [part for part in re.split(r"[\\/]", found.group(1)) if part]
+    ours = ".." not in parts and ("loadout" in parts or parts[-2:] in ([".claude", "hooks"], [".claude", "bin"]))
+    return found.group(2) if ours else found.group(0)
 
 
 def hook_key(command: str) -> str:
-    """What makes two commands one hook: no hookrun wrapper, no python flags, no folder before the script's name."""
-    return _FOLDER.sub(r"\1", _WARM_PY.sub("python ", bare(command)))
+    """What makes two commands one hook: no hookrun wrapper, no python flags, and no folder before the script's name
+    where that folder is one of the house's own (_by_name)."""
+    return _FOLDER.sub(_by_name, _WARM_PY.sub("python ", bare(command)))
 
 
 def same_hook(a: str, b: str) -> bool:
     """One hook however it is run: `python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py" --start`, the piece's own
     `.../loadout/kits/.../x.py --start` and the warm `sh .../hookrun python ... x.py --start` are the same hook (no two
-    hook files share a name: checkupGHM). Matched on the exact command, an installer run again on GithubMaster added
-    `rtk_guard~2` beside the slot that runs the piece where it lives, and the guard ran twice per Bash (2026-12-18)."""
+    of the house's hook files share a name: checkupGHM). Matched on the exact command, an installer run again on
+    GithubMaster added `rtk_guard~2` beside the slot that runs the piece where it lives, and the guard ran twice per
+    Bash (2026-12-18). The name is the hook in the house's folders only: read so in every folder, Ember's
+    `.ember/run.py Stop` and Forge's `.forge/run.py Stop` were one hook, and the second was taken out of
+    settings.json and made no slot, so it ran nowhere (2026-12-26)."""
     return a == b or hook_key(a) == hook_key(b)
 
 
@@ -537,11 +556,17 @@ def hook(event: str) -> int:
         if not os.environ.get("CLAUDE_PROJECT_DIR"):  # a hand run: every slot names "$CLAUDE_PROJECT_DIR/..." and would run "/..."
             os.environ["CLAUDE_PROJECT_DIR"] = str(repo)
             sys.stderr.write(f"switchboard: CLAUDE_PROJECT_DIR is not set; the slots run from {repo}\n")
-        raw = sys.stdin.read()
+        # The BYTES, read as UTF-8, as hookkit.event() reads them. Read as text, stdin is cp1252 on the owner's PC: an
+        # event holding a byte cp1252 lacks (0x9d, in a curly quote) raised on this line, before any guard was looked
+        # up, so the board left with exit 0 and no guard judged the call; any other accent reached the slots as other
+        # letters (2026-12-26). Bytes that are not UTF-8 are unreadable stdin, as JSON that does not parse is.
+        sent = getattr(sys.stdin, "buffer", sys.stdin).read()
         board = json_in(repo, MANIFEST)
         try:
+            raw = sent.decode("utf-8") if isinstance(sent, bytes) else sent
             data = json.loads(raw) if raw.strip() else {}
-        except ValueError:
+        except (ValueError, RecursionError):          # nested too deep to read is unreadable too, as in hookkit.event()
+            raw = sent.decode("utf-8", "replace") if isinstance(sent, bytes) else sent
             named = re.search(r'"tool_name"\s*:\s*"([^"]*)"', raw)
             tool = named.group(1) if named else None
             if tool is None or tool in GUARDED_TOOLS:
@@ -953,8 +978,33 @@ def selftest() -> int:
         code, err = raw_run('{"tool_name": "Bash", "tool_input": {"command": "ls"')
         assert code == 2 and "PreToolUse:nod" in err, ("unreadable stdin while a guard would judge: denied", code, err)
         assert raw_run('{"tool_name": "Read", ')[0] == 0, "unreadable stdin for a tool no guard judges: open as before"
+        deep = '{"tool_name": "%s", "tool_input": {"command": "danger", "x": ' + "[" * 200000 + "]" * 200000 + "}}"
+        code, err = raw_run(deep % "Bash")              # json gives up on it with a RecursionError, which is no ValueError
+        assert code == 2 and "PreToolUse:nod" in err, ("stdin nested too deep to read while a guard would judge: denied", code, err[-300:])
+        assert raw_run(deep % "Read")[0] == 0, "stdin nested too deep for a tool no guard judges: open as before"
         board_of(("crash", crash, 30, {}))
         assert raw_run("not json")[0] == 0, "no guard here: open as before"
+
+        # the event is UTF-8 bytes whatever coding the board's own stdin has: under cp1252 (the owner's PC) the board
+        # gives the answer it gives under UTF-8, and a guard's refusal is still a refusal
+        def coded_run(sent: bytes, coding: str) -> tuple:
+            done = subprocess.run([sys.executable, "-S", "-B", str(hooks / ME), "run", "PreToolUse"], input=sent, capture_output=True,
+                                  env={**env, "PYTHONUTF8": "0", "PYTHONIOENCODING": coding + ":strict"})
+            return done.returncode, done.stdout.decode("utf-8", "replace"), done.stderr.decode("utf-8", "replace")
+
+        def sent_of(command: str) -> bytes:
+            return json.dumps({"tool_name": "Bash", "tool_input": {"command": command}}, ensure_ascii=False).encode("utf-8")
+
+        board_of(("nod", script("no_danger_guard.py", no_danger), 30, {}))
+        quoted = "echo \u201cna\u00efve caf\u00e9\u201d"   # the closing quote's last byte, 0x9d, is no cp1252 letter
+        seen = {coding: coded_run(sent_of(quoted), coding) for coding in ("utf-8", "cp1252")}
+        assert seen["cp1252"][:2] == seen["utf-8"][:2], ("the board's answer changed with its stdin's coding", seen)
+        assert json.loads(seen["cp1252"][1] or "{}").get("hookSpecificOutput", {}).get("additionalContext") == "judged " + quoted, seen
+        for coding in ("utf-8", "cp1252"):
+            code, _, err = coded_run(sent_of("danger \u201cx\u201d"), coding)
+            assert code == 2 and "no danger" in err, (f"stdin as {coding}: the guard's refusal was lost", code, err)
+            code, _, err = coded_run(b'{"tool_name": "Bash", "tool_input": {"command": "ls \xff"}}', coding)
+            assert code == 2 and "PreToolUse:nod" in err, (f"stdin as {coding}: bytes that are not UTF-8 while a guard would judge: denied", code, err)
         write_whole(repo / MANIFEST, kept_board)
 
         state = hookkit.load(repo, STATE)
@@ -1023,6 +1073,29 @@ def selftest() -> int:
         two = [{"id": "Stop:a", "event": "Stop", "command": "echo one >&2; exit 2"},
                {"id": "Stop:b", "event": "Stop", "command": """echo '{"decision": "block", "reason": "two"}'"""}]
         assert dispatch("Stop", {}, {"slots": two})[2].split() == ["one", "two"], "a block said in JSON was lost beside an exit 2"
+        # two tools' hooks that share a script's name and arguments are two hooks, and both run: Ember's and Forge's lines
+        theirs = [f'python3 -S -B "$CLAUDE_PROJECT_DIR/.{tool}/run.py" Stop' for tool in ("ember", "forge")]
+        both = {"version": 1, "budgets": {}, "slots": []}
+        left = absorb({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": line}]} for line in theirs]}}, both)
+        assert [s["command"] for s in both["slots"]] == theirs, f"a hook was lost to another folder's hook of its name: {both['slots']}"
+        assert [h["command"] for g in left["hooks"]["Stop"] for h in g["hooks"]] == [board_command("Stop")], left
+        for tool, slot in zip(("ember", "forge"), both["slots"]):
+            (repo / f".{tool}").mkdir()
+            (repo / f".{tool}" / "run.py").write_text(f"import json\nprint(json.dumps({{'systemMessage': '{tool}'}}))\n", encoding="utf-8")
+            slot["command"] = slot["command"].replace("python3", f'"{sys.executable}"', 1)
+        assert dispatch("Stop", {}, both)[1].get("systemMessage", "").split() == ["ember", "forge"], "one of the two did not run"
+        apart = {"slots": []}
+        absorb({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": f"python tools/{d}/check.py"}]} for d in "ab"]}}, apart)
+        assert len(apart["slots"]) == 2, apart["slots"]
+        home = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/zz.py" --start'
+        for spelled in ("python -B .claude/hooks/zz.py --start", 'python -B "$CLAUDE_PROJECT_DIR/.claude/bin/zz.py" --start', "python zz.py --start",
+                        'sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" python -S -B "$CLAUDE_PROJECT_DIR/loadout/kits/zz/zz.py" --start',
+                        r'python -B "C:\GithubMaster\loadout\kits\zz\zz.py" --start'):
+            assert same_hook(home, spelled), f"one of the house's hooks at two of its own paths read as two hooks: {spelled}"
+        for spelled in ('python -S -B "$CLAUDE_PROJECT_DIR/tools/zz.py" --start', 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/zz.py" --start',
+                        'python -S -B "$CLAUDE_PROJECT_DIR/loadout/../tools/zz.py" --start',
+                        'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/sub/zz.py" --start'):      # below .claude/hooks: _by_name's first limit
+            assert not same_hook(home, spelled), f"a script of the same name in a folder that is not the house's read as the same hook: {spelled}"
         tried = {"id": "Stop:tried", "event": "Stop", "command": "echo '{}'", "trial": {"seed": "s", "n": 9}}
         out, in_ = next(f"{i:08x}" for i in range(99) if coin("s", f"{i:08x}")), next(f"{i:08x}" for i in range(99) if not coin("s", f"{i:08x}"))
         ran = lambda slot, sid: len(dispatch(slot["event"], {"session_id": sid, "tool_name": "Bash"}, {"slots": [slot]})[3])  # noqa: E731
