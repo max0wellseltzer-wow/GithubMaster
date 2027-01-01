@@ -233,6 +233,9 @@ def rescore(out: Path) -> dict[str, list[str]]:
 
 
 def main() -> int:
+    if {"-h", "--help"} & set(sys.argv):    # asked how, not to spend: every other start is paid model runs
+        print(__doc__)
+        return 0
     if "--rescore" in sys.argv:
         for d in sys.argv[sys.argv.index("--rescore") + 1:]:
             if not d.startswith("--") and Path(d).is_dir():

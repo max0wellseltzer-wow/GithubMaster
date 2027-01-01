@@ -67,6 +67,9 @@ def score(name: str) -> bool:
 
 
 def main() -> None:
+    if {"-h", "--help"} & set(sys.argv):    # asked how, not to spend: every other start is paid model runs
+        print(__doc__)
+        return
     picks = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] not in FLAGS]
     todo = cases(picks or ["all"])
     OUT.mkdir(parents=True, exist_ok=True)

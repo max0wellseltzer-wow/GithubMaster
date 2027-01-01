@@ -123,6 +123,7 @@
 {"piece": "watch.reverts", "kind": "request", "moment": "the owner asks what was tried and taken out again", "on": [{"event": "UserPromptSubmit", "when": {"prompt": "\\b(what|which|have we|did we|has|was|find|list|show)\\b[^.?!\\n]{0,50}\\b(tried (and|but|then) (\\w+ ){0,3}(backed out|reverted|undone|undid|removed|dropped|taken out|abandoned)|(got |been |were |was )?(reverted|backed out|undone|rolled back)|undid)\\b(?! (by|to|in) (this|the) (function|commit you))|\\b(list|show|find) (all |the |past )*(reverts|reverted commits|failed attempts|backouts)\\b", "not_prompt": "^\\s*(please )?(revert|undo|roll ?back)\\b|\\bwhy (was|is|were)\\b"}}], "run": "python3 -S -B .claude/hooks/watch_reverts.py", "how": "answer", "does": "lists the reverts in git's history, also the silent ones that no message names", "words": ["what have we tried and backed out?", "which changes were reverted", "list the reverts"]}
 {"piece": "watch.silence", "kind": "auto", "moment": "after a tool, when nothing was said to the owner for five minutes", "on": [{"event": "PostToolUse"}], "does": "asks for one plain line on what is being done and what is left; once a silence"}
 {"piece": "watch.swallowed", "kind": "auto", "moment": "a session starts after a hook failed without a word", "on": [{"event": "SessionStart"}], "does": "names each hook that failed, how often, and its last error; once"}
+{"piece": "wound.wake", "kind": "auto", "moment": "a session showed a failure that one of 15 sleeping pieces stops (an error that came back, a cache lost, a helper's long reply ...)", "on": [{"event": "SessionStart"}, {"event": "Stop"}, {"event": "SessionEnd"}, {"event": "PreToolUse", "matcher": "Read|Grep|Glob|Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit", "when": {"has": [".git/ghm-wounds.on"]}}, {"event": "PostToolUse", "matcher": "Read|Grep|Glob|Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit", "when": {"has": [".git/ghm-wounds.on"]}}, {"event": "PostToolUseFailure", "matcher": "Bash|PowerShell", "when": {"has": [".git/ghm-wounds.on"]}}, {"event": "UserPromptSubmit", "when": {"has": [".git/ghm-wounds.on"]}}, {"event": "SubagentStop", "when": {"has": [".git/ghm-wounds.on"]}}], "does": "wakes that piece in this project only, runs it in half the sessions by a coin, and tells the owner whether it helped", "example": {"files": {"t.jsonl": "{\"type\": \"user\", \"message\": {\"role\": \"user\", \"content\": \"go\"}}\n{\"type\": \"assistant\", \"message\": {\"id\": \"m2\", \"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"t2\", \"name\": \"Bash\", \"input\": {\"command\": \"git reset --hard HEAD~1\"}}]}}\n{\"type\": \"user\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"t2\", \"content\": \"ok\", \"is_error\": false}]}}\n{\"type\": \"assistant\", \"message\": {\"id\": \"m3\", \"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"t3\", \"name\": \"Bash\", \"input\": {\"command\": \"git reflog\"}}]}}\n{\"type\": \"user\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"t3\", \"content\": \"ok\", \"is_error\": false}]}}"}, "events": [{"event": "Stop", "last_assistant_message": "Done.", "transcript_path": "{TOP}/t.jsonl"}, {"event": "SessionEnd", "reason": "exit", "transcript_path": "{TOP}/t.jsonl"}, {"event": "SessionStart", "source": "startup"}], "says": "GithubMaster woke rescue.reflog"}}
 {"piece": "watch.todos", "kind": "request", "moment": "the owner asks which TODO or FIXME marks the newest commits left in the code", "on": [{"event": "UserPromptSubmit", "when": {"prompt": "\\b(which|what|any|list|show|find|new|recent|open|left|remaining|are there)\\b[^.?!\\n]{0,30}\\b(TODOs?|FIXMEs?|to-?do (marks?|comments?|markers?))\\b[^.?!\\n]{0,30}\\b(added|new|recent(ly)?|left|open|still|remain(ing)?|in the (code|repo|project)|last|commits?)\\b|\\b(new|recent|latest|open|remaining) (TODOs|FIXMEs|(TODO|FIXME|to-?do) (marks?|comments?|markers?))\\b|\\b(list|show|find) (me )?(all |the |our )*(TODOs|FIXMEs)\\b", "not_prompt": "\\b(my|for me|todo (app|list|item|page|api|component))\\b"}}], "run": "python3 -S -B .claude/hooks/watch_todos.py --list", "how": "answer", "does": "the TODO, FIXME, XXX and HACK lines added in the last ten commits that still stand in their file", "words": ["any TODOs left in the code?", "which TODOs were added lately", "list the FIXMEs"]}
 {"piece": "savepoint.before", "kind": "request", "moment": "the owner misses work that was there and is gone", "on": [{"event": "UserPromptSubmit", "when": {"prompt": "\\b(get|bring|give|put|want|need|recover|restore)\\b[^.?!\\n]{0,40}\\b(my|the|those|lost|deleted|old) (\\w+ ){0,3}(changes?|edits?|work|files?|version)\\b[^.?!\\n]{0,20}\\b(back|again)\\b|\\b(lost|deleted|overwrote|overwritten|wiped|threw away|undid) (all )?(my|the) (\\w+ ){0,2}(changes|edits|work|file|files|notes)\\b|\\b(list|show)( me)? (the |my |all )?(savepoints|save points|copies of my work)\\b|\\b(?:gone|lost|disappeared|vanished|missing|wiped|deleted|overwritten)\\b[\\s\\S]{0,80}\\b(?:get|bring|put|want|need|have) (?:it|them|that|those|this|everything)(?: all)? back\\b|\\b(?:need|want|get|bring|give me|put) (?:it|them|that|those|this|everything)(?: all)? back\\b(?! (?:to|in|on|into|at|by|up|from|with)\\b)", "not_prompt": "\\b(do ?n.t|never|without) (lose|losing|delet\\w+|overwrit\\w+)\\b"}}], "run": "python3 -S -B .claude/hooks/save_before.py list", "how": "answer", "does": "lists the copies of unsaved work kept before messages and commands, and how to put one back", "words": ["I lost my changes, get them back", "you deleted my notes file, bring it back", "my green button and the notes are gone. can you get them back", "show me the save points"]}
 {"piece": "claims.numbers", "kind": "leave", "because": "lift.numbers does the same for measurements alone, with fewer honest replies stopped; two of them would hold one reply twice"}
@@ -165,7 +166,6 @@
 {"piece": "budget.deck", "kind": "asleep"}
 {"piece": "budget.lean", "kind": "asleep"}
 {"piece": "budget.plan", "kind": "asleep"}
-{"piece": "cache.freeze", "kind": "asleep"}
 {"piece": "cache.lint", "kind": "asleep"}
 {"piece": "capsule.date", "kind": "asleep"}
 {"piece": "caveman.emote", "kind": "asleep"}
@@ -175,16 +175,12 @@
 {"piece": "caveman.style", "kind": "asleep"}
 {"piece": "caveman.sub", "kind": "asleep"}
 {"piece": "chorus.five", "kind": "asleep"}
-{"piece": "claims.answers", "kind": "asleep"}
 {"piece": "compact.drop", "kind": "asleep"}
 {"piece": "compact.probe", "kind": "asleep"}
 {"piece": "compact.rejected", "kind": "asleep"}
 {"piece": "decide.log", "kind": "asleep"}
 {"piece": "deep.check", "kind": "asleep"}
-{"piece": "deny.junk", "kind": "asleep"}
 {"piece": "deny.tools", "kind": "asleep"}
-{"piece": "deny.widesearch", "kind": "asleep"}
-{"piece": "dusk.promises", "kind": "asleep"}
 {"piece": "factory.actions", "kind": "asleep"}
 {"piece": "factory.land", "kind": "asleep"}
 {"piece": "factory.recipe", "kind": "asleep"}
@@ -204,20 +200,16 @@
 {"piece": "memory.changelog", "kind": "asleep"}
 {"piece": "memory.clock", "kind": "asleep"}
 {"piece": "memory.decay", "kind": "asleep"}
-{"piece": "memory.errors", "kind": "asleep"}
 {"piece": "memory.fractal", "kind": "asleep"}
 {"piece": "memory.graph", "kind": "asleep"}
 {"piece": "memory.indra", "kind": "asleep"}
 {"piece": "memory.tiers", "kind": "asleep"}
 {"piece": "obsidian.base+canvas", "kind": "asleep"}
 {"piece": "packet.receipts", "kind": "asleep"}
-{"piece": "paidfuse.fuse", "kind": "asleep"}
 {"piece": "plugins.on", "kind": "asleep"}
 {"piece": "prompts.log", "kind": "asleep"}
 {"piece": "rebuild.judge", "kind": "asleep"}
-{"piece": "recall.ledger", "kind": "asleep"}
 {"piece": "recent.files", "kind": "asleep"}
-{"piece": "rescue.reflog", "kind": "asleep"}
 {"piece": "run.lean", "kind": "asleep"}
 {"piece": "shutdown.stub+ask", "kind": "asleep"}
 {"piece": "situations.router", "kind": "asleep"}
@@ -225,14 +217,9 @@
 {"piece": "skills.lang", "kind": "asleep"}
 {"piece": "skills.skeleton", "kind": "asleep"}
 {"piece": "start.layers", "kind": "asleep"}
-{"piece": "subagents.card", "kind": "asleep"}
 {"piece": "subagents.lean", "kind": "asleep"}
-{"piece": "sweep.pycache", "kind": "asleep"}
-{"piece": "tests.lastfail", "kind": "asleep"}
-{"piece": "tests.near", "kind": "asleep"}
 {"piece": "tools.lean", "kind": "asleep"}
 {"piece": "trim.same", "kind": "asleep"}
-{"piece": "watch.mood", "kind": "asleep"}
-{"piece": "watch.selfmood", "kind": "asleep"}
 {"piece": "watch.since", "kind": "asleep"}
+{"piece": "bee.base", "kind": "request", "moment": "the owner asks where something is done and names no file", "on": [{"event": "UserPromptSubmit", "when": {"prompt": "\\b(where|which (file|module|script|function))\\b[^.?!\\n]{0,25}\\b(code|file|module|function|script)?\\b[^.?!\\n]{0,15}\\b(that|which|handles|does|decides|holds|do we|does it)\\b[^.?!\\n]{4,}", "not_prompt": "\\b[\\w-]+\\.(py|js|ts|tsx|md|json|rs|go|java|rb|sh|css|html)\\b|https?://"}}], "run": "python3 .claude/hooks/hive.py seek \"<what it does, in the owner's words>\"", "how": "offer", "does": "a small model reads the whole repo's index and names up to five files; open those before searching", "words": ["where is the code that retries a failed upload?", "which file handles the login timeout?"]}
 {"piece": "nap.outside", "kind": "leave", "because": "reads.changed, in the core, tells the same and was measured (0 of 45 old values used); both would say it twice"}

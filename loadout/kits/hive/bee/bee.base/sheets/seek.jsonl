@@ -1,0 +1,48 @@
+{"q": "Try an installer or script safely and see what it would change before touching my real setup.", "want": ["loadout/quarantineGHM.py"]}
+{"q": "Before opening a pull request, check my changes against the project rules and confirm each problem.", "want": [".claude/workflows/branch-sieve.js"]}
+{"q": "Which of my project's hooks, tool servers and status bar will still work in cloud sessions?", "want": ["loadout/checks/doctor/doctor.cloud/doctor_cloud.py"]}
+{"q": "Tell me which project files someone else edited while I was away between prompts.", "want": ["loadout/checks/nap/nap.outside/nap_outside.py"]}
+{"q": "Let desktop users safely save, view, and remove their secret API tokens without plaintext files.", "want": ["apps/ui/js/pages/keys.js"]}
+{"q": "I need my editor extension's files to load under plain Node, with no real editor running.", "want": ["apps/vscode/test/vscodeStub.js"]}
+{"q": "Can asking a model to take its time instead of rushing make it cheaper or better?", "want": ["workshop/lab/gentle/gentleGHM.py"]}
+{"q": "I need live end-to-end scenarios proving our memory-keeping and output-compressing add-ons actually take effect.", "want": ["workshop/bench/livecases/remember_shrink.py"]}
+{"q": "Keep the instructions I gave earlier from getting forgotten as a long chat goes on.", "want": ["loadout/kits/remember/memory/memory.fractal/fractal_memory.py"]}
+{"q": "I want to imitate how a coding assistant's session hooks react, using my project's configuration files.", "want": ["apps/modular/stand/claude_code.py"]}
+{"q": "How do I pick an unused number for a new task note so two topics never share one?", "want": ["workshop/vaults/wayfinder/tickets.py"]}
+{"q": "I want a short Friday-style summary of what shipped, what needs my decision, and how work went.", "want": ["loadout/weeklyGHM.py"]}
+{"q": "Check that an AI reviewer can actually tell real rules from subtly altered ones before trusting its verdicts.", "want": ["loadout/faculties/thinker/checks/judge.py"]}
+{"q": "I want to save several project commands as one shortcut and run them all at once.", "want": ["ghm2/verbs/buttons.py"]}
+{"q": "How many bugs are probably still undiscovered after several independent reviews of the same code?", "want": ["loadout/faculties/thinker/checks/left.py"]}
+{"q": "I want to test whether instructions given to an AI helper make it recheck a coworker's claims.", "want": ["workshop/vaults/wayfinder/first-whole-preset/protocol-tripwire/tripwire_run.py"]}
+{"q": "Warn me when an edited test leans on fake objects far more than real checks.", "want": ["loadout/kits/test/lift/lift.mockcount/lift_mockcount.py"]}
+{"q": "Stop the assistant from repeatedly saying sorry or agreeing instead of actually changing its behavior.", "want": ["loadout/kits/watch/watch/watch.selfmood/watch_selfmood.py"]}
+{"q": "How does the Claude Code setup in these two project folders or commits differ?", "want": ["loadout/compareGHM.py"]}
+{"q": "Compare how agent setups affect accuracy and cost as one resumed conversation keeps reading big files.", "want": ["workshop/vaults/wayfinder/first-whole-preset/22-cards/long.py"]}
+{"q": "When a new session begins, remind me which files I was working on last time.", "want": ["loadout/kits/find/recent/recent.files/recent_files.py"]}
+{"q": "Are the automatic messages injected into my coding sessions actually being followed, or just ignored?", "want": ["loadout/audiologistGHM.py"]}
+{"q": "Find which past change to my project first introduced the problem the health check now reports.", "want": ["loadout/bisectGHM.py"]}
+{"q": "Apply several search-and-replace edits across files all at once, then run the tests.", "want": ["workshop/lab/gentle/burst.py"]}
+{"q": "Is there already a written playbook in our collection that covers the task I'm starting?", "want": [".claude/skills/librarian/find.py"]}
+{"q": "Can something tell me if my landing page is ready to publish, with nothing embarrassing left?", "want": ["apps/free-plugin/skills/ghm/rooms/page-check/scripts/page_check.py"]}
+{"q": "After context gets compacted, remind me which files I already opened or changed this session.", "want": [".claude/hooks/read_ledger.py"]}
+{"q": "Automatically install whatever missing programs my project setup requires, on either Windows or Linux.", "want": ["ghm2/engine/tools.py"]}
+{"q": "Split a password among several people so only a few of them together can recover it.", "want": [".claude/skills/twenty-two/flows/keys.mjs"]}
+{"q": "I want to record my forecasts before seeing results and check whether my confidence is calibrated.", "want": ["loadout/faculties/thinker/checks/sealed.py"]}
+{"q": "I need to measure whether cheaper agent settings still fix a tricky coding task correctly.", "want": ["workshop/vaults/wayfinder/first-whole-preset/23-hard/hard.py"]}
+{"q": "Make the agent actually run a check that could disprove its changes before declaring done.", "want": ["loadout/kits/test/lift/lift.decider/decider.py"]}
+{"q": "I want a playful game that collides random things to shake loose surprising new ideas.", "want": ["apps/clack/clack.py"]}
+{"q": "Check whether our README and docstrings still match what the code actually does.", "want": [".claude/workflows/doc-drift.js"]}
+{"q": "Trim what every session loads about my installed abilities, keeping only essential descriptions.", "want": [".claude/skills/skill-maestro/listing.py"]}
+{"q": "Show me the lines around each regex match in a huge file without reading it all.", "want": ["apps/free-plugin/skills/ghm/rooms/big-file-reading/scripts/find.py"]}
+{"q": "Claude Code sessions start with too many tokens; find unused stuff to switch off.", "want": ["workshop/bench/trimGHM.py"]}
+{"q": "I want to stress-test my agent guardrails and find out which risks they still miss.", "want": ["apps/modular/page/lab.js"]}
+{"q": "Set up this team's git hook tooling on a fresh machine or cloud container with one command.", "want": ["install/install.sh"]}
+{"q": "I tried several variants and need to check whether the top scorer is just luck.", "want": ["loadout/skills/discipline/honest-finder/finder_null.py"]}
+{"q": "I want certain chosen languages applied automatically in every session, even after clearing or compaction.", "want": ["loadout/kits/limit/skills/skills.forced/forced_rules.py"]}
+{"q": "How many questions must I ask before trusting that one model really beats another?", "want": ["workshop/bench/powerGHM.py"]}
+{"q": "Can Claude automatically reply with one-action-at-a-time instructions whenever I ask how to do something?", "want": ["loadout/kits/guide/guide/guide.steps/guide_steps.py"]}
+{"q": "I want chores to run automatically when my coding session ends, with time limits and results logged.", "want": ["loadout/kits/remember/sleep/sleep.runner/sleep_runner.py"]}
+{"q": "I need test scenarios proving our rewritten history, recency and search hooks behave exactly like the originals.", "want": ["loadout/plugins/native/cases_find.py"]}
+{"q": "I want every new Claude session to start already knowing what my notes folder is for.", "want": ["loadout/kits/remember/obsidian/obsidian.base/vault_about.py"]}
+{"q": "I need to see what Claude Code actually sends to the API, without paying for calls.", "want": ["workshop/bench/wire_stub.py"]}
+{"q": "Add our standard safety rules and automatic triggers to a project's Claude configuration without overwriting it.", "want": ["loadout/skills/setup/hook-settings-merge/merge_plan.py"]}
