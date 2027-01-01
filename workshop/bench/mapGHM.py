@@ -169,7 +169,8 @@ if __name__ == "__main__":
     if "--selftest" in sys.argv:
         raise SystemExit(selftest())
     if "--start" in sys.argv:
-        start()
+        if os.environ.get("GHM_MAPS") != "0":             # off for a session, or for a test that puts its folder back
+            start()
     elif "--stale" in sys.argv:
         old = stale()
         print("behind: " + ", ".join(old) if old else "every map is current")
