@@ -2928,6 +2928,32 @@ def scratch() -> Path:
     return _ROOT[0]
 
 
+def compiled_selftest() -> list:
+    """An installed copy is compiled once, hidden from git, and never run in place of a changed hookkit.py: not of the
+    same length, not with its old time put back. The source's own folder is left alone."""
+    bad, top = [], sandbox()
+    hooks = top / ".claude" / "hooks"
+    hooks.mkdir(parents=True)
+    page, hook = hooks / "hookkit.py", hooks / "says.py"
+    text = Path(__file__).read_text(encoding="utf-8")
+    page.write_text(text, encoding="utf-8")
+    hook.write_text("import hookkit\nprint(hookkit.ERRORS)\n", encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    say = lambda: subprocess.run([sys.executable, "-S", "-B", str(hook)], capture_output=True, text=True, env=env).stdout.strip()  # noqa: E731
+    made = hooks / "__pycache__" / f"hookkit.{sys.implementation.cache_tag}.pyc"
+    bad += ["compiled: the first start said something else"] * (say() != ERRORS)
+    bad += ["compiled: nothing was kept"] * (not made.is_file())
+    bad += ["compiled: git would offer it"] * ("__pycache__" in git(top, "status", "--short", "-uall"))
+    kept, at = made.read_bytes() if made.is_file() else b"", page.stat()
+    bad += ["compiled: written again at the next start"] * (say() != ERRORS or made.read_bytes() != kept)
+    page.write_text(text.replace(f'"{ERRORS}"', f'"{ERRORS[::-1]}"', 1), encoding="utf-8")
+    os.utime(page, ns=(at.st_atime_ns, at.st_mtime_ns))
+    bad += ["compiled: an old copy ran in place of a changed file"] * (say() != ERRORS[::-1])
+    bad += ["compiled: written beside the source"] * keep_compiled(__file__)
+    shutil.rmtree(top, ignore_errors=True)
+    return bad
+
+
 def selftest() -> int:
     top = sandbox()
     bad = ["sandbox has no commit"] * (not git(top, "log", "--oneline").strip())
@@ -3130,8 +3156,39 @@ def selftest() -> int:
     bad += ["a start list and slots that nothing runs were read as hooks in force"] * (
         [r["command"] for r in hooks_in_force(top)] != ["python own.py"])
     bad += ["hooks_in_force of a folder with no settings is not []"] * (hooks_in_force(top / "none") != [])
+    bad += compiled_selftest()
     return report("HOOKKIT", bad)
 
 
+def keep_compiled(page: str = __file__) -> bool:
+    """Leave this file compiled beside an installed copy (.claude/hooks/__pycache__/), once; True when it wrote. Every
+    hook that imports it compiled its 180 KB anew at every start: `python -B` writes no bytecode, but it reads what is
+    there (2026-12-26: 33 of a hook's 66 ms, on every tool call). Python itself holds the copy to this file's content at
+    every start (a checked hash, never a time stamp), so a changed or planted hookkit.py is never run from an old copy,
+    and doctorGHM looks at it too. Its own .gitignore keeps it out of git. A folder that cannot be written: as before."""
+    try:
+        here = os.path.dirname(os.path.abspath(page))
+        if os.path.basename(here) != "hooks" or os.path.basename(os.path.dirname(here)) != ".claude":
+            return False
+        made = os.path.join(here, "__pycache__", f"hookkit.{sys.implementation.cache_tag}.pyc")
+        try:
+            if os.stat(made).st_mtime >= os.stat(page).st_mtime:
+                return False
+        except OSError:
+            pass
+        import py_compile
+        os.makedirs(os.path.dirname(made), exist_ok=True)
+        ignore = os.path.join(os.path.dirname(made), ".gitignore")
+        if not os.path.exists(ignore):
+            with open(ignore, "w", encoding="utf-8") as f:
+                f.write("*\n")
+        py_compile.compile(page, made, doraise=True, invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)
+        return True
+    except Exception:                                  # noqa: BLE001 a saving that fails is no fault
+        return False
+
+
+if __name__ == "hookkit":
+    keep_compiled()
 if __name__ == "__main__" and sys.argv[1:2] == ["--selftest"]:
     sys.exit(selftest())
