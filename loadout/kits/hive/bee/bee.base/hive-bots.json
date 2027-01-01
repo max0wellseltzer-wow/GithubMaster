@@ -1,0 +1,586 @@
+{
+ "kin-alliance*1c": {
+  "job": "kin",
+  "size": "L",
+  "genes": {
+   "effort": "high"
+  },
+  "dev": "17/24",
+  "exam": {
+   "stamp": "0e071f2c4554",
+   "date": "2026-12-25",
+   "right": 17,
+   "of": 24,
+   "free": "bm25",
+   "free_right": 9,
+   "p": 0.00391,
+   "alarms": 0,
+   "aliens": 10,
+   "cost": 0.007877,
+   "spend": 0.08371,
+   "seconds": 59,
+   "passed": true
+  }
+ },
+ "kin-sieve": {
+  "job": "kin",
+  "size": "M",
+  "genes": {
+   "sieve": 120,
+   "judge": 0
+  },
+  "dev": "13/24",
+  "exam": {
+   "stamp": "69e8e2225eb8",
+   "date": "2026-12-25",
+   "right": 11,
+   "of": 24,
+   "free": "bm25",
+   "free_right": 9,
+   "p": 0.36328,
+   "alarms": 1,
+   "aliens": 10,
+   "cost": 0.002636,
+   "spend": 0.14347,
+   "seconds": 14,
+   "passed": false
+  }
+ },
+ "kin-alliance*2c": {
+  "job": "kin",
+  "size": "L",
+  "genes": {
+   "effort": "high",
+   "peek": 1500
+  },
+  "dev": "17/24",
+  "exam": {
+   "stamp": "91f384df120b",
+   "date": "2026-12-25",
+   "right": 17,
+   "of": 24,
+   "free": "bm25",
+   "free_right": 9,
+   "p": 0.01074,
+   "alarms": 0,
+   "aliens": 10,
+   "cost": 0.00889,
+   "spend": 0.08472,
+   "seconds": 61,
+   "passed": true
+  }
+ },
+ "ripple-chorus*2d": {
+  "job": "ripple",
+  "size": "L",
+  "genes": {
+   "expand": "doc",
+   "sieve": 80,
+   "votes": 3,
+   "judge": 0,
+   "order": "last"
+  },
+  "dev": "21/24",
+  "exam": {
+   "stamp": "57a43c8aac3e",
+   "date": "2026-12-25",
+   "right": 20,
+   "of": 24,
+   "free": "bm25",
+   "free_right": 18,
+   "p": 0.25,
+   "alarms": 0,
+   "aliens": 0,
+   "cost": 0.004492,
+   "spend": 0.04783,
+   "seconds": 31,
+   "passed": false
+  }
+ },
+ "ripple-mirage": {
+  "job": "ripple",
+  "size": "M",
+  "genes": {
+   "expand": "doc",
+   "sieve": 150,
+   "judge": 0
+  },
+  "dev": "21/24",
+  "exam": {
+   "stamp": "9f673b7d9bab",
+   "date": "2026-12-25",
+   "right": 21,
+   "of": 24,
+   "free": "bm25",
+   "free_right": 18,
+   "p": 0.125,
+   "alarms": 0,
+   "aliens": 0,
+   "cost": 0.002445,
+   "spend": 0.03494,
+   "seconds": 20,
+   "passed": false
+  }
+ },
+ "ripple-bloodline": {
+  "job": "ripple",
+  "size": "M",
+  "genes": {
+   "sieve": 150,
+   "near": 1,
+   "hop": 1
+  },
+  "dev": "21/24",
+  "exam": {
+   "stamp": "6579a79beaef",
+   "date": "2026-12-25",
+   "right": 20,
+   "of": 24,
+   "free": "bm25",
+   "free_right": 18,
+   "p": 0.3125,
+   "alarms": 0,
+   "aliens": 0,
+   "cost": 0.003103,
+   "spend": 0.04644,
+   "seconds": 33,
+   "passed": false
+  }
+ },
+ "rot-deep": {
+  "job": "rot",
+  "size": "S",
+  "genes": {
+   "effort": "high"
+  },
+  "dev": "20/24",
+  "exam": {
+   "stamp": "25357e645acf",
+   "date": "2026-12-25",
+   "right": 21,
+   "of": 24,
+   "free": "numbers",
+   "free_right": 14,
+   "p": 0.00781,
+   "alarms": 0,
+   "aliens": 12,
+   "cost": 0.000236,
+   "spend": 0.0014,
+   "seconds": 11,
+   "passed": true
+  }
+ },
+ "rot-deep*1c": {
+  "job": "rot",
+  "size": "M",
+  "genes": {
+   "model": "sonnet"
+  },
+  "dev": "22/24",
+  "exam": {
+   "stamp": "6f4683f04cfa",
+   "date": "2026-12-25",
+   "right": 22,
+   "of": 24,
+   "free": "numbers",
+   "free_right": 14,
+   "p": 0.00391,
+   "alarms": 0,
+   "aliens": 12,
+   "cost": 0.002711,
+   "spend": 0.00349,
+   "seconds": 6,
+   "passed": true
+  }
+ },
+ "rot-deep*2c": {
+  "job": "rot",
+  "size": "M",
+  "genes": {
+   "model": "sonnet",
+   "voice": "scorer",
+   "effort": "high"
+  },
+  "dev": "22/24",
+  "exam": {
+   "stamp": "ac2a730081c4",
+   "date": "2026-12-25",
+   "right": 23,
+   "of": 24,
+   "free": "numbers",
+   "free_right": 14,
+   "p": 0.00195,
+   "alarms": 0,
+   "aliens": 12,
+   "cost": 0.003804,
+   "spend": 0.00419,
+   "seconds": 12,
+   "passed": true
+  }
+ },
+ "seek-chorus": {
+  "job": "seek",
+  "size": "L",
+  "genes": {
+   "sieve": 200,
+   "votes": 3,
+   "judge": 0
+  },
+  "dev": "21/24",
+  "exam": {
+   "stamp": "86b014eb2d1e",
+   "date": "2026-12-25",
+   "right": 17,
+   "of": 24,
+   "free": "bm25",
+   "free_right": 6,
+   "p": 0.00049,
+   "alarms": 0,
+   "aliens": 10,
+   "cost": 0.00747,
+   "spend": 0.0833,
+   "seconds": 33,
+   "passed": true
+  }
+ },
+ "seek-chorus*1c": {
+  "job": "seek",
+  "size": "M",
+  "genes": {
+   "sieve": 200,
+   "shard": 25000,
+   "judge": 0,
+   "effort": "low"
+  },
+  "dev": "20/24",
+  "exam": {
+   "stamp": "594790cb88c3",
+   "date": "2026-12-25",
+   "right": 15,
+   "of": 24,
+   "free": "bm25",
+   "free_right": 6,
+   "p": 0.00586,
+   "alarms": 0,
+   "aliens": 10,
+   "cost": 0.002877,
+   "spend": 0.10038,
+   "seconds": 25,
+   "passed": false
+  }
+ },
+ "seek-eyewitness*1d": {
+  "job": "seek",
+  "size": "L",
+  "genes": {
+   "expand": 1,
+   "pull": 20,
+   "free": 10
+  },
+  "dev": "22/24",
+  "exam": {
+   "stamp": "70fa79ea232e",
+   "date": "2026-12-25",
+   "right": 22,
+   "of": 24,
+   "free": "bm25",
+   "free_right": 6,
+   "p": 2e-05,
+   "alarms": 2,
+   "aliens": 10,
+   "cost": 0.018342,
+   "spend": 0.04001,
+   "seconds": 107,
+   "passed": true
+  }
+ },
+ "sift-swarm": {
+  "job": "sift",
+  "size": "M",
+  "genes": {},
+  "dev": "24/24",
+  "exam": {
+   "stamp": "c2207686f70f",
+   "date": "2026-12-25",
+   "right": 21,
+   "of": 24,
+   "free": "bm25",
+   "free_right": 13,
+   "p": 0.00391,
+   "alarms": 0,
+   "aliens": 10,
+   "cost": 0.002675,
+   "spend": 0.01242,
+   "seconds": 13,
+   "passed": true
+  }
+ },
+ "sift-swarm*1a": {
+  "job": "sift",
+  "size": "M",
+  "genes": {
+   "sieve": 10
+  },
+  "dev": "14/24",
+  "exam": {
+   "stamp": "e0dd366425ab",
+   "date": "2026-12-25",
+   "right": 14,
+   "of": 24,
+   "free": "bm25",
+   "free_right": 13,
+   "p": 0.5,
+   "alarms": 0,
+   "aliens": 10,
+   "cost": 0.0011,
+   "spend": 0.0336,
+   "seconds": 11,
+   "passed": false
+  }
+ },
+ "sift-swarm*2c": {
+  "job": "sift",
+  "size": "M",
+  "genes": {
+   "shard": 200000,
+   "effort": "medium"
+  },
+  "dev": "24/24",
+  "exam": {
+   "stamp": "e71c84a2673a",
+   "date": "2026-12-25",
+   "right": 20,
+   "of": 24,
+   "free": "bm25",
+   "free_right": 13,
+   "p": 0.03271,
+   "alarms": 0,
+   "aliens": 10,
+   "cost": 0.00269,
+   "spend": 0.01569,
+   "seconds": 15,
+   "passed": true
+  }
+ },
+ "sort-sonnet": {
+  "job": "sort",
+  "size": "M",
+  "genes": {
+   "model": "sonnet",
+   "effort": "low"
+  },
+  "dev": "21/24",
+  "exam": {
+   "stamp": "c1aad14aad9d",
+   "date": "2026-12-25",
+   "right": 18,
+   "of": 24,
+   "free": "nearest",
+   "free_right": 12,
+   "p": 0.08978,
+   "alarms": 0,
+   "aliens": 0,
+   "cost": 0.001003,
+   "spend": 0.0205,
+   "seconds": 6,
+   "passed": false
+  }
+ },
+ "sort-sonnet*1a": {
+  "job": "sort",
+  "size": "M",
+  "genes": {
+   "model": "sonnet",
+   "effort": "high"
+  },
+  "dev": "20/24",
+  "exam": {
+   "stamp": "5584542da4ce",
+   "date": "2026-12-25",
+   "right": 18,
+   "of": 24,
+   "free": "nearest",
+   "free_right": 12,
+   "p": 0.08978,
+   "alarms": 0,
+   "aliens": 0,
+   "cost": 0.001106,
+   "spend": 0.02061,
+   "seconds": 7,
+   "passed": false
+  }
+ },
+ "sort-sonnet*1f": {
+  "job": "sort",
+  "size": "M",
+  "genes": {
+   "model": "sonnet",
+   "voice": "caveman",
+   "effort": "high"
+  },
+  "dev": "21/24",
+  "exam": {
+   "stamp": "1ecae6d7ec47",
+   "date": "2026-12-25",
+   "right": 17,
+   "of": 24,
+   "free": "nearest",
+   "free_right": 12,
+   "p": 0.13342,
+   "alarms": 0,
+   "aliens": 0,
+   "cost": 0.001196,
+   "spend": 0.02395,
+   "seconds": 6,
+   "passed": false
+  }
+ },
+ "table-plain*1e": {
+  "job": "table",
+  "size": "S",
+  "genes": {
+   "effort": "medium"
+  },
+  "dev": "24/24",
+  "exam": {
+   "stamp": "5c61a4dad393",
+   "date": "2026-12-25",
+   "right": 24,
+   "of": 24,
+   "free": "pattern",
+   "free_right": 0,
+   "p": 0.0,
+   "alarms": 0,
+   "aliens": 0,
+   "cost": 0.00044,
+   "spend": 0.00044,
+   "seconds": 8,
+   "passed": true
+  }
+ },
+ "table-sonnet": {
+  "job": "table",
+  "size": "L",
+  "genes": {
+   "model": "sonnet",
+   "effort": "low"
+  },
+  "dev": "24/24",
+  "exam": {
+   "stamp": "337704f3d636",
+   "date": "2026-12-25",
+   "right": 24,
+   "of": 24,
+   "free": "pattern",
+   "free_right": 0,
+   "p": 0.0,
+   "alarms": 0,
+   "aliens": 0,
+   "cost": 0.005895,
+   "spend": 0.0059,
+   "seconds": 5,
+   "passed": true
+  }
+ },
+ "table-plain": {
+  "job": "table",
+  "size": "S",
+  "genes": {},
+  "dev": "24/24",
+  "exam": {
+   "stamp": "2c012d1b44a7",
+   "date": "2026-12-25",
+   "right": 24,
+   "of": 24,
+   "free": "pattern",
+   "free_right": 0,
+   "p": 0.0,
+   "alarms": 0,
+   "aliens": 0,
+   "cost": 0.000439,
+   "spend": 0.00044,
+   "seconds": 7,
+   "passed": true
+  }
+ },
+ "twin-bishop*1d": {
+  "job": "twin",
+  "size": "L",
+  "genes": {
+   "expand": 1,
+   "sieve": 250,
+   "judge": "sonnet",
+   "effort": "high",
+   "pull": 10,
+   "ladder": 1
+  },
+  "dev": "19/24",
+  "exam": {
+   "stamp": "f09e4588c456",
+   "date": "2026-12-25",
+   "right": 19,
+   "of": 24,
+   "free": "bm25",
+   "free_right": 5,
+   "p": 6e-05,
+   "alarms": 0,
+   "aliens": 10,
+   "cost": 0.012195,
+   "spend": 0.06636,
+   "seconds": 97,
+   "passed": true
+  }
+ },
+ "twin-eyewitness": {
+  "job": "twin",
+  "size": "M",
+  "genes": {
+   "expand": 1,
+   "sieve": 200,
+   "pull": 10,
+   "peek": 700
+  },
+  "dev": "18/24",
+  "exam": {
+   "stamp": "458cf662f79c",
+   "date": "2026-12-25",
+   "right": 19,
+   "of": 24,
+   "free": "bm25",
+   "free_right": 5,
+   "p": 6e-05,
+   "alarms": 1,
+   "aliens": 10,
+   "cost": 0.003802,
+   "spend": 0.05797,
+   "seconds": 51,
+   "passed": true
+  }
+ },
+ "twin-bishop*2a": {
+  "job": "twin",
+  "size": "M",
+  "genes": {
+   "expand": 1,
+   "sieve": 200,
+   "effort": "high",
+   "pull": 10
+  },
+  "dev": "18/24",
+  "exam": {
+   "stamp": "1d88b7da29e6",
+   "date": "2026-12-25",
+   "right": 17,
+   "of": 24,
+   "free": "bm25",
+   "free_right": 5,
+   "p": 0.00024,
+   "alarms": 1,
+   "aliens": 10,
+   "cost": 0.003867,
+   "spend": 0.0797,
+   "seconds": 65,
+   "passed": true
+  }
+ }
+}

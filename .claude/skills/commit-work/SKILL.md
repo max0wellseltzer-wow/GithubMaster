@@ -43,7 +43,6 @@ Make commits that are easy to review and safe to ship:
      - body (what/why, not implementation diary)
      - footer (BREAKING CHANGE) if needed
    - Prefer an editor for multi-line messages: `git commit -v`
-   - Use `references/commit-message-template.md` if helpful.
 7) Run the smallest relevant verification
    - Run the repo's fastest meaningful check (unit tests, lint, or build) before moving on.
 8) Repeat for the next commit until the working tree is clean
