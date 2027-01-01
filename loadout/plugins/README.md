@@ -41,6 +41,17 @@ Rules:
    event; a hook over 1 s is named. `--export` runs each fresh public copy instead (a file the export left out shows
    as a crash); `--native` builds the C++ program first, as a session start does, so its hooks run native.
 8. Project threads (Claude Code Projects) run no repo hooks, but load the plugins of the owner's claude.ai account.
-   `python -B loadout/plugins/pluginGHM.py threads <file.zip>` writes `ghm-threads` (`trim.pointer` only) for
-   Add > Upload plugin at claude.ai/customize/plugins. The four plugins above cannot go there: their root is this
-   repo, and an account plugin holds at most 5,000 files. Not together with ghm-lean, which carries the same piece.
+   `python -B loadout/plugins/pluginGHM.py threads <file.zip>` installs the preset `keel` in an empty folder and packs
+   what it put there as `ghm-threads` (`moments.base`, `keel.os`, `trim.pointer`), for Add > Upload plugin at
+   claude.ai/customize/plugins. It also prints the variables to put in the project's cloud environment: a thread
+   applies none of a repo's settings. Run it and upload again after keel changes; an uploaded plugin does not follow
+   this repo. The four plugins above cannot go there: their root is this repo, and an account plugin holds at most
+   5,000 files. Not together with ghm-lean, which also carries `trim.pointer`.
+   - It works in a thread even where the repo has GithubMaster's hook files (they lie there and do not run), and
+     stands aside in a session whose repo's own hooks run (`GHM_OWNER` is set and it is no thread).
+   - Left out: Stop hooks (a thread answers through a tool, so a held stop is one more paid turn), anything that
+     rewrites a command (auto mode refuses it), and keel's permission rules (a plugin has none).
+   - Is it on? Ask the thread to run `seq 20000`: the answer starts with `[trim.pointer:`.
+   - Read off the wire 2027-01-01, this repo as a stand-in thread, no tokens: the first request's messages are 31,984
+     characters without it, 33,545 with it, 17,163 with it and `SLASH_COMMAND_TOOL_CHAR_BUDGET=4000`. What it saves
+     in a live project is not measured yet.
