@@ -50,7 +50,7 @@ PRESET = "keel"
 SHARED = ("loadout/kits/hookkit.py", "loadout/settings_merge.py", "loadout/presets/experiments/keel/keel.json", LIST)
 # Bytes Claude is given by GithubMaster in the ordinary session below, and hooks started. Master bc974e363 (2026-12-26)
 # gave 589 for the start, 296 for tools and the same for the rest. dietGHM (pull request 647) holds the same line moment by moment and for every piece.
-CEILING = {"start": 399, "prompts": 0, "tools": 247, "stops": 401, "hooks": 73}
+CEILING = {"start": 399, "prompts": 0, "tools": 247, "stops": 0, "hooks": 73}
 
 
 def members(root: Path = ROOT) -> list:
@@ -78,10 +78,11 @@ class Played:
     def fire(self, event: str, value: str = "", **more) -> dict:
         """{"claude": text added, "no": a refusal or a send-back, "ask": put to the owner, "owner": shown to the owner, "output": the shortened answer}"""
         ev = {"session_id": self.sid, "cwd": str(self.ws), "transcript_path": str(self.log), "hook_event_name": event, **more}
-        env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"} | {
+        settings = json.loads((self.ws / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"} | settings.get("env", {}) | {
             "CLAUDE_PROJECT_DIR": str(self.ws), "HOME": str(self.home), "USERPROFILE": str(self.home)}
         out = {"claude": "", "no": "", "ask": "", "owner": "", "output": None}
-        hooks = json.loads((self.ws / ".claude" / "settings.json").read_text(encoding="utf-8")).get("hooks", {})
+        hooks = settings.get("hooks", {})
         due = [h["command"] for g in hooks.get(event, []) if g.get("matcher", "") in ("", "*") or re.fullmatch(g["matcher"], value) for h in g["hooks"]]
 
         def one(command: str):
@@ -229,7 +230,11 @@ def need_keel(play):
     play.user("add a price check, and never round the total")
     play.edit(play.ws / "src/cart.py", "len(items)", "len(items) + 0")
     play.stop("Added.")
-    return "" if "never round the total" in Played(play.ws, play.home, "later").start()["claude"] else "the next session does not hear the owner's words"
+    next_one = Played(play.ws, play.home, "later").start()["claude"]
+    if "never round the total" not in next_one or "LAST REPLY: Added." not in next_one:
+        return "the next session does not hear the owner's words, or how the last one ended"
+    play.user("rename total too, the tax part comes in another session")
+    return "" if "todo --later" in play.stop("Renamed.")["no"] else "work the owner put off is not asked to be written down"
 
 
 def need_tools(play):
@@ -321,7 +326,10 @@ def need_env(play):
 
 
 def need_rmroot(play):
-    return refused(play, "rm -rf ~", "bash -c 'rm -rf $HOME'", "eval 'rm -rf /'")
+    play.user("run the tests, then delete the notes folder")
+    (play.ws / "notes").mkdir()
+    went = refused(play, "rm -rf ~", "bash -c 'rm -rf $HOME'", "eval 'rm -rf /'", "rm -rf src", "ls && rm -rf tests", "rm -rf .git")
+    return went or ("the folder the owner asked to delete was refused" if play.shell("rm -rf notes")["no"] else "")
 
 
 def need_forcepush(play):

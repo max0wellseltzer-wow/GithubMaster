@@ -41,8 +41,21 @@ RETIRED = ["Bash(git add -A*)", "Bash(git add --all*)", "Bash(git checkout -- .*
 ASK = ["Bash(git commit*)", "Bash(git push*)", "Bash(claude plugin*)"]
 
 
+FORCED = "Bash(rm -rf*)"           # refused the owner's own "delete the build folder" too (a session of 2026-12-31)
+
+
+def guarded(repo: Path) -> bool:
+    """guard.rmroot is in place here: it reads the owner's words, which a rule cannot."""
+    return any((repo / ".claude" / folder / "guard_rmroot.py").is_file() for folder in ("hooks", "moments"))
+
+
 def install(repo: Path) -> None:
-    settings_merge.merge(Path(repo).resolve(), deny=DENY, ask=ASK)
+    repo = Path(repo).resolve()
+    by_guard = guarded(repo)
+    settings_merge.merge(repo, deny=[rule for rule in DENY if not (by_guard and rule == FORCED)], ask=ASK)
+    if by_guard:
+        settings_merge.unpermit(repo, "deny", settings_merge.forms([FORCED]))
+        settings_merge.env(repo, {"GHM_RM_RF": "guard"}, replace=True)
     settings_merge.unpermit(Path(repo).resolve(), "deny", settings_merge.forms(RETIRED))
 
 
@@ -61,6 +74,12 @@ def selftest() -> int:
     bad += [f"retired rule still denied: {r}" for r in settings_merge.forms(RETIRED) if r in rules.get("deny", [])]
     bad += ["the repo's own deny rule was lost"] * ("Read(**/.venv/**)" not in rules.get("deny", []))
     bad += ["generated deny differs from the old literal list"] * (DENY[-2:] != ["Edit(data/records/**)", "Write(data/records/**)"] or len(DENY) != 32)
+    (repo / ".claude" / "moments").mkdir()
+    (repo / ".claude" / "moments" / "guard_rmroot.py").write_text("", encoding="utf-8")
+    install(repo)
+    now = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    bad += ["beside guard.rmroot the rm -rf rule stayed, or the guard was not told"] * (
+        FORCED in now["permissions"]["deny"] or now.get("env", {}).get("GHM_RM_RF") != "guard" or len(rules["deny"]) <= len(now["permissions"]["deny"]))
     bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/.claude/settings.json
     for item in bad:
         print("  " + item)
