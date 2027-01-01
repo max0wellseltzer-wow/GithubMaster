@@ -729,6 +729,15 @@
       "timeout": 60,
       "mode": "on",
       "cap": 0
+    },
+    {
+      "id": "SessionEnd:somnologist",
+      "event": "SessionEnd",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/somnologistGHM.py\" --end",
+      "timeout": 60,
+      "mode": "on",
+      "cap": 0
     }
   ]
 }
