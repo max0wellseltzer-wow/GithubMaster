@@ -2961,21 +2961,13 @@ def start_bytes(repo: Path) -> dict:
             "total": hooks + skills + agents + rules + claude, "unstable": [] if settled else unstable}
 
 
-def lacking(pieces: list) -> list[str]:
-    """The programs these preset pieces run that are not on this PC."""
-    sys.path.insert(0, str(G))
-    import readyGHM
-    return sorted(readyGHM.missing([piece.split()[0] for piece in pieces])) if pieces else []
-
-
 NOT_APPLIED = "could not be applied here"      # a preset whose installer stopped: not measured
-NOT_JUDGED = "not judged here"                  # one over its budget for want of a program no stand-in is made for: no fault
 
 
 def startgate(names: list[str] | None = None, apply=None, known: dict | None = None) -> tuple[list[str], list[str]]:
-    """(lines, faults): each preset applied to a throwaway repo and its `start_bytes` set against the budget its json
-    names (`"start_bytes": N`; ticket 19, card 011). A preset over its budget is a fault; one with no budget is
-    listed with what it measures, so a budget can be written from a number. No session, no tokens.
+    """(lines, faults): each preset applied to a throwaway repo and measured, beside the size on record in its json
+    (`"start_bytes": N`). Growth is shown and is no fault: the limits are deleted (Max, 2027-01-01), on the word that
+    sessions stay conservative by themselves. Start text that changes at every start is a fault. No session, no tokens.
     A program a piece needs and this machine lacks (rtk, graphify) gets a stand-in that does nothing, so the preset is
     still laid and measured without what that program would say. Until 2026-12-29 the proof said ok over 1 preset of 20
     here: the others stopped at the missing program and were only mentioned.
@@ -3053,22 +3045,15 @@ def startgate_each(names, apply, known: dict, lines: list, faults: list, unmeasu
                 os.close(kept_err)
                 os.close(quiet)
                 heard.close()
-            parts, budget = start_bytes(repo), known.get(name, {}).get("start_bytes")
+            parts, record = start_bytes(repo), known.get(name, {}).get("start_bytes")
         said = (f"{name:22} {parts['total']:>7,} bytes (hooks {parts['hooks']:,}, skills {parts['skills']:,}, agents {parts['agents']:,}, "
                 f"rules {parts['rules']:,}, CLAUDE.md {parts['claude_md']:,})")
         for command in parts["unstable"]:
             faults.append(f"{name}: a start hook prints different bytes at every start, so no session can reuse the cached "
                           f"prefix after it: {command[:90]}")
-        if budget is None:
-            lines.append(said + " | no budget set")
-        elif parts["total"] > budget and (absent := lacking(known[name].get("pieces", []))):
-            # its start text says so, in a few hundred bytes that a PC with the program never reads (2026-12-26)
-            lines.append(said + f" | {NOT_JUDGED}: {', '.join(absent)} is not installed")
-        elif parts["total"] > budget:
-            lines.append(said + f" | OVER its budget of {budget:,} by {parts['total'] - budget:,}")
-            faults.append(f"{name}: {parts['total']:,} start bytes, {parts['total'] - budget:,} over its budget of {budget:,}")
-        else:
-            lines.append(said + f" | within its budget of {budget:,}")
+        grown = parts["total"] - (record or 0)
+        lines.append(said + (" | no size on record" if record is None else f" | {grown:,} more than the {record:,} on record"
+                             if grown > 0 else f" | {record:,} on record"))
 
 
 def startgate_verdict(lines: list[str], faults: list[str]) -> tuple[str, int]:
@@ -3076,15 +3061,12 @@ def startgate_verdict(lines: list[str], faults: list[str]) -> tuple[str, int]:
     (its last line) and names the presets that could not be applied and the programs that were stood in for, so an
     `ok` is never read as "all of them, as on a machine that has every program" (2026-12-26: verify's start proof said ok
     after measuring 1 of 20, on a machine with no rtk and no graphify). Exit 1 on a fault, and when not one preset was
-    measured: a proof that looked at nothing proves nothing. NOT_JUDGED lines are counted too: each is a budget that
-    was not held, its bytes printed."""
+    measured: a proof that looked at nothing proves nothing."""
     counted = re.match(r"measured (\d+) of (\d+) presets(?:; NOT measured: (.+))?$", lines[-1] if lines else "")
     done, tried, left = (int(counted[1]), int(counted[2]), counted[3] or "") if counted else (0, 0, "")
     lent = [found[1] for found in (re.match(r"not on this machine, stood in for: ([^;]+);", line) for line in lines) if found]
     stood = len(lent[0].split(", ")) if lent else 0
-    unjudged = sum(f" | {NOT_JUDGED}: " in line for line in lines)
     said = (f"STARTGATE: {done} of {tried} presets measured, {tried - done} {NOT_APPLIED}" + (f" ({left})" if left else "")
-            + (f", {unjudged} {NOT_JUDGED}" if unjudged else "")
             + (f", stood in for {stood} program{'' if stood == 1 else 's'} this machine lacks ({lent[0]})" if lent else ""))
     if faults:
         return said + f", {len(faults)} fault{'' if len(faults) == 1 else 's'} above", 1
@@ -3124,7 +3106,7 @@ def child_selftest() -> bool:
 
 
 def startgate_selftest() -> bool:
-    """A made-up repo whose every part has a known size; a preset over, one within and one without a budget."""
+    """A made-up repo whose every part has a known size; a preset grown, one not and one with no size on record."""
     with tempfile.TemporaryDirectory(prefix="startgate-test-", ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp)
         for path, text in ((".claude/hooks/say.py", "print('x' * 99)"), (".claude/skills/a/SKILL.md", '---\nname: "a"\ndescription: "twelve chars"\nother: 1\n---\nbody ' * 1 + "y" * 500),
@@ -3177,19 +3159,21 @@ def startgate_selftest() -> bool:
                            encoding="utf-8", errors="replace", timeout=300)
     return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "agents": 7 + 19, "rules": 40, "claude_md": 7, "total": 209,
                                          "unstable": []} and listed == ["a"] and len(clock) == 1 and "say.py" in clock[0]
-            and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
-            and "within its budget of 300" in lines[1] and "no budget set" in lines[2] and stopped()[-1] == "measured 1 of 2 presets; NOT measured: stops"
+            and faults == [] and "| 1 more than the 299 on record" in lines[0]
+            and "| 300 on record" in lines[1] and "no size on record" in lines[2] and stopped()[-1] == "measured 1 of 2 presets; NOT measured: stops"
             # the proof's last line is made from that count; a preset that could not be applied is named, on its own line
             # with what its installer said; a run that measured nothing is not an ok; the programs stood in for are said
-            and bare(startgate_verdict(lines, faults)) == ("STARTGATE: 3 of 3 presets measured, 0 could not be applied here, 1 fault above", 1)
+            and bare(startgate_verdict(lines, faults)) == ("STARTGATE: 3 of 3 presets measured, 0 could not be applied here", 0)
+            and bare(startgate_verdict(lines, ["x: a start hook prints different bytes"])) == (
+                "STARTGATE: 3 of 3 presets measured, 0 could not be applied here, 1 fault above", 1)
             and bare(startgate_verdict(*part)) == ("STARTGATE: 1 of 2 presets measured, 1 could not be applied here (stop)", 0)
             and part[0][1].startswith(f"{'stop':22} {NOT_APPLIED}: STOPPED at kits/made/up")
             and part[0][1].endswith("STOPPED at kits/made/up: fix what it says | it said: REFUSED: made-up.base needs a tool")
             and bare(startgate_verdict(*none)) == ("STARTGATE: 0 of 1 presets measured, 1 could not be applied here (stop): nothing was measured", 1)
-            and startgate_verdict(["x  300 bytes | not judged here: python is not installed", part[0][1],
+            and startgate_verdict([part[0][1],
                                    "not on this machine, stood in for: rtk, graphify; what they would add at a start is not counted",
                                    "measured 1 of 2 presets; NOT measured: stop"], []) == (
-                "STARTGATE: 1 of 2 presets measured, 1 could not be applied here (stop), 1 not judged here, stood in for 2 programs this machine lacks (rtk, graphify)", 0)
+                "STARTGATE: 1 of 2 presets measured, 1 could not be applied here (stop), stood in for 2 programs this machine lacks (rtk, graphify)", 0)
             and startgate_verdict(["not on this machine, stood in for: rtk; what they would add at a start is not counted", "measured 1 of 1 presets"], []) == (
                 "STARTGATE: 1 of 1 presets measured, 0 could not be applied here, stood in for 1 program this machine lacks (rtk)", 0)
             and startgate_verdict([], []) == ("STARTGATE: 0 of 0 presets measured, 0 could not be applied here: nothing was measured", 1)
@@ -5088,7 +5072,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--armer", action="store_true", help="armed and starved: each saver's hook is handed a planted waste of "
                     "the kind it claims to fix and a quiet case; it must act on the first and not on the second. No tokens")
     ap.add_argument("--startgate", nargs="*", metavar="PRESET", help="what each preset's own files put in front of every session, "
-                    "in bytes, against the budget its json names (`start_bytes`); every preset when none is named. No tokens")
+                    "in bytes, beside the size on record in its json (`start_bytes`; no limit); every preset when none is named. No tokens")
     ap.add_argument("--budgeted", action="store_true", help="with --startgate and no names: only the presets that set "
                     "`start_bytes` (12, about 2 minutes; every preset is 217 and half an hour). verifyGHM runs this")
     ap.add_argument("--paired", nargs=2, metavar=("ARM", "OTHER"), help="did ARM answer better than OTHER on the same frozen "
