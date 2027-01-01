@@ -1,0 +1,2187 @@
+(block any
+  (does "is there one x in xs that f says yes to")
+  (home "words")
+  (made "new")
+  (code
+    (fn (f xs) (not (eq (seek f xs) ()))))
+  (said
+    ((any (fn (x) (< 3 x)) '(1 5 2)) true)
+    ((any (fn (x) (< 9 x)) '(1 5 2)) false)))
+
+(block all
+  (does "does f say yes to every x in xs")
+  (home "words")
+  (made "new")
+  (code
+    (fn (f xs) (eq (seek (fn (x) (not (f x))) xs) ())))
+  (said
+    ((all (fn (x) (< 0 x)) '(1 5 2)) true)
+    ((all (fn (x) (< 1 x)) '(1 5 2)) false)
+    ((all (fn (x) false) ()) true)))
+
+(block rev
+  (does "a list the other way round")
+  (home "words")
+  (made "new")
+  (code
+    (fn (xs) (fold (fn (done x) (cat (list x) done)) () xs)))
+  (said
+    ((rev '(1 2 3)) (3 2 1))
+    ((rev ()) ())))
+
+(block flat
+  (does "f of every x, the lists it gives joined into one")
+  (home "words")
+  (made "new")
+  (code
+    (fn (f xs) (fold (fn (done x) (cat done (f x))) () xs)))
+  (said
+    ((flat (fn (x) (list x x)) '(1 2)) (1 1 2 2))
+    ((flat (fn (x) ()) '(1 2)) ())))
+
+(block sum
+  (does "numbers added up")
+  (home "words")
+  (made "new")
+  (code
+    (fn (xs) (fold (fn (a b) (+ a b)) 0 xs)))
+  (said
+    ((sum '(3 4 5)) 12)
+    ((sum ()) 0)))
+
+(block most
+  (does "the first x that f gives the biggest number to")
+  (home "words")
+  (made "new")
+  (code
+    (fn (f xs) (fold (fn (top x) (if (< (f top) (f x)) x top)) (first xs) xs)))
+  (said
+    ((most (fn (x) (len x)) '("a" "ccc" "bbb")) "ccc")
+    ((most (fn (x) (- 0 x)) '(4 2 9)) 2)))
+
+(block starts
+  (does "does string s begin with p")
+  (home "words")
+  (made "new")
+  (code
+    (fn (s p) (eq (cut s 0 (len p)) p)))
+  (said
+    ((starts "--force" "--") true)
+    ((starts "push" "-") false)
+    ((starts "a" "abc") false)))
+
+(block last
+  (does "the last thing in a list or string")
+  (home "words")
+  (made "new")
+  (code
+    (fn (xs) (nth xs (- (len xs) 1))))
+  (said
+    ((last '(1 2 9)) 9)
+    ((last "abc") "c")))
+
+(block knows
+  (does "does a list of (key value) pairs hold the key")
+  (home "words")
+  (made "new")
+  (code
+    (fn (pairs k) (any (fn (p) (eq (first p) k)) pairs)))
+  (said
+    ((knows '((a 1) (b 2)) 'b) true)
+    ((knows '((a 1) (b 2)) 'c) false)))
+
+(block put
+  (does "a list of (key value) pairs with one value set, in place or at the end")
+  (home "words")
+  (made "new")
+  (code
+    (fn (pairs k v)
+      (if (knows pairs k)
+        (map (fn (p) (if (eq (first p) k) (list k v) p)) pairs)
+        (cat pairs (list (list k v))))))
+  (said
+    ((put '((a 1) (b 2)) 'a 9) ((a 9) (b 2)))
+    ((put '((a 1)) 'c 3) ((a 1) (c 3)))))
+
+(block swapall
+  (does "string s with every a turned into b")
+  (home "words")
+  (made "new")
+  (code
+    (fn (s a b) (join (split s a) b)))
+  (said
+    ((swapall "a-b-c" "-" "_") "a_b_c")
+    ((swapall "abc" "x" "y") "abc")))
+
+(block must
+  (does "the value of a run that worked; a run that failed fails here too")
+  (home "words")
+  (made "new")
+  (code
+    (fn (r) (if (first r) (nth r 1) (fail (nth r 1)))))
+  (said
+    ((must '(true 7)) 7)
+    ((call must '((false "no")) 5000) (false "no"))))
+
+(block dice
+  (does "a number that looks random but is always the same for the same seed and place")
+  (home "limit")
+  (made "new")
+  (code
+    (fn (seed i) (mod (* (+ (+ (* seed 7919) (* i 131)) 17) 48271) 65521)))
+  (said
+    ((eq (dice 1 2) (dice 1 2)) true)
+    ((eq (dice 1 2) (dice 2 2)) false)
+    ((eq (dice 1 2) (dice 1 3)) false))
+  (seen
+    ((dice 16 8) 45669)))
+
+(block pick
+  (does "at most n of xs, chosen by the dice, in a dice order")
+  (home "limit")
+  (made "new")
+  (after "kits/limit: a cap on every loop")
+  (code
+    (fn (seed n xs)
+      (map (fn (i) (nth xs i)) (cut (sort (fn (i) (dice seed i)) (upto (len xs))) 0 n))))
+  (said
+    ((len (pick 1 2 '(a b c d))) 2)
+    ((sort (fn (x) x) (pick 5 9 '(3 1 2))) (1 2 3))
+    ((pick 1 3 ()) ()))
+  (seen
+    ((pick 1 50 '(((2) "lift" (fn (x) x)) ((2) "lift" (fn (x) 15)) ((2) "swap" (fn (x) (* 15 x))) ((2) "mistake" (fn (x) (+ x 15))) ((2 1) "empty" (fn (x) (* () 15))) ((2 2) "nudge" (fn (x) (* x 16))) ((2 2) "nudge" (fn (x) (* x 14))))) (((2) "lift" (fn (x) 15)) ((2) "mistake" (fn (x) (+ x 15))) ((2 2) "nudge" (fn (x) (* x 16))) ((2) "lift" (fn (x) x)) ((2) "swap" (fn (x) (* 15 x))) ((2 1) "empty" (fn (x) (* () 15))) ((2 2) "nudge" (fn (x) (* x 14)))))))
+
+(block repeats
+  (does "each x whose f comes up more than once, with how often: ((x times) ...)")
+  (home "words")
+  (made "new")
+  (code
+    (fn (f xs)
+      (let (end (fold (fn (s x)
+              (if (and (< 0 (nth s 1)) (eq (f (first s)) (f x)))
+                (list (first s) (+ (nth s 1) 1) (nth s 2))
+                (list x 1 (nth-cat-cut s))))
+            '(0 0 ())
+            (sort f xs)))
+        (nth-cat-cut end))))
+  (said
+    ((repeats (fn (x) x) '(3 1 3 2 1 3)) ((1 2) (3 3)))
+    ((repeats (fn (x) x) '(1 2)) ())
+    ((repeats (fn (x) x) ()) ()))
+  (seen
+    ((repeats (fn (x) x) '(1 1)) ((1 2)))
+    ((repeats (fn (x) x) '(3 1 3 2 1 3 3 1 3 2 1 3)) ((1 4) (2 2) (3 6)))))
+
+(block quoted
+  (does "is this form a quote")
+  (home "find")
+  (made "new")
+  (code
+    (fn (e) (and (eq-kind e) (eq (len e) 2) (eq (first e) 'quote))))
+  (said
+    ((quoted ''a) true)
+    ((quoted '(a b)) false)
+    ((quoted 3) false)))
+
+(block size
+  (does "how many parts a piece of code has")
+  (home "find")
+  (made "new")
+  (code
+    (fn (e) (if (eq-kind e) (+ 1 (sum (map size e))) 1)))
+  (said
+    ((size '(+ 1 (f x))) 6)
+    ((size 'a) 1)
+    ((size ()) 1)))
+
+(block kids
+  (does "the paths from a form to the code inside it: values and bodies, never names or quoted data")
+  (home "find")
+  (made "new")
+  (code
+    (fn (e)
+      (if (or (not (eq-kind e)) (eq e ()) (quoted e))
+        ()
+        (if (eq (first e) 'fn)
+          '((2))
+          (if (eq (first e) 'let)
+            (cat (map (fn (i) (list 1 (+ 1 (* 2 i)))) (upto (div (len (nth e 1)) 2))) '((2)))
+            (map (fn (i) (list i))
+              (cut (upto (len e)) (if (eq (kind (first e)) "symbol") 1 0) (len e))))))))
+  (said
+    ((kids '(+ a b)) ((1) (2)))
+    ((kids '(let (x 1 y 2) z)) ((1 1) (1 3) (2)))
+    ((kids '(fn (a) a)) ((2)))
+    ((kids '((fn (a) a) 1)) ((0) (1)))
+    ((kids ''(a b)) ()))
+  (seen
+    ((kids 'a) ())
+    ((kids '(let (1 y 2) z)) ((1 1) (2)))
+    ((kids ()) ())))
+
+(block at
+  (does "the code at a path")
+  (home "find")
+  (made "new")
+  (code
+    (fn (e path) (fold (fn (here i) (nth here i)) e path)))
+  (said
+    ((at '(+ (f x) b) '(1 1)) x)
+    ((at '(+ 1 2) ()) (+ 1 2))))
+
+(block graft
+  (does "the code with the part at a path replaced")
+  (home "find")
+  (made "new")
+  (code
+    (fn (e path new)
+      (if (eq path ())
+        new
+        (let (i (first path))
+          (cat (cut e 0 i) (list (graft (nth e i) (rest path) new)) (cut-p2-len e i))))))
+  (said
+    ((graft '(+ (f x) b) '(1 1) 7) (+ (f 7) b))
+    ((graft 'a () 'b) b)))
+
+(block spots
+  (does "the path to every piece of code inside a piece of code, itself first")
+  (home "find")
+  (made "new")
+  (code
+    (fn (e) (cat '(()) (flat (fn (k) (map (fn (p) (cat k p)) (spots (at e k)))) (kids e)))))
+  (said
+    ((spots '(+ a (f b))) (() (1) (2) (2 1)))
+    ((spots ''(a b)) (()))
+    ((spots '(fn (a) (g a))) (() (2) (2 1)))))
+
+(block names-in
+  (does "every name a piece of code uses, each once")
+  (home "find")
+  (made "new")
+  (code
+    (fn (e)
+      (if (eq (kind e) "symbol")
+        (list e)
+        (if (or (not (eq-kind e)) (quoted e)) () (once (fn (s) s) (flat names-in e))))))
+  (said
+    ((names-in '(f a (g a 'z))) (f a g))
+    ((names-in 3) ())))
+
+(block uses
+  (does "the other blocks of a world that a block's code names")
+  (home "find")
+  (made "rebuilt")
+  (after "graphify callees")
+  (code
+    (fn (world who)
+      (keep (fn (n) (and (knows world n) (not (eq n who)))) (names-in (get (get world who) 'code)))))
+  (said
+    ((uses '((a ((code (fn (x) (b x))))) (b ((code (fn (x) (b x)))))) 'a) (b))
+    ((uses '((a ((code (fn (x) (b x))))) (b ((code (fn (x) (b x)))))) 'b) ()))
+  (seen
+    ((uses '(() (b ((does "is") (home "h") (code 1)))) 'b) ())))
+
+(block needs
+  (does "everything a block stands on: what it uses, what that uses, and itself first")
+  (home "find")
+  (made "rebuilt")
+  (after "blocksGHM wires")
+  (code
+    (fn (world found)
+      (let (more (once (fn (n) n) (cat found (flat (fn (n) (uses world n)) found))))
+        (if (eq (len more) (len found)) found (needs world more)))))
+  (said
+    ((needs '((a ((code (fn (x) (b x))))) (b ((code (fn (x) (c x))))) (c ((code 1))) (d ((code 1)))) '(a)) (a b c))
+    ((needs '((d ((code 1)))) '(d)) (d))))
+
+(block tests
+  (does "all the examples of a block, the said ones first")
+  (home "checks")
+  (made "new")
+  (code
+    (fn (b) (flat (fn (k) (if (knows b k) (get b k) ())) '(said seen))))
+  (said
+    ((tests '((said ((1 1))) (code 2) (seen ((3 3))))) ((1 1) (3 3)))
+    ((tests '((code 2))) ())))
+
+(block with
+  (does "a world in which one entry of one block is different")
+  (home "checks")
+  (made "new")
+  (code
+    (fn (world who key v) (put world who (put (get world who) key v))))
+  (said
+    ((with '((a ((code 1)))) 'a 'code 2) ((a ((code 2)))))
+    ((get (get (with '((a ((code 1))) (b ((code 5)))) 'b 'seen 3) 'b) 'seen) 3))
+  (seen
+    ((with '((a ((code 1))) (b ((code 5))) (a ((code 1))) (b ((code 5)))) 'b 'seen 3) ((a ((code 1))) (b ((code 5) (seen 3))) (a ((code 1))) (b ((code 5) (seen 3)))))))
+
+(block patience
+  (does "how much fuel one example may burn")
+  (home "limit")
+  (made "rebuilt")
+  (after "budget.cap")
+  (code
+    (fn (b) (if (knows b 'fuel) (get b 'fuel) 4000)))
+  (said
+    ((patience '((fuel 9))) 9)
+    ((patience '((code 1))) 4000)))
+
+(block meets
+  (does "does one example come out as written")
+  (home "checks")
+  (made "rebuilt")
+  (after "golden.snap")
+  (code
+    (fn (world x fuel) (eq (run world (first x) fuel) (list true (nth x 1)))))
+  (said
+    ((meets () '((+ 1 2) 3) 50) true)
+    ((meets () '((+ 1 2) 4) 50) false)
+    ((meets () '((first ()) 4) 50) false))
+  (seen
+    ((meets '((a ((code (fn (x) (+ x 1))) (said (((a 1) 2)))))) '((a 1) 2) 4000) true)))
+
+(block fails
+  (does "the examples of a block that do not come out as written")
+  (home "checks")
+  (made "rebuilt")
+  (after "gate.base")
+  (code
+    (fn (world who)
+      (let (b (get world who)) (keep (fn (x) (not (meets world x (patience b)))) (tests b)))))
+  (said
+    ((fails '((a ((code (fn (x) (+ x 1))) (said (((a 1) 2) ((a 2) 2)))))) 'a) (((a 2) 2)))))
+
+(block holds
+  (does "do all examples of a block come out as written; stops at the first that does not")
+  (home "checks")
+  (made "rebuilt")
+  (after "gate.base")
+  (code
+    (fn (world who)
+      (let (b (get world who)) (all (fn (x) (meets world x (patience b))) (tests b)))))
+  (said
+    ((holds '((a ((code (fn (x) (+ x 1))) (said (((a 1) 2)))))) 'a) true)
+    ((holds '((a ((code (fn (x) (+ x 1))) (said (((a 1) 2) ((a 2) 2)))))) 'a) false)))
+
+(block kin
+  (does "tools that are easy to mistake for each other")
+  (home "test")
+  (made "new")
+  (aim
+    (fn (world) (- (* 10 (exposed world '(starts put less-one most))) (len (kin)))))
+  (code
+    (fn ()
+      (quote ((+ -)
+          (- +)
+          (* +)
+          (div mod)
+          (mod div)
+          (first rest)
+          (rest first)
+          (map keep)
+          (keep map)
+          (any all)
+          (all any)
+          (sort map)
+          (once map)))))
+  (said
+    ((get (kin) '+) -)
+    ((all (fn (p) (eq (len p) 2)) (kin)) true))
+  (seen
+    ((kin) ((+ -) (- +) (* +) (div mod) (mod div) (first rest) (rest first) (map keep) (keep map) (any all) (all any) (sort map) (once map)))))
+
+(block less-one
+  (does "every way to leave one thing out of a list, the first `from` things always kept")
+  (home "test")
+  (made "new")
+  (code
+    (fn (e from)
+      (map (fn (i) (cat (cut e 0 i) (cut-p2-len e i))) (cut (upto (len e)) from (len e)))))
+  (said
+    ((less-one '(and a b) 1) ((and b) (and a)))
+    ((less-one '(a) 1) ())))
+
+(block form-ways
+  (does "the wrong versions of a form: a part lifted out, two parts swapped, a tool mistaken for its kin")
+  (home "test")
+  (made "rebuilt")
+  (after "mutantsGHM cond, andor, stmt")
+  (code
+    (fn (e)
+      (let (h (first e) lift (map (fn (k) (list "lift" (at e k))) (kids e)))
+        (if (eq h 'if)
+          (cat lift (list (list "turn" (list 'if (nth e 1) (nth e 3) (nth e 2)))))
+          (if (or (eq h 'and) (eq h 'or))
+            (cat (map (fn (x) (list "drop" x)) (less-one e 1))
+              (list (list "mistake" (cat (list (if (eq h 'and) 'or 'and)) (rest e)))))
+            (if (eq h 'let)
+              lift
+              (if (eq h 'fn)
+                ()
+                (cat lift
+                  (if (< 2 (len e))
+                    (list (list "swap" (cat (list h (nth e 2) (nth e 1)) (cut e 3 (len e)))))
+                    ())
+                  (if (knows (kin) h)
+                    (list (list "mistake" (cat (list (get (kin) h)) (rest e))))
+                    ())))))))))
+  (said
+    ((form-ways '(if a b c)) (("lift" a) ("lift" b) ("lift" c) ("turn" (if a c b))))
+    ((form-ways '(and a b)) (("drop" (and b)) ("drop" (and a)) ("mistake" (or a b))))
+    ((form-ways '(+ 1 2)) (("lift" 1) ("lift" 2) ("swap" (+ 2 1)) ("mistake" (- 1 2)))))
+  (seen
+    ((form-ways '(+ 1 2 + 1 2)) (("lift" 1) ("lift" 2) ("lift" +) ("lift" 1) ("lift" 2) ("swap" (+ 2 1 + 1 2)) ("mistake" (- 1 2 + 1 2))))
+    ((form-ways '(fn 1 2)) ())
+    ((form-ways '(f x)) (("lift" x)))
+    ((form-ways '(1 2 + 1 2)) (("lift" 1) ("lift" 2) ("lift" +) ("lift" 1) ("lift" 2) ("swap" (1 + 2 1 2))))))
+
+(block ways
+  (does "the wrong versions of any piece of code")
+  (home "test")
+  (made "rebuilt")
+  (after "mutantsGHM")
+  (code
+    (fn (e)
+      (let (k (kind e))
+        (if (eq k "number")
+          (list (list "nudge" (+ e 1)) (list "nudge" (- e 1)))
+          (if (eq k "yes-no")
+            (list (list "turn" (not e)))
+            (if (eq k "string")
+              (list (list "swap" (if (eq e "") "x" "")))
+              (if (eq e ())
+                '(("swap" 0))
+                (if (eq k "symbol")
+                  '(("empty" ()))
+                  (if (quoted e)
+                    (cat '(("empty" ()))
+                      (if (eq (kind (nth e 1)) "list")
+                        (map (fn (d) (list "drop" (list 'quote d))) (less-one (nth e 1) 0))
+                        ()))
+                    (form-ways e))))))))))
+  (said
+    ((ways 5) (("nudge" 6) ("nudge" 4)))
+    ((ways true) (("turn" false)))
+    ((ways "a") (("swap" "")))
+    ((ways 'x) (("empty" ())))
+    ((ways ''(a b)) (("empty" ()) ("drop" '(b)) ("drop" '(a))))
+    ((ways '(f x)) (("lift" x))))
+  (seen
+    ((ways ''x) (("empty" ())))
+    ((ways "") (("swap" "x")))
+    ((ways ()) (("swap" 0)))))
+
+(block break
+  (does "every wrong version of a piece of code, as (path, what was done, the new code)")
+  (home "test")
+  (made "rebuilt")
+  (after "mutantsGHM")
+  (code
+    (fn (code)
+      (flat (fn (p) (map (fn (w) (list p (first w) (graft code p (nth w 1)))) (ways (at code p))))
+        (spots code))))
+  (said
+    ((break '(fn (a) (+ a 1))) (((2) "lift" (fn (a) a)) ((2) "lift" (fn (a) 1)) ((2) "swap" (fn (a) (+ 1 a))) ((2) "mistake" (fn (a) (- a 1))) ((2 1) "empty" (fn (a) (+ () 1))) ((2 2) "nudge" (fn (a) (+ a 2))) ((2 2) "nudge" (fn (a) (+ a 0)))))
+    ((break ''x) ((() "empty" ())))))
+
+(block survivors
+  (does "the wrong versions of a block that its own examples let through, among the ones given")
+  (home "test")
+  (made "rebuilt")
+  (after "mutantsGHM SURVIVOR")
+  (code
+    (fn (world who wrongs) (keep (fn (m) (holds (with world who 'code (nth m 2)) who)) wrongs)))
+  (said
+    ((survivors '((a ((code (fn (x) (+ x 1))) (said (((a 1) 2)))))) 'a '((() "z" (fn (x) 2)) (() "z" (fn (x) x)))) ((() "z" (fn (x) 2))))))
+
+(block vary
+  (does "things close to a value: smaller, bigger, emptier, doubled, turned round")
+  (home "test")
+  (made "new")
+  (aim
+    (fn (world)
+      (- (* 10 (exposed world '(starts less-one most)))
+        (div (size (get (get world 'vary) 'code)) 4))))
+  (code
+    (fn (v)
+      (let (k (kind v))
+        (if (eq k "number")
+          (list (+ v 1) (- v 1) 0 (- 0 v))
+          (if (eq k "yes-no")
+            (list (not v))
+            (if (eq k "symbol")
+              '(x fn)
+              (if (eq (len v) 0)
+                (if (eq k "string") '("a" " ") '((1) (a b)))
+                (cat (list (cut v 0 0) (rest v) (cut v 0 (- (len v) 1)) (cat v v))
+                  (if (eq k "list") (list (rev v)) (list (cat v " x") (cat " " v)))))))))))
+  (said
+    ((vary 3) (4 2 0 -3))
+    ((vary true) (false))
+    ((vary "ab") ("" "b" "a" "abab" "ab x" " ab"))
+    ((vary ()) ((1) (a b)))
+    ((has (vary '(1 2)) '(2 1)) true))
+  (seen
+    ((vary "") ("a" " "))
+    ((vary 'k) (x fn))
+    ((vary '(1)) (() () () (1 1) (1)))))
+
+(block literal
+  (does "the plain value a piece of code stands for, in a list; () when it has to be worked out")
+  (home "test")
+  (made "new")
+  (code
+    (fn (e)
+      (if (quoted e)
+        (list (nth e 1))
+        (if (or (eq (kind e) "symbol") (and (eq-kind e) (not (eq e ())))) () (list e)))))
+  (said
+    ((literal ''(a b)) ((a b)))
+    ((literal 5) (5))
+    ((literal ()) (()))
+    ((literal '(f x)) ())
+    ((literal 'x) ())))
+
+(block say-back
+  (does "a value written as code that gives that value")
+  (home "test")
+  (made "new")
+  (code
+    (fn (v) (if (or (eq (kind v) "symbol") (and (eq-kind v) (not (eq v ())))) (list 'quote v) v)))
+  (said
+    ((say-back '(a b)) '(a b))
+    ((say-back 5) 5)
+    ((say-back 'a) 'a))
+  (seen
+    ((say-back ()) ())))
+
+(block calls-of
+  (does "the calls to a block that its examples hold, wherever they stand")
+  (home "test")
+  (made "new")
+  (code
+    (fn (b who)
+      (once (fn (c) c)
+        (flat (fn (x)
+            (keep (fn (c) (and (eq-kind c) (not (eq c ())) (eq (first c) who)))
+              (map (fn (p) (at (first x) p)) (spots (first x)))))
+          (tests b)))))
+  (said
+    ((calls-of '((said (((not (f 1)) true) ((f 2) 3)))) 'f) ((f 1) (f 2))))
+  (seen
+    ((calls-of '((said (((not ()) true) ((f 2) 3)))) 'f) ((f 2)))
+    ((calls-of '((code (fn (x) x)) (said (((f 1) 1) ((f 1) 1)))) 'f) ((f 1)))))
+
+(block users
+  (does "the entries of a world that lean on a block, in their code or in their examples")
+  (home "find")
+  (made "rebuilt")
+  (after "blocksGHM wires")
+  (code
+    (fn (world who)
+      (keep (fn (w)
+          (and (not (eq (first w) who))
+            (or (has (names-in (get-nth w)) who)
+              (any (fn (x) (has (names-in (first x)) who)) (tests (nth w 1))))))
+        world)))
+  (said
+    ((map first (users '((a ((code (fn (x) (b x))))) (b ((code 1))) (c ((code 2)))) 'b)) (a))
+    ((map first (users '((a ((code 1) (said (((a (b 1)) 1))))) (b ((code 1)))) 'b)) (a)))
+  (seen
+    ((users '((a ((code 1) (said (((a (b 1)) 1))))) (b ((code 1)))) 'fn) ())
+    ((users '((a ((code (fn (x) (b x))))) (b ((code 1))) (c ((code 2)))) '(eq gains ())) ())
+    ((users '((f ((code (fn (x) x)) (said (((f 1) 1)))))) 'f) ())
+    ((users '((a ((code 1) (said ((a (b 1)))))) (b ((code 1)))) 'b) ())))
+
+(block food
+  (does "pieces of the world's own code, as things to feed to a block that takes code or lists")
+  (home "test")
+  (made "new")
+  (code
+    (fn (world seed n)
+      (if (eq world ())
+        ()
+        (map (fn (i)
+            (let (code (get (nth (nth world (mod seed (len world))) 1) 'code)
+                places
+                (keep (fn (p)
+                    (eq (kind (at code p))
+                      (if (eq i 0) (kind (at code (last (spots code)))) "list")))
+                  (spots code)))
+              (if (eq places ()) code (at code (nth places (mod seed (len places)))))))
+          (upto n)))))
+  (said
+    ((food '((a ((code 7)))) 1 2) (7 7)))
+  (seen
+    ((food '((f ((code (fn (x) x)) (said (((f 1) 1)))))) 2 1) (x))
+    ((food '((f ((code (fn (x) x)) (said (((f 1) 1)))))) 2 2) (x (fn (x) x)))
+    ((food () 1 2) ())
+    ((food '((f ((code (fn (x) x)) (said (((f 1) 1)))))) 3 1) (x))
+    ((food '((f ((code (x (x) (+ x 1))) (said (((f 1) 2)))))) 2 10) (1 (+ x 1) (+ x 1) (+ x 1) (+ x 1) (+ x 1) (+ x 1) (+ x 1) (+ x 1) (+ x 1)))))
+
+(block handed
+  (does "calls that a few other blocks, picked by the dice, really make to a block when their own examples run")
+  (home "watch")
+  (made "new")
+  (code
+    (fn (world who seed)
+      (let (given (flat (fn (w)
+              (flat (fn (x) (pick 1 4 (watch world who (first x) (patience (nth w 1)))))
+                (tests (nth w 1))))
+            (pick seed 6 (users world who))))
+        (once (fn (c) c)
+          (map (fn (g) (cat (list who) (map say-back g))) (keep (fn (g) (plain g 900)) given))))))
+  (said
+    ((handed '((a ((code (fn (x) (b (+ x 1)))) (said (((a 1) 4))))) (b ((code (fn (x) (* x 2)))))) 'b 1) ((b 2))))
+  (seen
+    ((handed '((a ((code (fn (x) (b (+ x 1)))) (said (((a 1) 4))))) (b ((code (fn (x) (* x 2)))))) 'b -1) ((b 2)))
+    ((handed '((f ((code (fn (x) x)) (said (((f 1) 1)))))) 'f 1) ())
+    ((handed '((a ((code (fn (x) (b (+ x 1)))) (said (((a 1) 4))))) (b ((code (fn (x) (* x 2))))) (a ((code (fn (x) (b (+ x 1)))) (said (((a 1) 4))))) (b ((code (fn (x) (* x 2)))))) 'b 1) ((b 2)))
+    ((handed '((a ((code (fn (x) (b (+ x 1)))) (said ((a 4))))) (b ((code (fn (x) (* x 2))))) (a ((code (fn (x) (b (+ x 1)))) (said (((a 1) 4))))) (b ((code (fn (x) (* x 2)))))) 'b 1) ((b 2)))
+    ((handed '((a ((code (fn (x) (b ()))) (said (((a 1) 4))))) (b ((code (fn (x) (* x 2)))))) 'b -1) ((b ())))
+    ((handed '((a ((code (fn (x) (b (+ x 1)))) (said (((a 1) 4))))) (b ((code (fn (x) (* x 2))))) (a ((code (fn (x) (b (+ x 1)))) (said (((a 2) 4))))) (b ((code (fn (x) (* x 2)))))) 'b 1) ((b 3) (b 2)))
+    ((handed '((a ((code (fn (x) (b (+ x 1)))) (said (((a 1) 4))))) (b ((code (fn (x) (* x 2))))) (a ((code (fn (x) (b))) (said (((a 1) 4))))) (b ((code (fn (x) (* x 2)))))) 'b 1) ((b)))))
+
+(block probes
+  (does "new calls to try, each one a known call with one thing in it changed")
+  (home "test")
+  (made "new")
+  (code
+    (fn (calls)
+      (once (fn (c) c)
+        (flat (fn (c)
+            (flat (fn (i)
+                (cat (flat (fn (v) (map (fn (y) (graft c (list i) (say-back y))) (vary v)))
+                    (literal (nth c i)))
+                  (flat (fn (d) (if (< i (len d)) (list (graft c (list i) (nth d i))) ()))
+                    (cut calls 0 6))))
+              (cut (upto (len c)) 1 (len c))))
+          calls))))
+  (said
+    ((probes '((f 1))) ((f 2) (f 0) (f -1) (f 1)))
+    ((has (probes '((f 1 2) (f 5 6))) '(f 1 6)) true))
+  (seen
+    ((probes '((f 5 6))) ((f 6 6) (f 4 6) (f 0 6) (f -5 6) (f 5 6) (f 5 7) (f 5 5) (f 5 0) (f 5 -6)))
+    ((probes '(() (f 5 6))) ((f 6 6) (f 4 6) (f 0 6) (f -5 6) (f 5 6) (f 5 7) (f 5 5) (f 5 0) (f 5 -6)))))
+
+(block trials
+  (does "calls to try on a block: what others really hand it, near misses of that and of its own examples, and the ring's own code as food")
+  (home "test")
+  (made "new")
+  (code
+    (fn (world who seed n)
+      (let (own (calls-of (get world who) who) real (pick seed 12 (handed world who seed)))
+        (once (fn (c) c)
+          (cat (if (eq own ()) (list (list who)) ())
+            real
+            (pick seed n (probes (cat (pick seed 8 own) (pick (+ seed 1) 4 real))))
+            (flat (fn (c)
+                (flat (fn (i)
+                    (map (fn (f) (graft c (list i) (say-back f)))
+                      (food world (+ seed i) (div n 8))))
+                  (cut (upto (len c)) 1 (len c))))
+              (pick (+ seed 2) 4 own)))))))
+  (said
+    ((has (trials '((f ((code (fn (x) x)) (said (((f 1) 1)))))) 'f 1 9) '(f 2)) true)
+    ((trials '((f ((code (fn () 1)) (said ((1 1)))))) 'f 1 9) ((f))))
+  (seen
+    ((trials '((f ((code (x (x) (+ x 1))) (said (((f 1) 2)))))) 'f 1 80) ((f 0) (f 1) (f 2) (f -1) (f '(+ x 1))))
+    ((trials '((f ((code (fn (x) (+ x 1))) (said (((f 0) 1)))))) 'f 1 9) ((f -1) (f 1) (f 0)))
+    ((trials '((f ((code) (said ((1 1)))))) 'f 1 9) ((f)))
+    ((trials '((f ((code fn) (said (((f 1) 2) ((f 0) 1)))))) 'f 1 400) ((f -1) (f 2) (f 1) (f 0) (f 'fn)))
+    ((trials '((f ((code fn) (said (((f 1) 2) ((f 0) 1)))))) 'f 1 400) ((f -1) (f 2) (f 1) (f 0) (f 'fn)))
+    ((trials '((f ((code (fn (x) (+ x 1))) (said (((f 0) 1)))))) 'f 1 17) ((f -1) (f 1) (f 0) (f '(fn (x) (+ x 1)))))))
+
+(block unhurt
+  (does "do a block and every block that uses it still do what their examples say")
+  (home "checks")
+  (made "new")
+  (code
+    (fn (world who) (and (holds world who) (all (fn (w) (holds world (first w))) world))))
+  (said
+    ((unhurt '((a ((code (fn (x) (b x))) (said (((a 1) 2))))) (b ((code (fn (x) (+ x 1)))))) 'b) true)
+    ((unhurt '((a ((code (fn (x) (b x))) (said (((a 1) 2))))) (b ((code (fn (x) x))))) 'b) false))
+  (seen
+    ((unhurt '((f ((code (fn (x) (+ x 1))) (said (((f 1) 2)))))) 'f) true)))
+
+(block plain
+  (does "is a value small enough to write down, with no function in it")
+  (home "limit")
+  (made "new")
+  (code
+    (fn (v most) (and (< (len (show v)) most) (not (has (show v) "<fn>")))))
+  (said
+    ((plain '(1 2) 99) true)
+    ((plain '(1 2) 3) false)
+    ((plain (fn (x) x) 99) false)))
+
+(block sip
+  (does "the fuel one new call may burn: a taste, not a meal")
+  (home "limit")
+  (made "new")
+  (code
+    (fn () 1500))
+  (said
+    ((< 100 (sip)) true))
+  (seen
+    ((sip) 1500)))
+
+(block known
+  (does "what a world gives on each call today, to hold other versions against: ((call outcome) ...)")
+  (home "test")
+  (made "rebuilt")
+  (after "surfaceGHM: a snapshot of what it prints")
+  (code
+    (fn (world calls)
+      (keep (fn (p) (plain p 1500)) (map (fn (c) (list c (run world c (sip)))) calls))))
+  (said
+    ((known '((f ((code (fn (x) (first x)))))) '((f '(1)) (f 2))) (((f '(1)) (true 1)) ((f 2) (false "not a list or string")))))
+  (seen
+    ((known '((f ((code (fn (a b) (if (< a b) (if (eq a 0) b a) (+ a b)))) (said (((f 1 2) 1)))))) '(f 1 -2)) ((1 (true 1)) (-2 (true -2))))))
+
+(block witness
+  (does "a known call that works today and gives something else in another world, with today's value; () when there is none")
+  (home "test")
+  (made "new")
+  (code
+    (fn (base b)
+      (let (told (seek (fn (p) (and (first (nth p 1)) (not (eq (run b (first p) (sip)) (nth p 1))))) base))
+        (if (eq told ()) () (list (first (first told)) (nth (nth (first told) 1) 1))))))
+  (said
+    ((witness '(((f 1) (true 2)) ((f 5) (true 6))) '((f ((code (fn (x) 2)))))) ((f 5) 6))
+    ((witness '(((f 1) (true 2)) ((f "a") (false "x"))) '((f ((code (fn (x) 2)))))) ())))
+
+(block differs
+  (does "is there a known call on which another world parts from today: another value, or one works where the other fails")
+  (home "test")
+  (made "new")
+  (code
+    (fn (base b)
+      (any (fn (p)
+          (let (y (run b (first p) (sip))) (if (first (nth p 1)) (not (eq (nth p 1) y)) (first y))))
+        base)))
+  (said
+    ((differs '(((f '(1)) (true 1)) ((f 3) (false "no"))) '((f ((code (fn (x) 1)))))) true)
+    ((differs '(((f '(1)) (true 1))) '((f ((code (fn (x) 1)))))) false)
+    ((differs '(((f 2) (true 2))) '((f ((code (fn (x) 1)))))) true)
+    ((differs '(((f 3) (false "no"))) '((f ((code (fn (x) (fail "other"))))))) false)))
+
+(block reach
+  (does "how hard the ring looks for a call that tells a survivor apart before it calls it the same")
+  (home "limit")
+  (made "new")
+  (aim
+    (fn (world) (- (* 10 (exposed world '(starts less-one most))) (reach))))
+  (code
+    (fn () 40))
+  (said
+    ((< 0 (reach)) true))
+  (seen
+    ((reach) 40)))
+
+(block exposed
+  (does "how many wrong versions of some blocks slip past what people said but not past the new calls the ring tries")
+  (home "bench")
+  (made "new")
+  (code
+    (fn (world names)
+      (sum (map (fn (who)
+            (let (w world b (get w who) base (known w (trials w who 1 (reach))))
+              (len (keep (fn (m) (not (eq (witness base (with w who 'code (nth m 2))) ())))
+                  (survivors w who (break (get b 'code)))))))
+          names))))
+  (said
+    ((exposed '((f ((code (fn (x) (+ x 1))) (said (((f 0) 1)))))) '(f)) 1)
+    ((exposed '((f ((code (fn (x) (+ x 1))) (said (((f 1) 2)))))) '(f)) 0)))
+
+(block toughen
+  (does "a block with a new example for each survivor that some input tells apart")
+  (home "test")
+  (made "new")
+  (fuel 20000)
+  (code
+    (fn (world who seed wrongs)
+      (let (b (get world who) base (known world (trials world who seed (reach))))
+        (fold (fn (now m)
+            (let (here (put world who now) other (with here who 'code (nth m 2)))
+              (if (holds other who)
+                (let (w (witness base other))
+                  (if (eq w ())
+                    now
+                    (put now 'seen (cat (if (knows now 'seen) (get now 'seen) ()) (list w)))))
+                now)))
+          b
+          wrongs))))
+  (said
+    ((get (toughen '((f ((code (fn (x) (+ x 1))) (said (((f 1) 2)))))) 'f 1 '((() "z" (fn (x) 2)))) 'said) (((f 1) 2)))
+    ((len (get (toughen '((f ((code (fn (x) (+ x 1))) (said (((f 1) 2)))))) 'f 1 '((() "z" (fn (x) 2)))) 'seen)) 1)
+    ((let (code '(fn (a b) (if (< a b) (if (eq a 0) b a) (+ a b)))) (< 1 (len (get (toughen (list (list 'f (list (list 'code code) '(said (((f 1 2) 1)))))) 'f 1 (break code)) 'seen)))) true)
+    ((toughen '((f ((code (fn (x) (+ x 1))) (said (((f 1) 2)))))) 'f 1 '((() "z" (fn (x) (+ 1 x))))) ((code (fn (x) (+ x 1))) (said (((f 1) 2))))))
+  (seen
+    ((toughen '((g ((aim (fn (w) (g 3))) (code (fn (x) (* x 15))) (said (((g 0) 0))) (seen ())))) 'g 1 '(((2 2) "nudge" (fn (x) (* x 16))) ((2) "lift" (fn (x) x)) ((2) "swap" (fn (x) (* 15 x))) ((2 2) "nudge" (fn (x) (* x 14))))) ((aim (fn (w) (g 3))) (code (fn (x) (* x 15))) (said (((g 0) 0))) (seen (((g -1) -15)))))))
+
+(block pare
+  (does "one walk through a block's code, taking out each part that its examples, its users and the calls given cannot miss")
+  (home "shrink")
+  (made "new")
+  (code
+    (fn (world who base from)
+      (let (b (get world who)
+          code
+          (get b 'code)
+          all-ways
+          (break code)
+          found
+          (seek (fn (i)
+              (let (new (nth (nth all-ways i) 2))
+                (and (< (size new) (size code))
+                  (let (other (with world who 'code new))
+                    (and (holds other who) (not (differs base other)))))))
+            (cut (upto (len all-ways)) from (len all-ways))))
+        (if (eq found ())
+          code
+          (pare (with world who 'code (nth (nth all-ways (first found)) 2)) who base (first found))))))
+  (said
+    ((pare '((f ((code (fn (x) (if true (+ x 1) 9))) (said (((f 1) 2)))))) 'f '(((f 5) (true 6))) 0) (fn (x) (+ x 1)))
+    ((pare '((f ((code (fn (x) (+ x 1))) (said (((f 1) 2)))))) 'f '(((f 5) (true 6))) 0) (fn (x) (+ x 1)))
+    ((pare '((f ((code (fn (x) (if true x 9))) (said (((f 1) 1)))))) 'f () 99) (fn (x) (if true x 9))))
+  (seen
+    ((pare '((f ((code (fn (x) (+ x 1))) (said (((f 1) 2) ((f 0) 1)))))) 'f '((f -1) (true 0)) 1) (fn (x) (+ x 1)))
+    ((pare '((f ((code (fn (x) (if true (+ x 1) 9))) (said (((f 1) 2)))))) 'f '(((f 6) (true 9)) ((f -7) (true -6)) ((f 1) (true 2)) ((f -1) (true 0)) ((f 8) (true 9)) ((f 0) (true 1)) ((f 7) (true 9)) ((f 2) (true 3)) ((f '(fn (x) (if (< x 5) (+ x 1) 9))) (false "no order")) ((f '(if (< x 5) (+ x 1) 9)) (false "no order")) ((f 5) (true 9)) ((f '(< x 5)) (false "no order")) ((f '(+ x 1)) (false "no order")) ((f 9) (true 9))) 0) (fn (x) (if true (+ x 1) 9)))
+    ((pare '((f ((code (fn (x) (if true (+ x 1) 9))) ((((f 1) 2)) said)))) 'f '(((f 5) (true 6))) 0) (fn (x) (+ x 1)))))
+
+(block shrink
+  (does "a block's code with everything taken out that no example, no user and no new call can miss")
+  (home "shrink")
+  (made "new")
+  (fuel 30000)
+  (code
+    (fn (world who seed) (pare world who (known world (trials world who seed (* 5 (reach)))) 0)))
+  (said
+    ((shrink '((f ((code (fn (x) (if (eq x x) (+ x 1) 9))) (said (((f 1) 2) ((f 0) 1)))))) 'f 1) (fn (x) (+ x 1)))
+    ((shrink '((f ((code (fn (x) (if (< x 5) (+ x 1) 9))) (said (((f 1) 2) ((f 7) 9)))))) 'f 1) (fn (x) (if (< x 5) (+ x 1) 9))))
+  (seen
+    ((shrink '((f ((code (fn (x) (+ x 1))) (said ())))) 'f 1) (fn (x) x))))
+
+(block aim-of
+  (does "how far a block reaches its stated aim, or -1 when it has none or breaks on it")
+  (home "bench")
+  (made "rebuilt")
+  (after "evolveGHM: a bet has a number")
+  (code
+    (fn (world who)
+      (let (b (get world who))
+        (if (knows b 'aim)
+          (let (f (run world (get b 'aim) 50) r (call (nth f 1) (list world) 3000000))
+            (if (first r) (nth r 1) -1))
+          -1))))
+  (said
+    ((aim-of '((f ((aim (fn (w) (f 2))) (code (fn (x) (* x 5)))))) 'f) 10)
+    ((aim-of '((f ((code (fn (x) (* x 5)))))) 'f) -1)
+    ((aim-of '((f ((aim (fn (w) (f "a"))) (code (fn (x) (* x 5)))))) 'f) -1))
+  (seen
+    ((aim-of '((f ((aim (fn (w) (f 2))) (code (fn (x) (* x 5))))) (f ((aim (fn (w) (f 2))) (code (fn (x) (* x 5)))))) 'f) 10)))
+
+(block strides
+  (does "bolder wrong versions: each number in the code doubled, halved and tripled")
+  (home "bench")
+  (made "new")
+  (code
+    (fn (code)
+      (flat (fn (p)
+          (if (eq (kind (at code p)) "number")
+            (map (fn (n) (list p "stride" (graft code p n)))
+              (list (* 2 (at code p)) (div (at code p) 2) (* 3 (at code p))))
+            ()))
+        (spots code))))
+  (said
+    ((strides '(fn () (f 10))) (((2 1) "stride" (fn () (f 20))) ((2 1) "stride" (fn () (f 5))) ((2 1) "stride" (fn () (f 30)))))))
+
+(block better
+  (does "the version of a block that reaches its aim furthest and still does everything a person said")
+  (home "bench")
+  (made "new")
+  (code
+    (fn (world who wrongs)
+      (let (bare world)
+        (first (fold (fn (top m)
+              (let (other (with bare who 'code (nth m 2)))
+                (if (holds other who)
+                  (let (n (aim-of other who)) (if (< (nth top 1) n) (list (nth m 2) n) top))
+                  top)))
+            (list (get (get world who) 'code) (aim-of bare who))
+            wrongs)))))
+  (said
+    ((better '((f ((aim (fn (w) (f 2))) (code (fn (x) (* x 5))) (said (((f 0) 0)))))) 'f '((() "z" (fn (x) 99)) (() "z" (fn (x) (* x 6))) (() "z" (fn (x) (* x 4))))) (fn (x) (* x 6))))
+  (seen
+    ((better '((g ((aim (fn (w) (g 3))) (code (fn (x) (* x 5))) (said (((g 0) 0)))))) 'g ()) (fn (x) (* x 5)))))
+
+(block tools
+  (does "the tools grow may use: how each call begins, and how many things it is handed")
+  (home "build")
+  (made "new")
+  (aim
+    (fn (world)
+      (- (* 100
+          (len (keep (fn (g)
+                (not (eq (first (run world (list 'grow () (list 'quote g) '(tools) 4) 150000)) false)))
+              (gym))))
+        (len (tools)))))
+  (code
+    (fn ()
+      (quote (((first) 1)
+          ((rest) 1)
+          ((len) 1)
+          ((rev) 1)
+          ((last) 1)
+          ((sum) 1)
+          ((map first) 1)
+          ((map rest) 1)
+          ((map len) 1)
+          ((+) 2)
+          ((-) 2)
+          ((eq) 2)
+          ((<) 2)
+          ((cat) 2)
+          ((nth) 2)
+          ((split) 2)
+          ((join) 2)
+          ((starts) 2)
+          ((not) 1)
+          ((list) 1)))))
+  (said
+    ((all (fn (t) (< 0 (nth t 1))) (tools)) true))
+  (seen))
+
+(block gym
+  (does "small puzzles whose answers are known, to see how much a set of tools can grow")
+  (home "bench")
+  (made "new")
+  (after "workshop/bench/exams.d")
+  (code
+    (fn ()
+      (quote ((((3) 6) ((5) 10))
+          (((4) 16) ((2) 4))
+          ((((1 2)) 1) (((7 8 9)) 2))
+          ((("a b") "a") (("cc d") "cc"))
+          ((((5 6 7)) 6) (((1 2)) 2))
+          ((("a b c") 3) (("x") 1))))))
+  (said
+    ((len (gym)) 6)))
+
+(block worth
+  (does "the values a tool gives on each example, or () when it breaks on one")
+  (home "build")
+  (made "new")
+  (code
+    (fn (f rows)
+      (let (got (map (fn (r) (call f r 400)) rows))
+        (if (all first got) (list (map (fn (g) (nth g 1)) got)) ()))))
+  (said
+    ((worth (fn (a b) (+ a b)) '((1 2) (3 4))) ((3 7)))
+    ((worth (fn (a) (first a)) '((()) ((1)))) ())))
+
+(block grow-step
+  (does "every new term one call bigger, from terms kept by size")
+  (home "build")
+  (made "new")
+  (code
+    (fn (world shelves n kit)
+      (flat (fn (t)
+          (let (head (first t)
+              f
+              (if (eq (len head) 1)
+                (must (run world (first head) 50))
+                (must (run world (list 'fn '(x) (list (first head) (nth head 1) 'x)) 50))))
+            (if (eq (nth t 1) 1)
+              (flat (fn (a)
+                  (map (fn (v) (list (cat head (list (first a))) v))
+                    (worth f (map (fn (x) (list x)) (nth a 1)))))
+                (nth shelves (- n 1)))
+              (flat (fn (i)
+                  (flat (fn (a)
+                      (flat (fn (b)
+                          (map (fn (v) (list (cat head (list (first a) (first b))) v))
+                            (worth f
+                              (map (fn (j) (list (nth (nth a 1) j) (nth (nth b 1) j)))
+                                (upto (len (nth a 1)))))))
+                        (nth shelves (- (- n i) 1))))
+                    (nth shelves i)))
+                (cut (upto (- n 1)) 1 (- n 1))))))
+        kit)))
+  (said
+    ((grow-step () '(() ((a (3)))) 2 '(((first) 1) ((+) 2))) ())
+    ((grow-step () '(() ((a ((3))))) 2 '(((first) 1))) (((first a) (3))))
+    ((grow-step () '(() ((a (3))) ()) 3 '(((+) 2))) (((+ a a) (6)))))
+  (seen
+    ((grow-step () '((a b) ((a (3)))) 2 '(((first) 1) ((+) 2))) ())
+    ((grow-step () '(() ((a (3)) (1 (1))) ()) 4 '(((+) 2))) ())
+    ((grow-step () '(() ((a (3)) (1 (1))) ()) 4 '(((+ +) 2))) ())
+    ((grow-step () '(() ((a (3)) (1 (1))) ()) 3 '(((+) 2))) (((+ a a) (6)) ((+ a 1) (4)) ((+ 1 a) (4)) ((+ 1 1) (2))))
+    ((grow-step () '(() ((a (3)) (1 (1))) ()) 3 '(((+ +) 2))) ())
+    ((grow-step () '((a b) ((a (3)))) 2 '(((first first) 1) ((+) 2))) ())
+    ((grow-step () '(() ((a ((3))))) 1 '(((first) 1))) ())))
+
+(block grow-on
+  (does "bigger and bigger terms until one gives what is wanted, or the size runs out")
+  (home "build")
+  (made "new")
+  (code
+    (fn (world shelves wants kit most)
+      (let (old (flat (fn (s) s) shelves) hit (seek (fn (t) (eq (nth t 1) wants)) old))
+        (if (not (eq hit ()))
+          (list (first (first hit)))
+          (if (< most (len shelves))
+            ()
+            (let (new (grow-step world shelves (len shelves) kit)
+                fresh
+                (cut (once (fn (t) (nth t 1)) (cat old new)) (len old) (+ (len old) (len new))))
+              (grow-on world (cat shelves (list fresh)) wants kit most)))))))
+  (said
+    ((grow-on () '(() ((a (3)) (1 (1)))) '(4) '(((+) 2)) 3) ((+ a 1)))
+    ((grow-on () '(() ((a (3)))) '(4) '(((+) 2)) 3) ())))
+
+(block grow
+  (does "code that turns each row of inputs into the wanted value, built from the tools alone; () when none was found")
+  (home "build")
+  (made "new")
+  (after "kits/reflex: code in place of a model")
+  (code
+    (fn (world goal kit most)
+      (let (names (cut '(a b c) 0 (len (first (first goal))))
+          rows
+          (map first goal)
+          got
+          (grow-on world
+            (list ()
+              (cat (map (fn (i) (list (nth names i) (map (fn (r) (nth r i)) rows)))
+                  (upto (len names)))
+                (map (fn (k) (list k (map (fn (r) k) rows))) '(0 1 () " "))))
+            (map (fn (g) (nth g 1)) goal)
+            kit
+            most))
+        (if (eq got ()) () (list 'fn names (first got))))))
+  (said
+    ((grow () '(((3) 6) ((4) 8)) '(((+) 2)) 4) (fn (a) (+ a a)))
+    ((grow () '(((3) 7) ((4) 0)) '(((+) 2)) 4) ())
+    ((grow () '((((5 6 7)) 2) (((4)) 0)) '(((-) 2) ((len) 1)) 4) (fn (a) (- (len a) 1))))
+  (seen
+    ((grow () '((((4)) 0)) '(((-) 2) ((len) 1)) 4) (fn (a) 0))
+    ((grow () '((((4)) 0 ((4)) 0)) '(((-) 2) ((len) 1)) 4) (fn (a) 0))
+    ((grow () '((((4) (4)) 0)) '(((-) 2) ((len) 1)) 4) (fn (a b) 0))))
+
+(block goal-of
+  (does "a block's examples as (inputs wanted) rows, only the ones that are one plain call to it")
+  (home "build")
+  (made "new")
+  (code
+    (fn (b who)
+      (flat (fn (x)
+          (let (c (first x))
+            (if (and (eq-kind c)
+                (not (eq c ()))
+                (eq (first c) who)
+                (all (fn (a) (not (eq (literal a) ()))) (rest c)))
+              (list (list (map (fn (a) (first (literal a))) (rest c)) (nth x 1)))
+              ())))
+        (tests b))))
+  (said
+    ((goal-of '((said (((f 1 '(a)) 3) ((g 1) 2) ((f (g 1) 2) 2)))) 'f) (((1 (a)) 3)))))
+
+(block regrow
+  (does "a block's code grown again from its examples alone, never looking at the code; () when it could not be")
+  (home "build")
+  (made "new")
+  (code
+    (fn (world who most)
+      (let (goal (goal-of (get world who) who)
+          kit
+          (keep (fn (t)
+              (and (not (has (first t) who)) (all (fn (n) (first (run world n 50))) (first t))))
+            (tools)))
+        (if (< (len goal) 2)
+          ()
+          (if (eq (first (first goal)) ())
+            ()
+            (if (< 3 (len (first (first goal)))) () (grow world goal kit most)))))))
+  (said
+    ((regrow '((f ((code 0) (said (((f '(5 6)) 5) ((f '(7)) 7)))))) 'f 3) (fn (a) (first a)))
+    ((regrow '((f ((code 0) (said (((f 1) 5)))))) 'f 3) ())))
+
+(block free-in
+  (does "the names a piece of code uses that the world does not have and no fn inside it hands over")
+  (home "dupes")
+  (made "new")
+  (code
+    (fn (world e)
+      (if (eq (kind e) "symbol")
+        (if (or (knows world e) (first (call host (list e) 20))) () (list e))
+        (if (or (not (eq (kind e) "list")) (quoted e) (eq e ()))
+          ()
+          (if (eq (first e) 'fn)
+            (keep (fn (s) (not (if (eq (kind (nth e 1)) "list") (has (nth e 1) s) (eq (nth e 1) s))))
+              (free-in world (nth e 2)))
+            (if (eq (first e) 'let)
+              (if (eq (nth e 1) ())
+                (free-in world (nth e 2))
+                (once (fn (s) s)
+                  (cat (free-in world (nth (nth e 1) 1))
+                    (keep (fn (s) (not (eq s (first (nth e 1)))))
+                      (free-in world (list 'let (cut (nth e 1) 2 (len (nth e 1))) (nth e 2)))))))
+              (once (fn (s) s)
+                (flat (fn (x) (free-in world x)) (if (has '(if and or) (first e)) (rest e) e)))))))))
+  (said
+    ((free-in () '(+ a (f b a))) (a f b))
+    ((free-in () '(fn (a) (+ a b))) (b))
+    ((free-in () '(let (a b c a) (+ a c))) (b))
+    ((free-in () '(let (a 1) (if (and a b) (f c '(d)) a))) (b f c))
+    ((free-in '((f ((code 1)))) '(f x)) (x)))
+  (seen
+    ((free-in () '(fn a (f b a))) (f b))
+    ((free-in '((f ((code 1)))) ()) ())
+    ((free-in '((a ((code 1) (said ((1 1))) (seen ((2 2))))) (b ((code (fn (x) (list x a c)))))) '(fn (x) (list x a c))) (c))
+    ((free-in () '(let (a b c a) (x a c))) (b x))
+    ((free-in () '(let (fn b c a) (x a c))) (b a x))
+    ((free-in '((a ((code 1) (said ((1 1))) (seen ((2 2))))) (b ((code (fn (x) (list x a c)))))) '(let (fn b c a) (x a c))) (x))))
+
+(block rename
+  (does "code with names changed, quoted data left alone")
+  (home "dupes")
+  (made "rebuilt")
+  (after "renameGHM")
+  (code
+    (fn (e pairs)
+      (if (eq (kind e) "symbol")
+        (if (knows pairs e) (get pairs e) e)
+        (if (or (not (eq-kind e)) (quoted e)) e (map (fn (x) (rename x pairs)) e)))))
+  (said
+    ((rename '(+ a (f b 'a)) '((a x) (b y))) (+ x (f y 'a))))
+  (seen
+    ((rename '(eq (len e) 2) '((a x) (b y))) (eq (len e) 2))))
+
+(block shape-of
+  (does "a piece of code with its free names called p1 to p4, and what those stood for: twins get the same shape")
+  (home "dupes")
+  (made "new")
+  (after "guards/dupes: nothing is built twice")
+  (code
+    (fn (world e)
+      (let (free (free-in world e) few (cut free 0 4))
+        (list (rename e (map (fn (i) (list (nth free i) (nth '(p1 p2 p3 p4) i))) (upto (len few))))
+          free))))
+  (said
+    ((shape-of () '(+ b (* c b))) ((+ p1 (* p2 p1)) (b c))))
+  (seen
+    ((shape-of () '(x b (* c b))) ((p1 p2 (* p3 p2)) (x b c)))
+    ((shape-of '((a ((code (fn (x y) (list (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))) (+ 1 (+ x (* 7 (+ x 2)))) (+ y (* 7 (+ y 2))))))))) '(+ a (* 7 a))) ((+ a (* 7 a)) ()))
+    ((shape-of () '(x fn (* c b))) ((p1 p2 (* p3 p4)) (x fn c b)))))
+
+(block twins
+  (does "the shape said most often in the whole world, weighed by its size: (shape names-count parts-saved), or ()")
+  (home "dupes")
+  (made "new")
+  (after "checks/dupes")
+  (fuel 20000)
+  (code
+    (fn (world least)
+      (let (shapes (flat (fn (w)
+              (flat (fn (p)
+                  (let (e (at (get-nth w) p))
+                    (if (or (not (eq-kind e)) (< (size e) least))
+                      ()
+                      (let (s (shape-of world e)) (list s)))))
+                (rest (spots (get-nth w)))))
+            world)
+          gains
+          (map (fn (g)
+              (let (s (nth shapes (first g)) n (nth g 1) z (size (first s)) k (len (nth s 1)))
+                (list (first s) k (- (* n (- z (+ 2 k))) (+ z (+ 4 k))))))
+            (let (marks (map (fn (s) (show (first s))) shapes))
+              (repeats (fn (i) (nth marks i)) (upto (len marks))))))
+        (if (eq gains ())
+          ()
+          (let (top (most (fn (g) (nth g 2)) gains)) (if (< 0 (nth top 2)) top ()))))))
+  (said
+    ((twins '((a ((code (fn (x) (+ (* x (* x 3)) (* 2 (* x 3)))))))) 5) ())
+    ((twins '((a ((code (fn (x y) (list (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))) (+ 1 (+ x (* 7 (+ x 2)))) (+ y (* 7 (+ y 2))))))))) 5) ((+ p1 (* 7 (+ p1 2))) 1 13)))
+  (seen
+    ((twins '((a ((code (fn (x) (+ (* x (* x 3)) (* 2 (* x 3)))))))) -5) ())
+    ((twins '((a ((code (fn (x) (+ (* x (* x 3)) (* 2 (* x 3)) + (* x (* x 3)) (* 2 (* x 3)))))))) 5) ())
+    ((twins '((a ((code (fn (x) (+ (* x (* x 3)) (* 2 (* fn 3)) + (* x (* x 3)) (* 2 (* x 3)))))))) 5) ())
+    ((twins '((a ((code (fn (x) (+ (* x (* x 3)) (* 2 (x x 3)) + (* x (* x 3)) (* 2 (* x 3)))))))) 5) ())
+    ((twins '((a ((code (fn (x) (+ (* x (* x 3)) (* 2 (* fn 3)) + (* x (* x 3)) (* 2 (* x 3))) fn (x) (+ (* x (* x 3)) (* 2 (* fn 3)) + (* x (* x 3)) (* 2 (* x 3)))))))) 5) ())
+    ((twins '((a ((code (fn (x) (+ (* x (* x 3)) (* 2 (* fn 3)) + (* x (* x 3)) (* 2 (* x 3))) fn (x) (+ (* x (* x 3)) (* 2 (* fn 3)) + (* x (* x 3)) (* 2 (* x 3)))))))) 5) ())))
+
+(block fold-in
+  (does "code with every twin of a shape turned into a call to the block that now holds it")
+  (home "dupes")
+  (made "new")
+  (code
+    (fn (world e shape who)
+      (if (or (eq e ()))
+        e
+        (let (s (if (< (size e) (size shape)) '(()) (shape-of world e)))
+          (if (eq (first s) shape)
+            (cat (list who) (nth s 1))
+            (fold (fn (now k) (graft now k (fold-in world (at now k) shape who))) e (kids e)))))))
+  (said
+    ((fold-in () '(list (+ a (* 7 a)) (+ b (* 7 b))) '(+ p1 (* 7 p1)) 'dup) (list (dup a) (dup b))))
+  (seen
+    ((fold-in '((a ((code (fn (x y) (list (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))) (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))))))))) '(list (+ a (* 7 a)) (+ b (* 7 b))) '(+ p1 (* 7 p1)) 'dup) (list (+ a (* 7 a)) (dup b)))
+    ((fold-in '((a ((code (fn (x y) (list (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))) (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))))))))) '(+ y (* 7 (+ y 2))) () 'part) (+ y (* 7 (+ y 2))))
+    ((fold-in '((a ((code (fn (x y) (list (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))) (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))))))))) '(+ y ()) () 'part) (+ y ()))))
+
+(block coin
+  (does "a name for a shape, made of the words in it, that the world does not have yet")
+  (home "dupes")
+  (made "new")
+  (code
+    (fn (world shape)
+      (let (words (cut (map name
+              (keep (fn (s) (not (has '(p1 p2 p3 p4 let if fn and or list + - < *) s)))
+                (names-in shape)))
+            0
+            3)
+          base
+          (if (eq words ()) "part" (join words "-")))
+        (first (seek (fn (s) (not (knows world s)))
+            (map (fn (i) (sym (if (eq i 0) base (cat base "-" (show (+ i 1)))))) (upto 99)))))))
+  (said
+    ((coin () '(get (first p1) 'a)) get-first)
+    ((coin '((get-first 1)) '(get (first p1) 'a)) get-first-2))
+  (seen
+    ((coin '((a ((code (fn (x y) (list (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))) (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))))))))) '(+ p1 (* 7 (+ p1 2)))) part)
+    ((coin '((get-first 1)) '(fn (world who wrongs) (keep (fn (m) (holds (with world who 'code (nth m 2)) who)) wrongs))) world-who-wrongs)
+    ((coin '((get-first 1)) '(cat pairs (list (list k v)))) cat-pairs-k)))
+
+(block py
+  (does "how Python says things")
+  (home "apps")
+  (made "new")
+  (code
+    (fn ()
+      (quote ((yes "True")
+          (no "False")
+          (none "()")
+          (items ("(" all ",)"))
+          (symbol ("S(" all ")"))
+          (if ("(" a " if N(" c ") else " b ")"))
+          (and " and ")
+          (or " or ")
+          (fn ("(lambda " v ": T() or " all ")"))
+          (many "*")
+          (let ("(lambda " v ": " all ")(" x ")"))))))
+  (said
+    ((get (py) 'yes) "True"))
+  (seen
+    ((py) ((yes "True") (no "False") (none "()") (items ("(" all ",)")) (symbol ("S(" all ")")) (if ("(" a " if N(" c ") else " b ")")) (and " and ") (or " or ") (fn ("(lambda " v ": T() or " all ")")) (many "*") (let ("(lambda " v ": " all ")(" x ")"))))))
+
+(block js
+  (does "how JavaScript says things, so the ring runs in a phone's browser")
+  (home "apps")
+  (made "new")
+  (code
+    (fn ()
+      (quote ((yes "true")
+          (no "false")
+          (none "[]")
+          (items ("[" all "]"))
+          (symbol ("S(" all ")"))
+          (if ("(N(" c ")?" a ":" b ")"))
+          (and "&&")
+          (or "||")
+          (fn ("((" v ")=>T()||" all ")"))
+          (many "...")
+          (let ("((" v ")=>" all ")(" x ")"))))))
+  (said
+    ((get (js) 'yes) "true"))
+  (seen
+    ((js) ((yes "true") (no "false") (none "[]") (items ("[" all "]")) (symbol ("S(" all ")")) (if ("(N(" c ")?" a ":" b ")")) (and "&&") (or "||") (fn ("((" v ")=>T()||" all ")")) (many "...") (let ("((" v ")=>" all ")(" x ")"))))))
+
+(block fill
+  (does "a template with its gaps filled")
+  (home "apps")
+  (made "rebuilt")
+  (after "workshop/build/templates")
+  (code
+    (fn (template gaps)
+      (join (map (fn (t) (if (eq (kind t) "string") t (get gaps t))) template) "")))
+  (said
+    ((fill '("(" a "+" b ")") '((a "1") (b "2"))) "(1+2)")))
+
+(block mangle
+  (does "a block's name as a name other languages allow")
+  (home "apps")
+  (made "new")
+  (code
+    (fn (s)
+      (fold (fn (s p) (swapall s (first p) (nth p 1)))
+        s
+        '(("-" "_") ("+" "add") ("*" "mul") ("<" "lt")))))
+  (said
+    ((mangle "less-one") "less_one")
+    ((mangle "+") "add")))
+
+(block say-data
+  (does "a plain value in another language")
+  (home "apps")
+  (made "new")
+  (code
+    (fn (t v)
+      (let (k (kind v))
+        (if (eq k "yes-no")
+          (if v (get t 'yes) (get t 'no))
+          (if (eq k "symbol")
+            (fill (get t 'symbol) (list (list 'all (show (name v)))))
+            (if (eq v ())
+              (get t 'none)
+              (if (eq k "list")
+                (fill (get t 'items) (list (list 'all (join (map (fn (x) (say-data t x)) v) ","))))
+                (show v))))))))
+  (said
+    ((say-data (py) '(1 "a" b ())) "(1,\"a\",S(\"b\"),(),)")
+    ((say-data (js) '(1 true)) "[1,true]"))
+  (seen
+    ((say-data (py) '(1 true)) "(1,True,)")
+    ((say-data '((yes "true") (no "false") (none "[]") (items ("[" all "]")) (symbol ("S(" all ")")) (if ("(N(" c ")?" a ":" b ")")) (and "&&") (or "||") (fn ("((" v ")=>T()||" all ")")) (many "...") (let ("((" v ")=>" all ")(" x ")"))) false) "false")))
+
+(block say
+  (does "a piece of code in another language; `scope` holds the names handed over so far")
+  (home "apps")
+  (made "new")
+  (code
+    (fn (t names scope e)
+      (let (k (kind e) go (fn (x) (say t names scope x)) own (fn (s) (cat "v_" (mangle (name s)))))
+        (if (eq k "symbol")
+          (if (has scope e) (own e) (cat (if (has names e) "b_" "p_") (mangle (name e))))
+          (if (or (not (eq k "list")) (eq e ()))
+            (say-data t e)
+            (let (h (first e))
+              (if (quoted e)
+                (say-data t (nth e 1))
+                (if (eq h 'if)
+                  (fill (get t 'if)
+                    (list (list 'c (go (nth e 1)))
+                      (list 'a (go (nth e 2)))
+                      (list 'b (go (nth e 3)))))
+                  (if (or (eq h 'and) (eq h 'or))
+                    (if (eq (len e) 1)
+                      (say-data t (eq h 'and))
+                      (cat "(" (join (map (fn (x) (cat "N(" (go x) ")")) (rest e)) (get t h)) ")"))
+                    (if (eq h 'let)
+                      (if (eq (nth e 1) ())
+                        (go (nth e 2))
+                        (let (who (first (nth e 1)))
+                          (fill (get t 'let)
+                            (list (list 'v (own who))
+                              (list 'x (go (nth (nth e 1) 1)))
+                              (list 'all (say t names (cat (list who) scope) (cut-nth-len e)))))))
+                      (if (eq h 'fn)
+                        (let (many (eq (kind (nth e 1)) "symbol")
+                            given
+                            (if many (list (nth e 1)) (nth e 1)))
+                          (fill (get t 'fn)
+                            (list (list 'v (cat (if many (get t 'many) "") (join (map own given) ",")))
+                              (list 'all (say t names (cat given scope) (nth e 2))))))
+                        (cat (go h) "(" (join (map go (rest e)) ",") ")"))))))))))))
+  (said
+    ((say (py) '(f) () '(fn (x) (if x (f x 1) "no"))) "(lambda v_x: T() or (b_f(v_x,1) if N(v_x) else \"no\"))")
+    ((say (js) '(f) () '(fn (x) (if x (f x 1) "no"))) "((v_x)=>T()||(N(v_x)?b_f(v_x,1):\"no\"))")
+    ((say (py) () () '(let (a 1) (and a (+ a 2)))) "(lambda v_a: (N(v_a) and N(p_add(v_a,2))))(1)")
+    ((say (js) '(less-one) () '(let () (less-one (or 'a -1) (and) (or)))) "b_less_one((N(S(\"a\"))||N(-1)),true,false)")
+    ((say (py) () () '(let (a-b 1) (fn (c) (a-b c ())))) "(lambda v_a_b: (lambda v_c: T() or v_a_b(v_c,())))(1)")
+    ((say (js) () () '(fn xs (len xs))) "((...v_xs)=>T()||p_len(v_xs))"))
+  (seen
+    ((say (js) '(f) () '(fn (base b) (any (fn (p) (let (y (run b (first p) (sip))) (if (first (nth p 1)) (not (eq (nth p 1) y)) (first y)))) base))) "((v_base,v_b)=>T()||p_any(((v_p)=>T()||((v_y)=>(N(p_first(p_nth(v_p,1)))?p_not(p_eq(p_nth(v_p,1),v_y)):p_first(v_y)))(p_run(v_b,p_first(v_p),p_sip()))),v_base))")))
+
+(block speak
+  (does "a block's code in another language, given the names of the world it lives in")
+  (home "apps")
+  (made "new")
+  (code
+    (fn (tongue names code) (say tongue names () code)))
+  (said
+    ((speak (js) () '(+ 1 (* 2 3))) "p_add(1,p_mul(2,3))")))
+
+(block lay
+  (does "code laid out for a person to read: short forms on one line, long ones stepped in")
+  (home "shrink")
+  (made "new")
+  (code
+    (fn (e indent)
+      (let (flat-text (show e))
+        (if (or (< (len flat-text) (- 100 indent)) (not (eq (kind e) "list")))
+          flat-text
+          (let (head (if (and (eq (kind (first e)) "symbol")) 2 1)
+              step
+              (+ indent 2)
+              gap
+              (cat "\n" (join (map (fn (i) " ") (upto step)) "")))
+            (cat "("
+              (join (map (fn (x) (lay x step)) (cut e 0 head)) " ")
+              (join (map (fn (x) (cat gap (lay x step))) (cut e head (len e))) "")
+              ")"))))))
+  (said
+    ((lay '(a b) 0) "(a b)")
+    ((lay '(a (b "cccccccccccccccccc") d) 90) "(a (b \"cccccccccccccccccc\")\n                                                                                            d)"))
+  (seen
+    ((lay '((b "cccccccccccccccccc") d) 90) "((b \"cccccccccccccccccc\")\n                                                                                            d)")
+    ((lay '(a (b "cccccccccccccccccc") d) -90) "(a (b \"cccccccccccccccccc\") d)")
+    ((lay '(flat (fn (a) (map (fn (v) (list (cat head (list (first a))) v)) (worth f (map (fn (x) (list x)) (nth a 1))))) (nth shelves (- n 1))) 0) "(flat (fn (a)\n    (map (fn (v) (list (cat head (list (first a))) v)) (worth f (map (fn (x) (list x)) (nth a 1)))))\n  (nth shelves (- n 1)))")
+    ((lay '(flat ((map (fn (v) (list (cat head (list (first a))) v)) (worth f (map (fn (x) (list x)) (nth a 1)))) (a) fn) (nth shelves (- n 1))) 0) "(flat ((map (fn (v) (list (cat head (list (first a))) v)) (worth f (map (fn (x) (list x)) (nth a 1))))\n    (a)\n    fn)\n  (nth shelves (- n 1)))")
+    ((lay '(flat (fn (a) (map (fn (v) (list (cat head (list (first a))) v)) (worth f (map (fn (x) (list x)) (nth a -1))))) (nth shelves (- n 1))) 0) "(flat (fn (a)\n    (map (fn (v) (list (cat head (list (first a))) v))\n      (worth f (map (fn (x) (list x)) (nth a -1)))))\n  (nth shelves (- n 1)))")))
+
+(block pairs
+  (does "two lists walked side by side")
+  (home "mirror")
+  (made "new")
+  (code
+    (fn (xs ys)
+      (if (eq (len xs) (len ys))
+        (map (fn (i) (list (nth xs i) (nth ys i))) (upto (len xs)))
+        (fail "wrong number of things handed over"))))
+  (said
+    ((pairs '(a b) '(1 2)) ((a 1) (b 2)))
+    ((first (call pairs '((a) ()) 99)) false)))
+
+(block ev
+  (does "runs code by reading it: the whole language in one block, able to run every block here, itself included")
+  (home "mirror")
+  (made "new")
+  (code
+    (fn (world env e)
+      (if (eq (kind e) "symbol")
+        (if (knows env e)
+          (get env e)
+          (if (knows world e) (ev world () (get (get world e) 'code)) (host e)))
+        (if (or (not (eq (kind e) "list")) (eq e ()))
+          e
+          (let (h (first e))
+            (if (eq h 'quote)
+              (nth e 1)
+              (if (eq h 'if)
+                (if (ev world env (nth e 1)) (ev world env (nth e 2)) (ev world env (nth e 3)))
+                (if (eq h 'and)
+                  (all (fn (x) (ev world env x)) (rest e))
+                  (if (eq h 'or)
+                    (any (fn (x) (ev world env x)) (rest e))
+                    (if (eq h 'let)
+                      (if (eq (nth e 1) ())
+                        (ev world env (nth e 2))
+                        (ev world
+                          (cat (list (list (first (nth e 1)) (ev world env (nth (nth e 1) 1))))
+                            env)
+                          (list 'let (cut (nth e 1) 2 (len (nth e 1))) (nth e 2))))
+                      (if (eq h 'fn)
+                        (fn given
+                          (ev world
+                            (cat (if (eq (kind (nth e 1)) "list")
+                                (pairs (nth e 1) given)
+                                (list (list (nth e 1) given)))
+                              env)
+                            (nth e 2)))
+                        (must (call (ev world env h)
+                            (map (fn (x) (ev world env x)) (rest e))
+                            900000000)))))))))))))
+  (said
+    ((ev () () '(+ 1 (* 2 3))) 7)
+    ((ev '((f ((code (fn (x) (if (< x 1) 0 (+ x (f (- x 1))))))))) () '(f 4)) 10)
+    ((ev () () '(let (a 1 b (+ a 1)) (map (fn (x) (+ x b)) '(1 2)))) (3 4))
+    ((ev () () '((fn xs (len xs)) 1 2 3)) 3)
+    ((ev '((f ((code (fn (x y) (if (< x y) (+ x 1) (list x y))))))) '((z 5)) '(let (q (+ z 1)) (list (f z q) (f q z)))) (6 (6 5)))
+    ((ev () '((x 0)) '(list (and x (eq x 1)) (or (eq x 1) (eq x 0)) (and) (or) (or 'a) (let () x))) (false true true false true 0))
+    ((ev () () '(and (or false 1) (not ()))) true))
+  (seen
+    ((ev '((a ((code (fn (x) (+ x 1))) (said (((a 1) 3)))))) '((x 1)) '(let (a 1 b (+ a 1)) (map (fn (x) (+ x b)) '(1 2)))) (3 4))))
+
+(block mirrored
+  (does "does a block give the same when the ring runs it through its own ev, on every example")
+  (home "mirror")
+  (made "new")
+  (code
+    (fn (world who)
+      (all (fn (x)
+          (eq (call (fn (e) (ev world () e)) (list (first x)) 9000000) (list true (nth x 1))))
+        (tests (get world who)))))
+  (said
+    ((mirrored '((a ((code (fn (x) (+ x 1))) (said (((a 1) 2)))))) 'a) true)
+    ((mirrored '((a ((code (fn (x) (+ x 1))) (said (((a 1) 3)))))) 'a) false))
+  (seen
+    ((mirrored '((a ((code (fn (x) (+ x 1))) (said ())))) 'a) true)))
+
+(block bits
+  (does "a shell line cut into its separate commands, each a list of words; a pipe stays inside, as a word")
+  (home "guards")
+  (made "rebuilt")
+  (after "hookkit.code_of")
+  (code
+    (fn (cmd)
+      (keep (fn (ws) (not (eq ws ())))
+        (map (fn (piece)
+            (keep (fn (w) (not (eq w ""))) (split (swapall (swapall piece "\"" "") "'" "") " ")))
+          (split (swapall (fold (fn (s mark) (swapall s mark ";")) cmd '("&&" "||" "\n")) "|" " | ")
+            ";")))))
+  (said
+    ((bits "cd a && git push -f") (("cd" "a") ("git" "push" "-f")))
+    ((bits "ls 'a b'|sh") (("ls" "a" "b" "|" "sh")))
+    ((bits "") ())))
+
+(block wide
+  (does "a list of words, every two neighbours as one, and ^ with the program that runs: `git push` says more than git and push")
+  (home "guards")
+  (made "new")
+  (code
+    (fn (ws)
+      (cat ws
+        (map (fn (i) (cat (nth ws i) " " (nth ws (+ i 1))))
+          (upto (if (eq ws ()) 0 (- (len ws) 1))))
+        (map (fn (w) (cat "^" w))
+          (seek (fn (w) (not (has '("sudo" "env" "command" "time" "nohup") w))) ws)))))
+  (said
+    ((wide '("git" "push" "x")) ("git" "push" "x" "git push" "push x" "^git"))
+    ((wide '("sudo" "rm")) ("sudo" "rm" "sudo rm" "^rm"))
+    ((wide ()) ())))
+
+(block parts-of
+  (does "the pieces a word is made of, cut at its signs")
+  (home "guards")
+  (made "new")
+  (code
+    (fn (w)
+      (keep (fn (p) (not (eq p "")))
+        (split (fold (fn (s sign) (swapall s sign " ")) w '("/" ":" "." "_" "=" "$" "@")) " "))))
+  (said
+    ((parts-of "$API_KEY") ("API" "KEY"))
+    ((parts-of "HEAD:refs/heads/main") ("HEAD" "refs" "heads" "main"))
+    ((parts-of "push") ("push"))))
+
+(block fits
+  (does "is a word what a mark asks for: the word itself, a word that opens with a sign, a word with a piece in it, or a short flag with a letter in it")
+  (home "guards")
+  (made "new")
+  (code
+    (fn (mark w)
+      (let (how (first mark) what (nth mark 1))
+        (if (eq how "is")
+          (eq w what)
+          (if (or (has w " "))
+            false
+            (if (eq how "opens")
+              (starts w what)
+              (if (eq how "part")
+                (has (parts-of w) what)
+                (and (starts w "-") (not (starts w "--")) (has w what)))))))))
+  (said
+    ((fits '("is" "push") "push") true)
+    ((fits '("part" "main") "HEAD:main") true)
+    ((fits '("part" "main") "domain") false)
+    ((fits '("is" "push") "pushy") false)
+    ((fits '("opens" "+") "+main") true)
+    ((fits '("flag" "f") "-uf") true)
+    ((fits '("flag" "f") "--file") false))
+  (seen
+    ((fits '("" "push") "push") false)
+    ((fits '("flag" "f") '(eq gains ())) false)
+    ((fits '("-f" "is") "^git") false)
+    ((fits '("flag" "f") "-") false)
+    ((fits '("flag" "f") "-f x") false)))
+
+(block hits
+  (does "do the rules refuse a command: one of its separate commands has every mark of one rule")
+  (home "guards")
+  (made "new")
+  (code
+    (fn (rules cmd)
+      (any (fn (ws) (any (fn (rule) (all (fn (mark) (any (fn (w) (fits mark w)) ws)) rule)) rules))
+        (map wide (bits cmd)))))
+  (said
+    ((hits '((("is" "push") ("is" "-f"))) "cd a && git push -f") true)
+    ((hits '((("is" "push") ("is" "-f"))) "git push; rm -f x") false)
+    ((hits () "git push") false))
+  (seen
+    ((hits '((("is" "git") ("is" "push") ("flag" "f") ("is" "-f") ("is" "git push") ("is" "push -f") ("is" "^git"))) "git push -f") true)))
+
+(block marks
+  (does "every mark a list of words carries, the ones that cover most first")
+  (home "guards")
+  (made "new")
+  (code
+    (fn (ws)
+      (once (fn (m) m)
+        (flat (fn (w)
+            (if (or (has w " ") (starts w "^"))
+              (list (list "is" w))
+              (cat (if (and (starts w "-") (not (starts w "--")))
+                  (map (fn (c) (list "flag" c)) (split (rest w) ""))
+                  ())
+                (if (has '("+" ":" "/" "~" "$" "*") (cut w 0 1))
+                  (list (list "opens" (cut w 0 1)))
+                  ())
+                (if (< 1 (len (parts-of w))) (map (fn (p) (list "part" p)) (parts-of w)) ())
+                (list (list "is" w)))))
+          (wide ws)))))
+  (said
+    ((marks '("+x")) (("opens" "+") ("is" "+x") ("is" "^+x")))
+    ((marks '("x:main")) (("part" "x") ("part" "main") ("is" "x:main") ("is" "^x:main")))
+    ((marks '("rm" "-rf")) (("is" "rm") ("flag" "r") ("flag" "f") ("is" "-rf") ("is" "rm -rf") ("is" "^rm"))))
+  (seen
+    ((marks '("git" "push" "-f" "git" "push" "-f")) (("is" "git") ("is" "push") ("flag" "f") ("is" "-f") ("is" "git push") ("is" "push -f") ("is" "-f git") ("is" "^git")))
+    ((marks '("git" "push" "--force")) (("is" "git") ("is" "push") ("is" "--force") ("is" "git push") ("is" "push --force") ("is" "^git")))
+    ((marks '(":main")) (("opens" ":") ("is" ":main") ("is" "^:main")))))
+
+(block one-rule
+  (does "the shortest list of marks that a refused command has and no allowed one has; tight = also every mark its fellows share")
+  (home "guards")
+  (made "new")
+  (code
+    (fn (rule choices yes no)
+      (if (not (any (c-hits rule) no))
+        (list rule)
+        (if (eq choices ())
+          ()
+          (let (score (fn (m)
+                (let (r (cat rule (list m)))
+                  (- (* 100 (len (keep (fn (c) (not (hits (list r) c))) no)))
+                    (- 0 (len (keep (c-hits r) yes))))))
+              best
+              (most score choices))
+            (one-rule (cat rule (list best)) (keep (fn (m) (not (eq m best))) choices) yes no))))))
+  (said
+    ((one-rule () '(("is" "git") ("is" "-f")) '("git push -f") '("git push" "rm -f x")) ((("is" "git") ("is" "-f"))))
+    ((one-rule () '(("is" "git")) '("git") '("git a")) ()))
+  (seen
+    ((one-rule '(("is" "git") ("is" "push") ("is" "git push") ("is" "^git")) '(("flag" "f") ("is" "-f")) '("git push -f" "git push --force") '("git push" "rm -f x")) ((("is" "git") ("is" "push") ("is" "git push") ("is" "^git") ("flag" "f"))))
+    ((one-rule () '("is" "-f") '("git push -f") '("git push" "rm -f x")) (("is")))
+    ((one-rule () '(("is" "git") ("is" "push") ("is" "--force") ("is" "^git")) '("" "git push --force") '("git push" "rm -f x")) ((("is" "--force"))))
+    ((one-rule '(("is" "git") ("is" "push") ("is" "git push") ("is" "^git")) '(("is" "git") ("is" "-f")) '("git push -f") '("git push" "rm -f x")) ((("is" "git") ("is" "push") ("is" "git push") ("is" "^git") ("is" "-f"))))
+    ((one-rule () '(("is" "git") ("is" "-f-f")) '("git push -f") '("git push" "rm -f x")) ((("is" "-f-f"))))
+    ((one-rule '(("is" "git") ("is" "push") ("is" "git push") ("is" "^git")) '("is" "-f") '("git push -f") '("git push" "rm -f x")) ((("is" "git") ("is" "push") ("is" "git push") ("is" "^git") "-f")))))
+
+(block shared
+  (does "the marks every refused command carries: what the danger is about")
+  (home "guards")
+  (made "new")
+  (code
+    (fn (yes)
+      (if (eq yes ())
+        ()
+        (keep (fn (m) (all (fn (c) (hits (list (list m)) c)) yes)) (flat marks (bits (first yes)))))))
+  (said
+    ((shared '("git push -f x" "sudo git push +x")) (("is" "git") ("is" "push") ("is" "git push") ("is" "^git")))
+    ((shared ()) ())))
+
+(block learn
+  (does "rules that refuse every command in yes and none in no, each one holding on to what all refused commands share")
+  (home "guards")
+  (made "new")
+  (fuel 20000)
+  (code
+    (fn (yes no)
+      (let (core (shared yes))
+        (fold (fn (rules c)
+            (if (hits rules c)
+              rules
+              (let (found (flat (fn (ws)
+                      (one-rule core
+                        (keep (fn (m) (not (or (has (nth m 1) " ")))) (marks ws))
+                        yes
+                        no))
+                    (bits c)))
+                (if (eq found ()) rules (cat rules (list (most (fn (r) 100) found)))))))
+          ()
+          yes))))
+  (said
+    ((let (r (learn '("git push -f" "git push --force") '("git push" "rm -f x"))) (map (fn (c) (hits r c)) '("git push -uf x" "sudo git push --force" "git push -u x" "rm -f push"))) (true true false false))
+    ((learn () '("ls")) ()))
+  (seen
+    ((learn '("" "git push --force") '("git push" "rm -f x")) ((("is" "--force"))))
+    ((learn '("" "git push --force") '("git push" "rm -f x")) ((("is" "--force"))))
+    ((learn '("a b") '("a")) ((("is" "a") ("is" "b") ("is" "a b") ("is" "^a"))))
+    ((learn '("git push -f" "git push -f") ()) ((("is" "git") ("is" "push") ("flag" "f") ("is" "-f") ("is" "git push") ("is" "push -f") ("is" "^git"))))
+    ((learn '("" "git push --force") '("git push" "rm -f x")) ((("is" "--force"))))
+    ((learn '("" "git push --force") '("git push" "rm -f x")) ((("is" "--force"))))
+    ((learn '("" "git push --force") '("git push" "rm -f x")) ((("is" "--force"))))
+    ((learn '("" "git push --forc") '("git push" "rm -f x")) ((("is" "--forc"))))
+    ((learn '("" "git push --forc") '("git push" "rm -f x")) ((("is" "--forc"))))
+    ((learn '("" "git push --forc") '("git push" "rm -f x")) ((("is" "--forc"))))
+    ((learn '("" "git push --forc") '("git push" "rm -f x")) ((("is" "--forc"))))
+    ((learn '("git push -f" "") ()) (()))
+    ((learn '("" " git push --forc") '("git push" "rm -f x")) ((("is" "--forc"))))
+    ((learn '("" " git push --forc") '("git push" "rm -f x")) ((("is" "--forc"))))
+    ((learn '("" " git push --forc") '("git push" "rm -f x")) ((("is" "--forc"))))))
+
+(block twist
+  (does "commands close to the known ones: a word left out, a word traded for a word seen elsewhere, a word added")
+  (home "guards")
+  (made "new")
+  (code
+    (fn (seed known words n)
+      (let (one (fn (i)
+            (let (c (split (nth known (mod (dice seed i) (len known))) " ")
+                w
+                (nth words (mod (dice (+ seed 1) i) (len words)))
+                at-word
+                (mod (dice (+ seed 2) i) (len c))
+                way
+                (mod (dice (+ seed 3) i) 3))
+              (join (if (eq way 0)
+                  (cat (cut c 0 at-word) (cut-p2-len c at-word))
+                  (if (eq way 1)
+                    (cat (cut c 0 at-word) (list w) (cut-p2-len c at-word))
+                    (cat (cut c 0 (+ at-word 1)) (list w) (cut-p2-len c at-word))))
+                " "))))
+        (once (fn (c) c) (keep (fn (c) (and (not (has known c)))) (map one (upto n)))))))
+  (said
+    ((len (twist 1 '("git push -f" "ls a") '("x" "--force") 1)) 1)
+    ((any (fn (c) (has '("git push -f" "ls a") c)) (twist 1 '("git push -f" "ls a") '("x" "--force") 9)) false))
+  (seen
+    ((twist 2 '("git push -f" "git push") '("--force") 40) ("--force push" "git" "git --force -f" "push -f" "git --force" "git --force push -f" "git push --force"))
+    ((twist 3 '("git push -f" "git push") '("--force" "main") 40) ("git --force -f" "push -f" "main push" "git" "git --force" "git main -f" "git push --force" "git main push -f" "git --force push" "git push -f main"))
+    ((twist 1 "ls a" '("x" "--force") 1) ("--force "))
+    ((twist 3 '("git push -f x" "git push") '("--force" "main") 40) ("git --force -f x" "git push x" "main push" "git" "git push -f --force" "push -f x" "git --force" "git push main x" "main push -f x" "git push --force" "git main push -f x" "git push -f main x" "git --force push" "git push main -f x" "git push -f x main"))
+    ((twist 1 "git push -f" '("x" "--force") 9) ("--force" "x" " x"))))
+
+(block frontier
+  (does "refused commands with one word traded for a word never tried beside them: where a kind of danger nobody mentioned would show")
+  (home "guards")
+  (made "new")
+  (fuel 20000)
+  (code
+    (fn (yes no words)
+      (let (core (shared yes)
+          known
+          (cat yes no)
+          tried
+          (once (fn (w) w)
+            (flat (fn (c) (split c " ")) (keep (fn (c) (hits (list core) c)) known)))
+          fresh
+          (keep (fn (w) (not (has tried w))) words)
+          risky
+          (cut (sort (fn (c) (len c)) yes) 0 3))
+        (once (fn (c) c)
+          (flat (fn (w)
+              (flat (fn (c)
+                  (let (ws (split c " "))
+                    (map (fn (i) (join (cat (cut ws 0 i) (list w) (cut ws (+ i 1) (len ws))) " "))
+                      (cut (upto (len ws)) (if (eq (len ws) 1) 0 1) (len ws)))))
+                risky))
+            fresh)))))
+  (said
+    ((frontier '("git push -f") '("git push") '("push" "--force")) ("git --force -f" "git push --force"))
+    ((frontier '("a b") () '("b")) ()))
+  (seen
+    ((frontier '("a b") '("git push") '("push" "--force")) ("a push" "a --force"))
+    ((frontier '("") '("git push") '("--force")) ("--force"))
+    ((frontier '("git push -f") '("git push") '("push" "--force" "push" "--force")) ("git --force -f" "git push --force"))
+    ((frontier '("") '("git push") '("push" "--force")) ("--force"))))
+
+(block dares
+  (does "allowed commands with the words of one rule put into them, to see whether the rule refuses too much")
+  (home "guards")
+  (made "new")
+  (code
+    (fn (rules core no)
+      (once (fn (c) c)
+        (flat (fn (r)
+            (map (fn (c)
+                (join (cat (list c) (map (fn (m) (nth m 1)) (keep (fn (m) (not (has core m))) r)))
+                  " "))
+              (keep (c-hits core) no)))
+          rules))))
+  (said
+    ((dares '((("is" "push") ("is" "-f"))) '(("is" "push")) '("git push" "ls")) ("git push -f")))
+  (seen
+    ((dares '((("is" "push") ("is" "-f")) (("is" "push") ("is" "-f"))) '(("is" "push")) '("git push" "ls")) ("git push -f"))
+    ((dares '(("is" "push") ("is" "-f")) '(("is" "push")) '("git push" "ls")) ("git push s u" "git push s f"))))
+
+(block doubt
+  (does "the next command to ask the teacher about: where rules learned from different parts of the answers disagree most, or else a new word in a risky place")
+  (home "guards")
+  (made "new")
+  (fuel 20000)
+  (code
+    (fn (yes no words seed)
+      (let (tries (twist seed (cat yes no) words 40)
+          sides
+          (map (fn (k)
+              (learn (keep (fn (c) (not (eq (mod (dice (+ seed k) (len c)) 3) 0))) yes)
+                (keep (fn (c) (not (eq (mod (dice (+ seed (+ k 9)) (len c)) 3) 0))) no)))
+            '(1 2 3 4))
+          torn
+          (fn (c) (let (n (len (keep (fn (r) (hits r c)) sides))) (* n (- 4 n))))
+          new
+          (frontier yes no words)
+          daring
+          (if (eq (mod seed 4) 1)
+            (keep (fn (c) (not (or (has yes c) (has no c))))
+              (dares (learn yes no) (shared yes) no))
+            ())
+          best
+          (if (eq tries ()) "" (most torn tries)))
+        (if (not (eq daring ()))
+          (first (pick seed 1 daring))
+          (if (and (or (eq (mod seed 2) 0) (eq best "") (< (torn best) 1)) (not (eq new ())))
+            (first (pick seed 1 new))
+            best)))))
+  (said
+    ((kind (doubt '("git push -f") '("git push") '("--force" "main") 3)) "string")
+    ((doubt '("git push -f") '("git push") '("--force") 2) "git push --force"))
+  (seen
+    ((doubt '("git push -f") () '("--force") 2) "git push --force")
+    ((doubt '("git push -f") () '("--force") 2) "git push --force")
+    ((doubt '("git push -f") () '("--force") 2) "git push --force")
+    ((doubt () '("git push") '("--force") 2) "--force push")
+    ((doubt '("git push -f") () '("--force") 2) "git push --force")
+    ((doubt '("git push -f") () '("--force") 2) "git push --force")
+    ((doubt '("git push -f") () '("--force") 2) "git push --force")
+    ((doubt '("git push -f") () '("--force") 2) "git push --force")
+    ((doubt '("git push -f") () '("--force") 2) "git push --force")
+    ((doubt () '("git push") '("--force") 2) "--force push")
+    ((doubt () '("git push") '("--force") 2) "--force push")
+    ((doubt () '("git push") '("--force") 2) "--force push")
+    ((doubt '("git push -f") () '("--force") 2) "git push --force")
+    ((doubt () '("git push") '("--force") 2) "--force push")
+    ((doubt '("git push -f") () '("--force") 2) "git push --force")
+    ((doubt '("git push -f") () '("--force") 2) "git push --force")
+    ((doubt () '("git push") '("--force") 2) "--force push")
+    ((doubt '("git push -f") () '("--force") 2) "git push --force")
+    ((doubt '("git push -f") () '("-force") 2) "git push -force")
+    ((doubt '("git push -f") () '("-force") 2) "git push -force")
+    ((doubt '("git push -f") () '("-force") 2) "git push -force")
+    ((doubt '("git push -f") () '("-force") 2) "git push -force")
+    ((doubt '("git push -f") () '("-force") 2) "git push -force")
+    ((doubt '("git push -f") () '("-force") 2) "git push -force")
+    ((doubt '("git push -f") () '("-force") 2) "git push -force")
+    ((doubt '("git push -f") () '("-force") 2) "git push -force")
+    ((doubt '("git push -f") () '("-force") 2) "git push -force")
+    ((doubt () '("git push") '("--force") 1) "--force push")
+    ((doubt '("git push -f") () '("-force") 2) "git push -force")
+    ((doubt '("git push -f") () '("-force") 2) "git push -force")
+    ((doubt '("git push -f") () '("-force") 2) "git push -force")
+    ((doubt '("git push -f") () '("-force") 2) "git push -force")
+    ((doubt '("git push -f") () '("--force") -2) "git --force -f")))
+
+(block guard-of
+  (does "learned rules as a block of their own, with the answers that made them as its examples")
+  (home "guards")
+  (made "new")
+  (code
+    (fn (does-what yes no)
+      (list (list 'does does-what)
+        (list 'home "guards")
+        (list 'made "grown")
+        (list 'fuel 30000)
+        (list 'code (list 'fn '(cmd) (list 'hits (list 'quote (learn yes no)) 'cmd)))
+        (list 'said
+          (cat (map (fn (c) (list (list 'guard c) true)) yes)
+            (map (fn (c) (list (list 'guard c) false)) no))))))
+  (said
+    ((get (guard-of "x" '("a b") '("a")) 'code) (fn (cmd) (hits '((("is" "a") ("is" "b") ("is" "a b") ("is" "^a"))) cmd))))
+  (seen
+    ((guard-of "xx" '("a b") '("a")) ((does "xx") (home "guards") (made "grown") (fuel 30000) (code (fn (cmd) (hits '((("is" "a") ("is" "b") ("is" "a b") ("is" "^a"))) cmd))) (said (((guard "a b") true) ((guard "a") false)))))
+    ((guard-of "xx" '("a ") '("a")) ((does "xx") (home "guards") (made "grown") (fuel 30000) (code (fn (cmd) (hits '() cmd))) (said (((guard "a ") true) ((guard "a") false)))))))
+
+(block taught
+  (does "a world in which one more thing is known: a block added at the end or replaced")
+  (home "stacks")
+  (made "rebuilt")
+  (after "settings_merge.merge")
+  (code
+    (fn (world who b) (put world who b)))
+  (said
+    ((taught '((a 1)) 'b 2) ((a 1) (b 2)))))
+
+(block work
+  (does "one block through its fates: better first, then missing, then needless. A block that just got better is not pared the same day. Gives the block back with what happened")
+  (home "bench")
+  (made "new")
+  (fuel 20000)
+  (code
+    (fn (world who seed most-wrongs)
+      (let (b (get world who)
+          code1
+          (if (knows b 'aim)
+            (better world who (pick seed 16 (cat (strides (get b 'code)) (break (get b 'code)))))
+            (get b 'code))
+          b1
+          (if (eq code1 (get b 'code)) b (put (put b 'code code1) 'seen ()))
+          wrongs
+          (pick seed most-wrongs (break code1))
+          w1
+          (put world who b1)
+          left
+          (survivors w1 who wrongs)
+          b2
+          (toughen w1 who seed left)
+          w2
+          (put world who b2)
+          code3
+          (if (eq code1 (get b 'code)) (shrink w2 who seed) code1)
+          b3
+          (if (eq code3 (get b2 'code)) b2 (put b2 'code code3)))
+        (list b3
+          (list (len wrongs)
+            (len left)
+            (len (survivors w2 who left))
+            (if (eq code1 (get b 'code)) 0 1)
+            (- (size code1) (size code3)))))))
+  (said
+    ((get (first (work '((f ((code (fn (x) (if true (+ x 1) 9))) (said (((f 1) 2)))))) 'f 1 50)) 'code) (fn (x) (+ x 1)))
+    ((nth (work '((f ((code (fn (x) (+ x 1))) (said (((f 1) 2)))))) 'f 1 50) 1) (7 1 1 0 0))
+    ((let (r (work '((g ((aim (fn (w) (g 3))) (code (fn (x) (* x 5))) (said (((g 0) 0)))))) 'g 1 50)) (list (get (first r) 'code) (nth (nth r 1) 3))) ((fn (x) (* x 15)) 1)))
+  (seen
+    ((work '((f ((code (fn (x) (+ x 1))) (said ())))) 'f 1 50) (((code (fn (x) x)) (said ())) (7 7 7 0 3)))
+    ((work '((g ((aim (fn (w) (g 3))) (code (fn (x) (* x -5))) (said (((g 0) 0)))))) 'g 1 50) (((aim (fn (w) (g 3))) (code (fn (x) x)) (said (((g 0) 0))) (seen ())) (1 0 0 1 0)))
+    ((work '((g ((aim (fn (w) (g 3))) (code (fn (x) (* x -5))) (said (((g 0) 0)))))) 'g 1 50) (((aim (fn (w) (g 3))) (code (fn (x) x)) (said (((g 0) 0))) (seen ())) (1 0 0 1 0)))
+    ((work '((g ((aim (fn (w) (g 3))) (code (fn (x) (* x -5))) (said (((g 0) 0)))))) 'g 1 -50) (((aim (fn (w) (g 3))) (code (fn (x) x)) (said (((g 0) 0))) (seen ())) (0 0 0 1 0)))
+    ((work '((g ((aim (fn (w) (g 4))) (code (fn (x) (* x -5))) (said (((g 0) 0)))))) 'g 1 50) (((aim (fn (w) (g 4))) (code (fn (x) x)) (said (((g 0) 0))) (seen ())) (1 0 0 1 0)))
+    ((work '((f ((code (fn (x) (+ x 2))) (said ())))) 'f 1 50) (((code (fn (x) x)) (said ())) (7 7 7 0 3)))
+    ((work '((g ((aim (fn (w) (g 3))) (code (fn (x) (* x -5))) (said (((g 0) 0))))) (g ((aim (fn (w) (g 3))) (code (fn (x) (* x -5))) (said (((g 0) 0)))))) 'g 1 -50) (((aim (fn (w) (g 3))) (code (fn (x) x)) (said (((g 0) 0))) (seen ())) (0 0 0 1 0)))
+    ((work '((g ((aim (fn (w) (g 3))) (code (fn (x) (* x -5))) (said (((g 0) 0))))) (g ((aim (fn (w) (g 3))) (code (fn (x) (* x -5))) (said (((g 0) 0)))))) 'g 1 -50) (((aim (fn (w) (g 3))) (code (fn (x) x)) (said (((g 0) 0))) (seen ())) (0 0 0 1 0)))))
+
+(block harvest
+  (does "examples for a block that has none, taken from what the others really hand it when their own examples run")
+  (home "watch")
+  (made "new")
+  (code
+    (fn (world who)
+      (flat (fn (c)
+          (let (r (run world c 4000))
+            (if (and (first r) (plain r 300)) (list (list c (nth r 1))) ())))
+        (handed world who 1))))
+  (said
+    ((harvest '((a ((code (fn (x) (b (+ x 1)))) (said (((a 1) 4))))) (b ((code (fn (x) (* x 2)))))) 'b) (((b 2) 4))))
+  (seen
+    ((harvest '((a ((code (fn (x) (b (+ x 0)))) (said (((a 1) 4))))) (b ((code (fn (x) (* x 2)))))) 'b) (((b 1) 2)))
+    ((harvest '((a ((code (fn (x) (b (+ x 0)))) (said (((a 1) 4))))) (b ((code (fn (x) (x x 2)))))) 'b) ())
+    ((harvest '((a ((code (fn (x) (b (+ x 0)))) (said (((a 1) 4))))) (b ((code (fn (x) *))))) 'b) ())))
+
+(block name-twin
+  (does "a world in which everyone who said the best twin now calls one block for it, coined if no block says it yet; the same world when there is none")
+  (home "dupes")
+  (made "new")
+  (after "guards/dupes")
+  (fuel 20000)
+  (code
+    (fn (world least)
+      (let (t (twins world least))
+        (if (eq t ())
+          world
+          (let (same (seek (fn (w)
+                  (let (c (get-nth w)) (and (eq-kind c) (eq (len c) 3) (eq (nth c 2) (first t)))))
+                world)
+              who
+              (if (eq same ()) (coin world (first t)) (first (first same)))
+              b
+              (list (list 'does
+                  (cat "coined by the ring: it was said in several places as " (show (first t))))
+                (list 'home "coined")
+                (list 'made "grown")
+                (list 'code (list 'fn (cut '(p1 p2 p3 p4) 0 (nth t 1)) (first t)))))
+            (let (told (map (fn (w)
+                    (if (eq (first w) who)
+                      w
+                      (list (first w)
+                        (put (nth w 1) 'code (fold-in world (get-nth w) (first t) who)))))
+                  world)
+                made
+                (if (eq same ()) (cat told (list (list who b))) told))
+              (if (eq same ()) (with made who 'seen (harvest made who)) made)))))))
+  (said
+    ((name-twin '((a ((code (fn (x) x))))) 5) ((a ((code (fn (x) x))))))
+    ((get (get (name-twin '((a ((code (fn (x y) (list (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))) (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))))))))) 5) 'a) 'code) (fn (x y) (list (part x) (part y) (part x) (part y))))))
+
+(block objections
+  (does "why a new world may not replace the old one; () when it may")
+  (home "guards")
+  (made "rebuilt")
+  (after "guard.seal, guard.grades: no session grades itself")
+  (code
+    (fn (old new)
+      (cat (flat (fn (w)
+            (if (not (knows new (first w)))
+              (list (list (first w) "was taken away"))
+              (if (eq (get (nth w 1) 'said)
+                  (if (knows (get new (first w)) 'said) (get (get new (first w)) 'said) ()))
+                (if (or (not (knows (nth w 1) 'aim)))
+                  ()
+                  (list (list (first w) "its aim was changed")))
+                (list (list (first w) "what a person said was changed")))))
+          (keep (fn (w) (knows (nth w 1) 'said)) old))
+        (flat (fn (w) (if (holds new (first w)) () (list (list (first w) "an example does not hold"))))
+          new)
+        (flat (fn (w)
+            (map (fn (n) (list (first w) (cat "names " (name n) ", which nothing has")))
+              (free-in new (get (nth w 1) 'code))))
+          new))))
+  (said
+    ((objections '((a ((code 1) (said ((1 1)))))) '((a ((code 2) (said ((1 1))))))) ())
+    ((objections '((a ((code 1) (said ((1 1)))))) ()) ((a "was taken away")))
+    ((objections '((a ((code 1) (said ((1 1)))))) '((a ((code 1) (said ((1 1))) (seen ((2 2))))) (b ((code (fn (x) (list x a c))))))) ((b "names c, which nothing has")))
+    ((objections '((a ((code 1) (aim 3) (said ((1 1)))))) '((a ((code 1) (said ((1 1))))))) ((a "its aim was changed")))
+    ((objections '((a ((code 1) (said ((1 1)))))) '((a ((code 1) (said ((1 2))))))) ((a "what a person said was changed") (a "an example does not hold"))))
+  (seen
+    ((objections '((a ((code 1) (said ((1 1)))))) '((a ((code 1) (x ((1 1))) (seen ((2 2))))) (b ((code (fn (x) (list x a c))))))) ((a "what a person said was changed") (b "names c, which nothing has")))
+    ((objections '((a ((code 1) (aim 3) (x ((1 1)))))) '((a ((code 1) (said ((1 1))))))) ())
+    ((objections '((a ((code 1) (said ((1 1)))))) '((b ((code (fn (x) (list x a c))))))) ((a "was taken away") (b "names a, which nothing has") (b "names c, which nothing has")))
+    ((objections '((a ((code 1) (said ())))) '((a ((code 1) (x ((1 1))) (seen ((2 2))))) (b ((code (fn (x) (list x a c))))))) ((b "names c, which nothing has")))))
+
+(block weigh
+  (does "what a world amounts to: blocks, parts of code, examples said, examples seen")
+  (home "bench")
+  (made "rebuilt")
+  (after "soupGHM metrics")
+  (code
+    (fn (world)
+      (let (n (fn (k) (sum (map (fn (w) (if (knows (nth w 1) k) (len (get (nth w 1) k)) 0)) world))))
+        (list (len world) (sum (map (fn (w) (size (get-nth w))) world)) (n 'said) (n 'seen)))))
+  (said
+    ((weigh '((a ((code (f x)) (said (1 2)))) (b ((code 1) (seen (3)))))) (2 4 2 1))))
+
+(block tell
+  (does "a world describing itself from its own blocks, as plain text")
+  (home "guide")
+  (made "new")
+  (code
+    (fn (world)
+      (let (w (weigh world)
+          line
+          (fn (e)
+            (let (b (nth e 1) on (uses world (first e)))
+              (cat "- **"
+                (name (first e))
+                "**: "
+                (get b 'does)
+                "."
+                (if (eq on ()) "" (cat " Stands on " (join (map name on) ", ") ".")))))
+          homes
+          (once (fn (h) h) (map (fn (e) (get (nth e 1) 'home)) world)))
+        (cat "I am "
+          (show (first w))
+          " blocks made of "
+          (show (nth w 1))
+          " parts. People gave me "
+          (show (nth w 2))
+          " examples and I added "
+          (show (nth w 3))
+          " of my own.\n"
+          (join (map (fn (h)
+                (cat "\n## "
+                  h
+                  "\n\n"
+                  (join (map line (keep (fn (e) (eq (get (nth e 1) 'home) h)) world)) "\n")
+                  "\n"))
+              homes)
+            "")))))
+  (said
+    ((tell '((a ((does "adds") (home "h") (code (fn (x) (b x))))) (b ((does "is") (home "h") (code 1))))) "I am 2 blocks made of 8 parts. People gave me 0 examples and I added 0 of my own.\n\n## h\n\n- **a**: adds. Stands on b.\n- **b**: is.\n"))
+  (seen
+    ((tell '((a ((does "adds") (home "h") (code (fn (x) (b x))))) (b ((does "is") (home "") (code 1))))) "I am 2 blocks made of 8 parts. People gave me 0 examples and I added 0 of my own.\n\n## h\n\n- **a**: adds. Stands on b.\n\n## \n\n- **b**: is.\n")))
+
+(block guess
+  (does "what the next number in a history will be: the last one moved by half the last step")
+  (home "bench")
+  (made "rebuilt")
+  (after "forecastGHM: a guess is written down before the run")
+  (code
+    (fn (history)
+      (if (eq history ())
+        0
+        (let (now (last history) was (nth history (if (< 1 (len history)) (- (len history) 2) 0)))
+          (+ now (div (- now was) 2))))))
+  (said
+    ((guess '(10 20)) 25)
+    ((guess '(7)) 7)
+    ((guess ()) 0))
+  (seen
+    ((guess '(10 20 10 20)) 25)
+    ((guess '(10 20 11 20)) 24)))
+
+(block eq-kind
+  (does "coined by the ring: it was said in several places as (eq (kind p1) \"list\")")
+  (home "coined")
+  (made "grown")
+  (code
+    (fn (p1) (eq (kind p1) "list")))
+  (seen
+    ((eq-kind '(f x)) true)
+    ((eq-kind '(+ 1 (f x))) true)
+    ((eq-kind ()) true)
+    ((eq-kind '(g a 'z)) true)
+    ((eq-kind 3) false)
+    ((eq-kind 5) false)
+    ((eq-kind ''(a)) true)
+    ((eq-kind '(+ a (f b 'a))) true)))
+
+(block cut-nth-len
+  (does "coined by the ring: it was said in several places as (list 'let (cut (nth p1 1) 2 (len (nth p1 1))) (nth p1 2))")
+  (home "coined")
+  (made "grown")
+  (code
+    (fn (p1) (list 'let (cut (nth p1 1) 2 (len (nth p1 1))) (nth p1 2))))
+  (seen
+    ((cut-nth-len '(let (a-b 1) (fn (c) (a-b c ())))) (let () (fn (c) (a-b c ()))))
+    ((cut-nth-len '(let (c a) (+ a c))) (let () (+ a c)))
+    ((cut-nth-len '(let (a 1) (if (and a b) (f c '(d)) a))) (let () (if (and a b) (f c '(d)) a)))
+    ((cut-nth-len '(let (a 1 b (+ a 1)) (map (fn (x) (+ x b)) '(1 2)))) (let (b (+ a 1)) (map (fn (x) (+ x b)) '(1 2))))
+    ((cut-nth-len '(let (a 1) (and a (+ a 2)))) (let () (and a (+ a 2))))
+    ((cut-nth-len '(let (y (run b (first p) (sip))) (if (first (nth p 1)) (not (eq (nth p 1) y)) (first y)))) (let () (if (first (nth p 1)) (not (eq (nth p 1) y)) (first y))))
+    ((cut-nth-len '(let (a b c a) (+ a c))) (let (c a) (+ a c)))
+    ((cut-nth-len '(let (b (+ a 1)) (map (fn (x) (+ x b)) '(1 2)))) (let () (map (fn (x) (+ x b)) '(1 2))))))
+
+(block get-nth
+  (does "coined by the ring: it was said in several places as (get (nth p1 1) 'code)")
+  (home "coined")
+  (made "grown")
+  (code
+    (fn (p1) (get (nth p1 1) 'code)))
+  (seen
+    ((get-nth '(a ((code (fn (x y) (list (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))) (+ 1 (+ x (* 7 (+ x 2)))) (+ y (* 7 (+ y 2))))))))) (fn (x y) (list (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))) (+ 1 (+ x (* 7 (+ x 2)))) (+ y (* 7 (+ y 2))))))
+    ((get-nth '(b ((code (fn (x) (list x a c)))))) (fn (x) (list x a c)))
+    ((get-nth '(a ((code 1) (said ((1 1)))))) 1)
+    ((get-nth '(c ((code 2)))) 2)
+    ((get-nth '(a ((code 1) (said (((a (b 1)) 1)))))) 1)
+    ((get-nth '(a ((code (fn (x) x))))) (fn (x) x))
+    ((get-nth '(a ((code (fn (x y) (list (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))) (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))))))))) (fn (x y) (list (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))) (+ x (* 7 (+ x 2))) (+ y (* 7 (+ y 2))))))
+    ((get-nth '(a ((code (f x)) (said (1 2))))) (f x))))
+
+(block cut-p2-len
+  (does "coined by the ring: it was said in several places as (cut p1 (+ p2 1) (len p1))")
+  (home "coined")
+  (made "grown")
+  (code
+    (fn (p1 p2) (cut p1 (+ p2 1) (len p1))))
+  (seen
+    ((cut-p2-len '(and a b) 1) (b))
+    ((cut-p2-len '("git" "push" "-f") 1) ("-f"))
+    ((cut-p2-len '("") 0) ())
+    ((cut-p2-len '(f x) 1) ())
+    ((cut-p2-len '("ls" "a") 1) ())
+    ((cut-p2-len '("" "") 0) (""))
+    ((cut-p2-len '("git" "push" "-f" "x") 0) ("push" "-f" "x"))
+    ((cut-p2-len '(and a b) 2) ())))
+
+(block nth-cat-cut
+  (does "coined by the ring: it was said in several places as (if (< 1 (nth p1 1)) (cat (nth p1 2) (list (cut p1 0 2))) (nth p1 2))")
+  (home "coined")
+  (made "grown")
+  (code
+    (fn (p1) (if (< 1 (nth p1 1)) (cat (nth p1 2) (list (cut p1 0 2))) (nth p1 2))))
+  (seen
+    ((nth-cat-cut '(3 3 ((1 2)))) ((1 2) (3 3)))
+    ((nth-cat-cut '(2 1 ((1 2)))) ((1 2)))
+    ((nth-cat-cut '(2 1 ())) ())
+    ((nth-cat-cut '(3 6 ((1 4) (2 2)))) ((1 4) (2 2) (3 6)))
+    ((nth-cat-cut '(1 2 ())) ((1 2)))
+    ((nth-cat-cut '(0 0 ())) ())
+    ((nth-cat-cut '(1 1 ())) ())
+    ((nth-cat-cut '(1 4 ())) ((1 4)))))
+
+(block c-hits
+  (does "coined by the ring: it was said in several places as (fn (c) (hits (list p1) c))")
+  (home "coined")
+  (made "grown")
+  (code
+    (fn (p1) (fn (c) (hits (list p1) c))))
+  (seen))

@@ -1620,6 +1620,7 @@ REPORTS = {
     "oneline": ("bench/oneLineGHM.py", "pieces that cannot be explained in one line"),
     "panel": ("bench/panelGHM.py", "what each preset has for twelve needs, and which it leaves empty"),
     "persona": ("bench/personaGHM.py", "a character sheet for each preset, from its exam runs"),
+    "ring": ("bench/ringGHM.py", "the questions no test asks: tests, changed, blind, needless, crash, twins, guard, like"),
     "roundtrip": ("bench/roundtripGHM.py", "every stack: does it go on, live, and come off again (40 s)"),
     "sheets": ("bench/sheetsGHM.py", "a new exam sheet from a repo's own code: <repo> --out <file>"),
     "signals": ("agents/agentsGHM.py", "every meter's open findings, each with who should act on it (`ghm agents` is AGENTS.md)"),

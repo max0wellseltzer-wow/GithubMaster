@@ -1,7 +1,8 @@
 """mutants - does a piece's selftest fail when the piece is wrong? Plants one small bug at a time in a throwaway copy
 of a piece, runs the piece's own selftest on each copy, and lists every bug the selftest still passes. Such a bug
 is a SURVIVOR: a wrong piece the selftest does not see. It says what survived, and claims nothing more: a survivor
-can be an equivalent mutant (the same behaviour), which only a person can judge.
+can be an equivalent mutant (the same behaviour), which only a person can judge. Where the survivor stands in a function
+that only computes, the ring (ringGHM) is asked next: it prints the calls that would have told such mistakes apart.
 
     python -B workshop/bench/mutantsGHM.py <piece folder, file, or name>     # e.g. lift.decider
         [--sample N] [--seed S] [--json FILE]     # N=0 tries every site; default N=25
@@ -477,6 +478,16 @@ def report(res: dict) -> None:
         print(f"      after:  {s['after'].strip()}")
 
 
+def missing_tests(results: list[dict]) -> None:
+    """Under the survivors, the tests that would have seen them, found by the ring (ringGHM): what each call gives today.
+    Only for functions that just compute; it adds lines and never changes a score."""
+    import ringGHM
+    lines = ringGHM.beside([s for r in results for s in r["survivors"]])
+    if lines:
+        print("\nthe ring's answer: a test with one of these calls would see such a mistake (is what it gives today right?)")
+        print("\n".join(lines))
+
+
 def table(results: list[dict]) -> None:
     scored = [r for r in results if r["status"] == "scored"]
     print(f"{'piece':52} {'tried':>5} {'caught':>6} {'share':>6} {'95%':>7} {'surv':>4}  status")
@@ -733,6 +744,7 @@ def score_changed(repo: Path, a: argparse.Namespace) -> int:
     print(f"your changed lines: {tried} small bugs planted, {tried - missed} caught, {missed} missed" + (
         ". Each one missed is a line that could be wrong with every selftest green: add the case that tells them apart, "
         "or drop the code if nothing can." if missed else "") if tried else "your changed lines: nothing there to plant a bug in")
+    missing_tests(results)
     unread = [r["piece"] for r in results if r["status"] != "scored"]
     if unread:
         print(f"NOT CHECKED: {', '.join(unread)} (why is on its line above)")
@@ -771,6 +783,7 @@ def main(argv: list[str] | None = None) -> int:
         report(results[0])
         if results[0]["status"] != "scored":
             return 1
+        missing_tests(results)
     else:
         ap.print_help()
         return 2

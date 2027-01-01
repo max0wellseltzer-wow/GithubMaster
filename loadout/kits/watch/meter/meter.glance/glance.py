@@ -67,7 +67,7 @@ def refusals(line: str) -> int:
         return 0
     text = lambda c: c if isinstance(c, str) else "".join(str(p.get("text") or "") for p in c or [] if isinstance(p, dict))  # noqa: E731
     return sum(isinstance(b, dict) and b.get("type") == "tool_result" and b.get("is_error") is True
-               and bool(TRIP.match(text(b.get("content")))) for b in body if isinstance(body, list))
+               and bool(TRIP.match(text(b.get("content")))) for b in (body if isinstance(body, list) else []))
 
 
 def session(transcript: str) -> tuple[int, int]:
@@ -175,6 +175,7 @@ def selftest() -> int:
                                                                   "content": "a.log: PreToolUse:Edit hook error: old"}]}},
         {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "is_error": True,
                                                                   "content": "Exit code 1\nPreToolUse:Edit hook denied this"}]}},
+        {"type": "progress", "data": {"message": {"content": [{"type": "tool_result", "content": "PreToolUse:Edit hook error: a helper's"}]}}},
         {"type": "user", "content": "nothing here"}]) + "\n", encoding="utf-8")
     deck = here.with_name("deck")
     deck.mkdir()

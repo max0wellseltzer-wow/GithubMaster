@@ -16,7 +16,8 @@ Moved out of the front `README.md` so a new session reads less first. Read a sec
 A deliberate twin or second build is Max's decision: one line in the workspace's `config/twins-allowed.txt`,
 or for a whole workspace in `C:/Program Files/ClaudeCode/sacred/rebuilds-allowed.txt`. That second file is not
 there until Max creates it for a first rebuild; while it is missing, every start refuses one.
-Not caught without the judge: a rewrite under new names that imports even one thing from the old code.
+Not caught without the judge: a rewrite under new names that imports even one thing from the old code. A function that only computes is caught by what it
+answers, whatever it is called: `ringGHM.py changed` says so, and verify prints it as information.
 
 ## The fast loop: while you edit, before you push, when it is red
 
@@ -25,6 +26,8 @@ Not caught without the judge: a rewrite under new names that imports even one th
 | after each edit | `python -B workshop/bench/provenGHM.py --quick` | did this break any test it reaches? Middle 25 s, where every test takes 303 s. The first run in a checkout takes about 9 minutes: start it in the background |
 | one self-test is red | `python -B workshop/bench/benchGHM.py --selftests --one PATH` | is it red alone, on the gate's strict machine? `--crlf` adds Windows' line ends |
 | a test is written | `python -B workshop/bench/mutantsGHM.py --changed` | which of my new lines could be wrong with every selftest green? |
+| a function is changed | `python -B workshop/bench/ringGHM.py changed` | which answers moved, on thousands of calls, and is a new function one GithubMaster already has? |
+| a selftest feels thin | `python -B workshop/bench/ringGHM.py tests FILE` | which calls should it have made? Each comes with today's answer and a wrong version's |
 | before a push | `python -B workshop/bench/pocketmacGHM.py changed` | would a Mac say no? A draft pull request gets no Mac, a ready one waits for one |
 | before finishing | `python -B workshop/bench/verifyGHM.py` | the gate itself: nothing above replaces it |
 | CI is red | `python -B workshop/bench/firesGHM.py --mine BRANCH` | is it mine, or was it burning on other branches already? |
