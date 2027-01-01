@@ -10,21 +10,18 @@ hidden behind a soft word reads as a result. At most one prompt a session, as th
 more right, has not been run).
 """
 
-import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
-import settings_merge  # noqa: E402
+sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if p.name == "loadout")))
+from plain_install import installer  # noqa: E402
+
+install = installer(__file__, "lift_softgap.py", {"Stop": ""}, "--hook")
 
 
-def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "lift_softgap.py", {"Stop": ""}, "--hook")
+def selftest() -> int:
+    return install.selftest()
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--selftest"]:
-        sys.exit(subprocess.call([sys.executable, "-B", str(HERE / "lift_softgap.py"), "--selftest"]))
-    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
-    print("lift.softgap installed")
+    install.main(__doc__)

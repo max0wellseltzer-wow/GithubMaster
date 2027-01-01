@@ -70,16 +70,16 @@ def draw(token: str, wishes: list | None = None) -> tuple[str, list, str, list]:
     return w["text"], w["said"], w.get("gap", ""), w.get("where", [])
 
 
-def graph(where: list) -> list[str]:
+def graph(where: list, top: Path = GM) -> list[str]:
     """The pre-scout, by code at zero tokens: each function ASKED.md says answers the ask, and what the graph says
     depends on it (`graphify affected`, one step back). Empty when graphify or its graph is not here."""
-    if not shutil.which("graphify") or not (GM / "graphify-out" / "graph.json").is_file():
+    if not shutil.which("graphify") or not (top / "graphify-out" / "graph.json").is_file():
         return []
     out = []
     for w in where:
         name = w.strip("`")
         try:
-            run = subprocess.run(["graphify", "affected", name, "--depth", "1"], cwd=GM, capture_output=True, text=True, timeout=30)
+            run = subprocess.run(["graphify", "affected", name, "--depth", "1"], cwd=top, capture_output=True, text=True, timeout=30)
         except subprocess.TimeoutExpired:
             out.append(f"{name}: the graph did not answer in 30 s")
             continue
@@ -243,10 +243,14 @@ def selftest() -> int:
         gap = draw("please make sure all our work is saved somewhere", wish)[2]
     bad += ["a ramble in an ask's words did not get its gap"] * (gap != "unpushed branches")
     bad += ["a ramble about something else got an ask's gap"] * (draw("count the tokens a hook adds", wish)[2] != "")
-    have = shutil.which("graphify") and (GM / "graphify-out" / "graph.json").is_file()
-    seen = graph(["`loadout/cloudGHM.py::steps`"])
-    bad += [f"the graph pre-scout did not find steps()'s caller run(): {seen}"] * bool(have and "run()" not in " ".join(seen))
-    bad += [f"the graph pre-scout said something with no graph: {seen}"] * bool(not have and seen)
+    with tempfile.TemporaryDirectory() as tmp:           # a graph of two functions: the repo's own is 36 MB and takes 2 s to load
+        bad += ["the graph pre-scout said something with no graph"] * bool(graph(["`f.py::steps`"], Path(tmp)))
+        (Path(tmp) / "graphify-out").mkdir()
+        (Path(tmp) / "graphify-out" / "graph.json").write_text(json.dumps({
+            "nodes": [{"id": name, "label": f"{name}()", "source_file": "f.py", "file_type": "code"} for name in ("run", "steps")],
+            "links": [{"source": "run", "target": "steps", "relation": "calls"}]}), encoding="utf-8")
+        seen = graph(["`f.py::steps`"], Path(tmp))
+        bad += [f"the graph pre-scout did not find steps()'s caller run(): {seen}"] * bool(shutil.which("graphify") and "run()" not in " ".join(seen))
     bad += ["args lost the graph"] * (build_args("x", deck=deck, graph=["f.py::g: h()"]).get("graph") != ["f.py::g: h()"])
     bad += ["args lost the gap"] * (build_args("x", deck=deck, gap="unpushed branches").get("gap") != "unpushed branches")
     with tempfile.TemporaryDirectory() as tmp:
