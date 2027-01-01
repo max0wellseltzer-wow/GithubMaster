@@ -304,6 +304,24 @@
       "cap": 0
     },
     {
+      "id": "SubagentStop:claims_tests",
+      "event": "SubagentStop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_tests.py\"",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SubagentStop:claims_files",
+      "event": "SubagentStop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_files.py\"",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
       "id": "UserPromptSubmit:plan_guard",
       "event": "UserPromptSubmit",
       "matcher": "",
