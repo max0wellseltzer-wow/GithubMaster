@@ -96,3 +96,7 @@ python token_usage_guide.py --selftest
 
 - `--selftest`: 14 checks, each against a sum worked by hand or a rule in the docs; PASS (14/14) on 2026-10-26.
 - A mutation run planted 4 bugs in a copy of the tool; the selftest caught all 4.
+
+## Original description
+
+Price a planned model switch, a /clear or /compact, a subagent on a cheaper model or a lower effort against staying put, from the claude-api price table, the cache write and read multipliers, the cache lifetime and the token factor between two models, and say WORTH IT, BREAK-EVEN or WASTEFUL with the step count where it starts paying. Use this whenever Max or anyone asks whether switching models mid-conversation, clearing, compacting, handing steps to a subagent or lowering effort saves or wastes tokens, dollars or usage, before a planned switch to Haiku or back, or when a cost question needs the cache rules worked out by hand. Pairs with token-thrift, claude-api and skill-foundry.
