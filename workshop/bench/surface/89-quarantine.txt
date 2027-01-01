@@ -1,0 +1,7 @@
+# command: ghm quarantine {ws} -- python -c "print('hi from the copy')"
+$ python -c print('hi from the copy')   (exit 0)
+  | hi from the copy
+sessions: nothing a session is handed would change
+you: nothing a session is handed would change
+QUARANTINED: nothing real changed; nothing was copied back
+[exit 0]

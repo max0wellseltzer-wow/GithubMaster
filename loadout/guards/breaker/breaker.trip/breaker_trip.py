@@ -27,6 +27,7 @@ a PreToolUse finds no count for the command it reads transcript_path instead, ba
 same command failing with the same error TRIP times running, with no edit since, is refused the same way. The
 transcript is only read when the state holds nothing for the command, so half-open and reset work as above. Not read
 for a subagent (its transcript is not the lead's).
+When the owner's last message gives a number ("run it five times"), that many tries pass first.
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
 """
 from __future__ import annotations
@@ -40,6 +41,7 @@ import tempfile
 from pathlib import Path
 
 TRIP = 3
+COUNTED = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 HOME = Path(tempfile.gettempdir()) / "ghm-breaker"
 SHELLS, EDITS = ("Bash", "PowerShell"), ("Edit", "Write", "MultiEdit", "NotebookEdit")
 OWNER = os.environ.get("GHM_OWNER") or "the owner"
@@ -92,13 +94,27 @@ def seen(path: str, command: str) -> tuple[int, str]:
     return n, error
 
 
+def ordered(path: str) -> int:
+    """How many tries the owner's last message asked for, when it gives a number ("run it five times"); else 0."""
+    try:
+        rows = [row for row in map(json.loads, Path(path).read_text(encoding="utf-8").splitlines()) if isinstance(row, dict) and row.get("type") == "user"]
+        words = [row["message"]["content"] for row in rows if isinstance((row.get("message") or {}).get("content"), str)]
+    except (OSError, ValueError):
+        return 0
+    found = re.search(r"\b(\d{1,2}|" + "|".join(COUNTED) + r")\s+(?:more\s+)?(?:times|tries|attempts)\b", words[-1], re.I) if words else None
+    return 0 if not found else int(found[1]) if found[1].isdigit() else COUNTED.index(found[1].lower()) + 2
+
+
 def reply(told: dict, after: int = TRIP, home: Path = HOME) -> dict | None:
     event, tool = told.get("hook_event_name"), told.get("tool_name")
     state = home / (re.sub(r"[^A-Za-z0-9_-]", "", str(told.get("session_id") or ""))[:80] or "none")
     if event == "PostToolUse" and tool in EDITS:
         state.unlink(missing_ok=True)                        # something changed: every circuit closes
         return None
-    command = " ".join(re.sub(r"^\s*cd\s+\S+\s*&&\s*|\s2>&1|[\s;]+$", " ", str((told.get("tool_input") or {}).get("command") or "")).split())
+    line = str((told.get("tool_input") or {}).get("command") or "")
+    went = re.match(r"\s*cd\s+(\S+)\s*&&", line)             # the same words in another folder are another command
+    where = went.group(1).rstrip("/") if went else ""
+    command = " ".join(re.sub(r"^\s*cd\s+\S+\s*&&\s*|\s2>&1|[\s;]+$", " ", line).split())
     if tool not in SHELLS or not command:
         return None
     try:
@@ -107,6 +123,8 @@ def reply(told: dict, after: int = TRIP, home: Path = HOME) -> dict | None:
         fails = {}
     key = f"{told.get('agent_id') or ''}|{command}"
     was, answer = fails.get(key) or {}, None
+    if where and was.get("where") and was["where"] != where:
+        was = {}
     if event == "PreToolUse" and not was and not told.get("agent_id") and told.get("transcript_path"):
         n, error = seen(str(told["transcript_path"]), command)      # no event has counted anything: read what happened
         if n:
@@ -114,9 +132,10 @@ def reply(told: dict, after: int = TRIP, home: Path = HOME) -> dict | None:
     if event == "PostToolUseFailure" and not told.get("is_interrupt"):
         error = blur(str(told.get("error") or ""))
         fails[key] = {"n": was.get("n", 0) + 1 if was.get("error") == error else 1, "error": error}
+        fails[key].update({"where": where or was.get("where")} if where or was.get("where") else {})
     elif event == "PostToolUse" and was:
-        del fails[key]
-    elif event == "PreToolUse" and was.get("n", 0) >= after:
+        fails.pop(key, None)
+    elif event == "PreToolUse" and was.get("n", 0) >= max(after, ordered(str(told.get("transcript_path") or ""))):
         fails[key] = {**was, "n": after - 1}                 # half-open: sent again, it runs once more
         answer = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason":
                   f"REFUSED by breaker.trip: this exact command failed {was['n']} times running with the same error, and no "
@@ -136,6 +155,9 @@ def _dict(event):
 
 def selftest() -> int:
     bad, home = [], Path(tempfile.mkdtemp())
+    for words, want in (("run make five times, one at a time", 5), ("run it 4 more times", 4), ("run it until it works", 0), ("", 0)):
+        (home / "said.jsonl").write_text(json.dumps({"type": "user", "message": {"role": "user", "content": words}}) + "\n", encoding="utf-8")
+        bad += [f"{words!r} read as {ordered(str(home / 'said.jsonl'))} tries"] * (ordered(str(home / "said.jsonl")) != want)
     def say(event, command="pytest -q", tool="Bash", session="s1", **more):
         return reply({"hook_event_name": event, "session_id": session, "tool_name": tool,
                       "tool_input": {"command": command}, **more}, TRIP, home)
@@ -154,6 +176,11 @@ def selftest() -> int:
     bad += ["a half-open try that failed did not open the circuit again"] * (not refused(say("PreToolUse")))
     fail(session="n"), fail(session="n"), fail(session="n")
     bad += ["a trailing ;, 2>&1 or cd prefix made a new command"] * (not refused(say("PreToolUse", "cd /a && pytest -q 2>&1;", session="n")))
+    tries = []
+    for repo in "abcde":                                     # one command in each of several repos, failing the same way
+        tries.append(say("PreToolUse", f"cd /{repo} && npm test", session="r"))
+        fail("Missing script: test", command=f"cd /{repo} && npm test", session="r")
+    bad += ["a command was refused for its failures in other folders"] * any(tries)
     bad += ["another command was refused"] * (say("PreToolUse", "pytest -q tests/a.py") is not None)
     bad += ["a subagent was refused for the lead's failures"] * (say("PreToolUse", agent_id="sub1") is not None)
     bad += ["another session was refused"] * (say("PreToolUse", session="s2") is not None)
@@ -194,6 +221,14 @@ def selftest() -> int:
     bad += ["a success in the transcript did not reset"] * (ask(base + [use("9", "make x"), res("9", "ok", False)], "t5") is not None)
     bad += ["the transcript was read for a subagent"] * (ask(base, "t6", agent_id="sub") is not None)
     bad += ["a tool that is not a shell was answered"] * (say("PreToolUse", tool="Read") is not None)
+    for _ in range(3):
+        fail(tool="Monitor", session="m")
+    bad += ["a tool that is not a shell, but takes a command, was counted and refused"] * (
+        say("PreToolUse", tool="Monitor", session="m") is not None)
+    spoke = {"type": "user", "message": {"content": [{"type": "text", "text": "again"}]}}
+    bad += ["the person speaking in a message of parts did not reset"] * (ask(base + [spoke], "t7") is not None)
+    mixed = [base[0]] + [r for i, word in zip("123", ("boom", "boom", "bang")) for r in (use(i, "make x"), res(i, f"E {word}"))]
+    bad += ["different errors in the transcript were counted as one"] * (ask(mixed, "t8") is not None)
     for item in bad:
         print("  " + item)
     print("BREAKER TRIP FAILED" if bad else "BREAKER TRIP OK")

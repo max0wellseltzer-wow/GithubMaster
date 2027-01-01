@@ -26,7 +26,7 @@ Each holder is one line: how strongly it holds, the file, the name in that file,
 An article is as strong as its strongest holder. The tally below is checked against the articles, so this page
 cannot claim more enforcement than it has.
 
-Tally: 18 articles. 5 refused, 7 built, 6 checked, 0 told, 0 promised. 4 promises inside held articles.
+Tally: 26 articles. 8 refused, 11 built, 7 checked, 0 told, 0 promised. 7 promises inside held articles.
 
 ## The articles
 
@@ -186,6 +186,81 @@ advantage".)
 - checked `workshop/bench/surfaceGHM.py` `sweep`: each pinned `ghm` command runs in a throwaway sandbox and must print its saved snapshot, exit code included.
 - checked `workshop/bench/checkupGHM.py` `contract`: a `ghm` command with no row in CONTRACT.md, a case named in no row, a case with no snapshot or a snapshot with no case is a fault.
 - told `CLAUDE.md` `USING GHM (not changing it)`: a session using GHM, not changing it, reads that page and not `loadout/` or `workshop/`.
+
+### 18. Use the folder that is there.
+
+Nothing gets a new folder, command, setting or dependency until the ones that exist were looked at, and complexity is added only where it cannot be
+avoided. A folder that fits well enough is the right one. (Max, 2026-12-26: "You do not get to make new folders before
+checking if a fitting enough folder already exists, that needs to be a hook or locked into GHM as a principal".)
+
+- refused `loadout/guards/dupes/dupes.graph/dupes_guard.py` `ask_folder`: a new folder, by a write or by mkdir, is refused once with the existing folders that fit it best; only sent again is it made.
+- refused `loadout/guards/dupes/dupes.graph/dupes_guard.py` `ask_names`: so is a new command or environment variable that shares a telling word with one that exists.
+- refused `loadout/guards/dupes/dupes.graph/dupes_guard.py` `ask_packages`: so is a package no manifest listed.
+- promised: that the session looked inside them before it sent it again is its word; no code reads that.
+
+### 19. No piece is born without a moment.
+
+A good piece that nothing wakes helps nobody: of the 282 pieces a smaller copy cut, 154 worked or wanted only a repair, and each
+had waited for someone to know its name. So a new piece says what wakes it, code checks that it does, and what counts as use is a
+wake that Claude acted on, not a mention. (Max, 2026-12-26: "all seven need to get used automatically or semi automatically at key points".)
+
+- built `workshop/build/makeGHM.py` `birth_row`: a piece is not made until it is said when it wakes.
+- checked `workshop/bench/wakesGHM.py` `check`: in the commit gate (moments.base's selftest) and the checkup, a new piece nothing wakes, or an old one that lost its moment, is a fault.
+- checked `workshop/bench/wakesGHM.py` `prove`: a new row's own example is played in a fresh install; silence there, or an answer to ordinary work, is a fault.
+- built `loadout/kits/ears.py` `settle`: what Claude did after a piece spoke is counted on this computer, and the checkup and `ghm prune` read that count.
+- promised: the 108 pieces of 2026-12-26 that nothing wakes are listed (`wakesGHM.py asleep`), not yet woken; and `acted on` is a sign, not a proof that the piece helped.
+
+### 20. An agent is bounded by construction.
+
+An agent that runs until it decides to stop is a cost with no edge. Each of GHM's agents has a goal that code measures,
+a done line judged from outside, and four stops: turns, dollars, minutes and, for bench runs, a spend cap. It runs
+once; a second run needs a reason typed by Max. (Asked 2026-12-29: "Never create open-ended or recurring agents.")
+
+- built `workshop/agents/agentsGHM.py` `launch`: an agent without every finite cap does not run, and a DONE receipt refuses a second launch.
+- refused `workshop/agents/agentsGHM.py` `policy`: an agent that tries to schedule, loop, merge, or push to master is stopped at the tool call.
+
+### 21. Numbers move by real work only.
+
+A meter the measured may edit measures nothing. (Max, 2026-12-29: "find the sabotage disguised as assignments".) The
+files that judge the agents are out of their reach, and a branch that changed one anyway ends VOID, never DONE.
+
+- refused `workshop/agents/agentsGHM.py` `policy`: a write to a file that judges agents is refused.
+- checked `workshop/agents/agentsGHM.py` `judge_touched`: after a run, the branch's changes, committed or not, are read; a judge touched voids it.
+
+### 22. What is not known is said, never guessed.
+
+Unknown is not zero and not a pass. A pull request GitHub is still checking is "unknown" and asked again, never
+counted as clean (2026-12-29: a conflict count stood on guesses). A case this computer cannot make is "NOT RUN here",
+never FAIL and never PASS (2026-12-30: on Max's PC the gate failed on plain master, in part because Windows would not
+let his account make links).
+
+- built `workshop/agents/agentsGHM.py` `conflict_of`: GitHub's own mergeable answer first; while it is computing, the count is None, never 0.
+- checked `loadout/kits/find/route/route.focus/route_focus.py` `selftest`: a case this computer cannot build is listed as NOT RUN here, and the rest still runs.
+
+### 23. A stop names its cause and the one step that fixes it.
+
+"FAILED" alone cost Max an evening of relaunches (2026-12-29 and 30: not logged in, a key without its workspace and a
+used-up weekly plan each looked the same). Where a launch is typed, it says why it stopped, in the stop's own words,
+and the step that fixes that cause.
+
+- built `workshop/agents/agentsGHM.py` `why_stopped`: the stop's words and the fix for each known cause, with the command to go on.
+
+### 24. Every finding has a reader.
+
+A meter whose findings land nowhere is a report nobody reads. Each meter is wired to the tool that turns its findings
+into work: nightshift, the factory, the weekly page, the next-run picker, the checkup.
+
+- checked `workshop/agents/agentsGHM.py` `signals`: every meter's open findings, each named with the consumer that acts on it; a meter with none is counted (glue.unrouted).
+
+### 25. Plain Claude Code is enough.
+
+(Max, 2026-12-30: "not a single thing needs this or any agent to unlock, just regular claude code at the most".) Any
+agent's work can be done in an ordinary Claude Code session, with no SDK, no API key and no helper: its whole task is
+written into its worktree, and the same code judges the result.
+
+- built `workshop/agents/agentsGHM.py` `write_brief`: an agent's rules, role and first message, in its worktree, with the three steps to run it.
+- built `workshop/agents/agentsGHM.py` `record_check`: a by-hand run's judged result becomes the same receipt a launch writes, VOID if a judge was touched.
+- promised: in a plain session the caps are kept by the session itself; nothing stops it at the cap.
 
 ## Amending
 

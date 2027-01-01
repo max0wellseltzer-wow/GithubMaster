@@ -1,6 +1,6 @@
 ---
 name: first-bad-commit
-description: Find the commit that broke a command in about fifteen runs for a break a hundred commits back, without touching the working folder. Use when a test or command passed before and fails now, when someone asks which commit broke it, or before a manual git bisect. Uses throwaway worktrees.
+description: Finds the commit that broke a command using throwaway worktrees. Use when something passed before and fails now, on "which commit broke it", or before a manual git bisect.
 ---
 
 # First bad commit
@@ -10,7 +10,7 @@ checks out or resets the folder you work in. No model is used: it costs only the
 
 ## Steps
 
-1. Write the command exactly as it runs in the repo, e.g. `python -m pytest -q tests/test_cart.py`.
+1. Write the command exactly as it runs in the repo, e.g. `python -m pytest -q tests/<test_file>.py`.
    It must exit 0 when good and non-zero when broken.
 2. Check it is stable: run it twice at HEAD. If the result flips, stop: a flaky command gives a wrong commit.
    Fix the flakiness first.
@@ -43,3 +43,7 @@ NEXT:     <revert | fix the flaky test | commit the work first>
 
 - Never run `git bisect` in the working folder; this tool exists so you do not have to.
 - Never revert the bad commit yourself. Name it; the user decides.
+
+## When
+
+Find the commit that broke a command in about fifteen runs for a break a hundred commits back, without touching the working folder. Use when a test or command passed before and fails now, when someone asks which commit broke it, or before a manual git bisect. Uses throwaway worktrees.

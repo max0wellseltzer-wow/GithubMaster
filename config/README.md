@@ -6,6 +6,8 @@
 | `twins-allowed.txt` | duplicate names/files Max allowed. Frozen. |
 | `renames.txt` | renames, moves, deletes Max agreed to. Only Max adds lines. |
 | `allowed-new.txt` | new root paths the layout guard lets through. Add a line when a new top-level file is needed. |
+| `scars.d/` | hidden links, one file a row, written by code (`scarsGHM.py`) |
+| `organs.txt` | what a deleted piece held: its new home, or why it was let go (`donorsGHM.py`) |
 | `stack.txt` | stacks applied to this repo |
 | `tools-kept.txt` | tools kept on by the trim loop |
 

@@ -1,6 +1,6 @@
 ---
 name: stray-file-sweep
-description: List the files outside the repo's layout (a new file in the wrong folder, a file dropped at the root) and say where each one belongs. Use at the end of a session, when files appeared in the wrong place, or when someone asks what is out of place. Reads the filesystem only; moves nothing.
+description: Lists files outside the repo layout and where each belongs. Use at session end, when files appear in the wrong place, or on "what is out of place". Read only.
 ---
 
 # Stray file sweep
@@ -32,3 +32,7 @@ for each file. It moves nothing.
 - Read only. Do not move, rename or delete a file here, even one that is clearly wrong.
 - A rule file (CLAUDE.md and the like) is not a stray: the rule guard reports it. Leave it to the owner.
 - The session cannot end while strays exist. Say that the owner must file or remove them, and do not hide them.
+
+## When
+
+List the files outside the repo's layout (a new file in the wrong folder, a file dropped at the root) and say where each one belongs. Use at the end of a session, when files appeared in the wrong place, or when someone asks what is out of place. Reads the filesystem only; moves nothing.

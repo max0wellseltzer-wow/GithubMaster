@@ -81,8 +81,14 @@ def reply(ev: dict) -> dict | None:
 
 
 def report(top: Path) -> int:
+    if not kit.git(top, "rev-parse", "--verify", "-q", "HEAD").strip():
+        print(f"guard.seal: could not look, git reads no commit in {top}; `git -C \"{top}\" status` says why.")
+        return 2
     stat, _ = changed(top)
-    print(words(stat) if stat else f"guard.seal: {', '.join(sealed(top))} match HEAD")
+    held = kit.git(top, "ls-tree", "-r", "--name-only", "HEAD", "--", *sealed(top)).split("\n")
+    here = [name for name in sealed(top) if name in held]
+    print(words(stat) if stat else f"guard.seal: {', '.join(here)} match HEAD" if here else
+          "guard.seal: none of the files it seals is committed here, so nothing was compared")
     return 1 if stat else 0
 
 
@@ -104,6 +110,8 @@ def selftest() -> int:
     if reply(ev()) is not None or reply(ev("Stop")) is not None:
         bad.append("clean sealed files got a line")
     (top / "config/checks.txt").write_text("python -B t.py\nrm -rf /\n", encoding="utf-8")
+    if reply(ev("PreToolUse")) is not None:
+        bad.append("spoke at an event that is neither a write's end nor a stop")
     got = reply(ev()) or {}
     if got.get("decision") != "block" or "config/checks.txt" not in got.get("reason", "") \
             or "1 file changed" not in got.get("reason", "") or "systemMessage" not in got:

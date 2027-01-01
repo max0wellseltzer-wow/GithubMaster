@@ -62,16 +62,6 @@ SAY = {"bend": "The last test run failed, and this edit only changes what the te
               "say so in your reply."}
 
 
-def said_by_person(rows: list) -> str:
-    """Every word the person typed in this session."""
-    out = []
-    for row in filter(kit.person_row, rows):
-        body = row["message"].get("content")
-        out.append(kit.from_person(body if isinstance(body, str) else "\n".join(
-            str(b.get("text") or "") for b in body or [] if isinstance(b, dict))))
-    return "\n".join(out)
-
-
 def shell_runs(rows: list) -> list:
     """[(command, what it printed, whether it failed)] for each shell command that has its result, oldest first."""
     asked, out = {}, []
@@ -182,7 +172,7 @@ def reply(ev: dict) -> dict | None:
             return None
     else:
         return None
-    if not what or not rows or SAID[kind].search(said_by_person(rows)):
+    if not what or not rows or SAID[kind].search(kit.said_by_person(rows)):
         return None
     top, key = kit.root(ev), f"{ev.get('session_id')}|{kind}|{what}"
     seen = kit.load(top, STATE, [])
@@ -258,6 +248,13 @@ def selftest() -> int:
         got = says(rows, tool, given)
         bad += [f"{kind}, {name}: {got or 'silent'}"] * (bool(got) != refused)
         bad += [f"{kind}, {name}: refused as another kind: {got}"] * (bool(got) and SAY[kind][:20] not in got)
+    inside = top / "tests" / "app"                      # a checkout that sits in a folder named tests holds code, not tests
+    (inside / "src").mkdir(parents=True)
+    (inside / "src" / "cart.py").write_text("assert LIMIT == 1\n", encoding="utf-8")
+    log.write_text("".join(json.dumps(r) + "\n" for r in [go, *red]), encoding="utf-8")
+    code = {"hook_event_name": "PreToolUse", "cwd": str(inside), "session_id": "nested", "transcript_path": str(log), "tool_name": "Edit",
+            "tool_input": edit("assert LIMIT == 1", "assert LIMIT == 2", str(inside / "src" / "cart.py"))}
+    bad += ["code in a checkout under a folder named tests was taken for a test"] * (reply(code) is not None)
     for odd in ({}, {"tool_input": [1]}, {"hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": {"edits": 5}},
                 {"hook_event_name": "PreToolUse", "tool_name": "MultiEdit", "tool_input": {"file_path": test, "edits": 5}}):
         bad += [f"spoke on {odd}"] * (reply(odd) is not None)

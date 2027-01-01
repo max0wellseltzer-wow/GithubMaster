@@ -1,6 +1,6 @@
 ---
 name: headroom-task-finder-check
-description: Check, from existing bench rows, whether a task has headroom - bare answers right on 3 to 7 of 10 runs, so a preset that makes answers worse or better can show. Use before judging a preset's quality, or when every task so far is answered right by bare. Reads only.
+description: Checks a task has headroom (bare right on 3 to 7 of 10 runs) from existing bench rows. Use before judging a preset's quality, or when bare answers every task right. Read only.
 ---
 
 # Headroom task finder (check)
@@ -37,3 +37,7 @@ GRADE:    <sheet>: keep check passes | not checked
 
 - Use only rows from one machine and one sheet label; other rows are another round.
 - A task in the band is a place to test quality, not a place to test cost.
+
+## When
+
+Check, from existing bench rows, whether a task has headroom - bare answers right on 3 to 7 of 10 runs, so a preset that makes answers worse or better can show. Use before judging a preset's quality, or when every task so far is answered right by bare. Reads only.

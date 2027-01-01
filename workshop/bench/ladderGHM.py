@@ -72,7 +72,8 @@ def evidence(repo: Path) -> dict:
         test = next((p.name for p in pys if "def selftest(" in p.read_text(encoding="utf-8", errors="ignore")), "")
         pin = next((p.name for p in pys if p.name in pinned_names and p.name != "install.py"), "")
         held = sorted(s for s, text in stacks.items() if any(ln.split("#")[0].strip().split(" ")[0] == rel for ln in text.splitlines()))
-        row_arm = next((a for a in sorted(arms) if name in a.replace("+", " ").replace("~", " ").split()), "")
+        row_arm = next((a for a in sorted(arms) if name in a.replace("+", " ").replace("~", " ").split()
+                        or "+" in name and a.endswith("+" + name)), "")     # unsaved.push+ask holds a + itself
         row = rows.get(rel)
         benched = row["refuses"] if row and row["refuses"] and "not benched yet" not in row["refuses"] else ""
         stand = atlasGHM.standing(row, comps, proven, lead)[0] if row and row["group"] else ""
@@ -152,4 +153,6 @@ def main(argv: list) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        sys.exit(print(__doc__))
     sys.exit(main(sys.argv[1:]))

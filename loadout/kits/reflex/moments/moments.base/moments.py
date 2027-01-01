@@ -16,14 +16,14 @@ that does not match costs no process and no word. Two kinds:
 
 `when`, all must hold: prompt, command, path, output, reply (regexes, case ignored: the owner's own words, the shell
 command, the file's path, the tool's answer, Claude's last message), not_prompt, not_command, not_path, bytes (the answer
-is at least this long), has (one of these files or globs is in the checkout), helper (true: only inside a helper agent).
+is at least this long), has and not_has (one of these files or globs is, or none is, in the checkout), helper (true: only inside a helper agent).
 Rules that hold for every row, so a crowd of pieces stays quiet:
     a piece another hook of this workspace already runs is left to that hook
     a piece that fails, or that writes no answer, is as if it were not there (its error goes to `list`)
     a piece that took longer than SLOW seconds rests until the next session; `rests: false` in its row lifts that
     PostToolUse rows that shorten an answer (`edits`) run one after another, each on what the one before left
     text for Claude is cut at MOST characters an event; a refusal's or a hold's reason never is
-The other rows run side by side. Where fork exists they run in children of this warm process, their compiled code kept in
+The other rows run side by side, but for the `inline` ones, which this process answers itself. Where fork exists they run in children of this warm process, their compiled code kept in
 .claude/moments/__pycache__/; elsewhere each is its own python. wake.py is what settings.json runs: it imports this file, so
 this file's own compiled code is kept too. Standard library only.
 """
@@ -41,23 +41,48 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(next((p for p in (HERE, *HERE.parents) if (p / "hookkit.py").is_file()), HERE)))
+import ears  # noqa: E402
 import hookkit as kit  # noqa: E402
 
 _ASKED: dict = {}
 
 
+def _read(top, args: tuple) -> str:
+    """Git's answer to "where is this checkout" and "where is its git folder", read from the disk: "" where only git can
+    tell (a worktree, a subfolder, a link, somebody else's folder). Each such question was a program started, 3 to 5 ms
+    on Linux and many times that on Windows, before every command."""
+    spot = Path(top) / ".git"
+    if args not in (("rev-parse", "--absolute-git-dir"), ("rev-parse", "--show-toplevel")) or spot.is_symlink() or not (spot / "objects").is_dir() \
+            or not (spot / "refs").is_dir() or not (spot / "HEAD").is_file():
+        return ""
+    try:
+        if hasattr(os, "getuid") and spot.stat().st_uid != os.getuid():
+            return ""
+        if "worktree" in (spot / "config").read_text(encoding="utf-8", errors="replace").lower():      # core.worktree: the files are elsewhere
+            return ""
+    except OSError:
+        return ""
+    whole = Path(top).resolve()
+    return (whole / ".git" if args[1] == "--absolute-git-dir" else whole).as_posix()
+
+
 def _git(top, *args, given=None, plain=kit.git) -> str:
     """kit.git, but a question whose answer cannot change within one event (where the checkout and its git folder are) is
-    asked once, here and in every piece run from here: each asked it anew, at 3 to 5 ms a time."""
+    read from the disk, or asked once, here and in every piece run from here."""
     if args[:1] != ("rev-parse",) or given or "HEAD" in args:
         return plain(top, *args, given=given)
     key = (str(top), *args)
     if key not in _ASKED:
-        _ASKED[key] = plain(top, *args)
+        _ASKED[key] = _read(top, args) or plain(top, *args)
     return _ASKED[key]
 
 
-kit.git = _git
+def _git_answer(top, *args, plain=kit.git_answer) -> str:
+    """The same for the kit's other way to ask."""
+    return _read(top, args) or plain(top, *args)
+
+
+kit.git, kit.git_answer = _git, _git_answer
 TABLE = "moments.json"
 FOLDER = "ghm-moments"                       # in the checkout's git folder: a mark per thing said once, and the log
 SLOW, WAIT, ANSWER, MOST = 5, 60, 1500, 4000
@@ -76,6 +101,8 @@ FILLER = set("a an and are as at be but by can could did do does earlier find fo
 
 def fits(matcher: str, value: str) -> bool:
     """A hook matcher as Claude Code reads it: empty or * is everything, else the whole name."""
+    if re.fullmatch(r"[\w|]+", matcher or ""):               # names and bars, nearly every one: no pattern to compile
+        return value in matcher.split("|")
     try:
         return matcher in ("", "*", None) or re.fullmatch(matcher, value) is not None
     except re.error:
@@ -127,6 +154,9 @@ class Scene:
         for key, want in when.items():
             if key == "has":
                 if not any(self.has(p) for p in want):
+                    return False
+            elif key == "not_has":
+                if any(self.has(p) for p in want):
                     return False
             elif key == "helper":
                 if bool(self.ev.get("agent_id")) != want:
@@ -273,6 +303,34 @@ class Child:
         return self.code, said[0], self.err or said[1]
 
 
+class Inline:
+    """A piece whose row says `inline`: its reply() is called in this process, with no process of its own. For guards that
+    only read and answer; where there is no fork (Windows) each of them was a new python before every command."""
+
+    def __init__(self, command: str, scene: Scene):
+        found = PYTHON.match(command.replace('"$CLAUDE_PROJECT_DIR', '"' + scene.top.as_posix()))
+        self.script, self.ev = (found[2] or found[3]) if found else "", scene.ev
+
+    def result(self) -> tuple:
+        import types
+        began, out, err, code = time.monotonic(), "", "", 0
+        try:
+            piece = types.ModuleType(Path(self.script).stem)
+            piece.__file__ = self.script
+            sys.modules[piece.__name__] = piece
+            exec(compiled(self.script), piece.__dict__)
+            said = piece.reply(json.loads(json.dumps(self.ev)))         # its own copy: a piece may change what it is handed
+            out = json.dumps(said) if said else ""
+        except SystemExit:
+            pass
+        except Exception as wrong:
+            code, err = 1, f"{type(wrong).__name__}: {wrong}"
+        finally:
+            sys.dont_write_bytecode = True
+        self.ms = int((time.monotonic() - began) * 1000)
+        return code, out, err
+
+
 def compiled(script: str):
     """The script's code, from python's own cache beside it: compiling a big script anew cost more than running it."""
     from importlib.machinery import SourceFileLoader
@@ -393,6 +451,8 @@ def launched(row: dict, scene: Scene, event: str) -> list:
     """A due auto row's hooks, started: the ones its installer wires on this event for this tool or source."""
     value = str(scene.ev.get("tool_name" if event in TOOLS else MATCH_ON.get(event, ""), ""))
     given = json.dumps(scene.ev).encode("utf-8")
+    if row.get("inline"):
+        return [Inline(hook["command"], scene) for hook in row["hooks"].get(event, []) if fits(hook.get("matcher", ""), value)]
     return [Child(hook["command"], given, scene.top, hook.get("timeout") or row.get("timeout", WAIT))
             for hook in row["hooks"].get(event, []) if fits(hook.get("matcher", ""), value)]
 
@@ -464,9 +524,31 @@ def merged(event: str, results: list, response) -> tuple:
     return 0, answer, ""
 
 
+def listen(event: str, ev: dict, top: Path, act, *more) -> None:
+    """One word to ears, which must never cost a session its hook."""
+    try:
+        act(ears.home(top), {**ev, "hook_event_name": event}, *more)
+    except Exception as wrong:
+        kit.swallowed(ev, wrong)
+
+
+def owed(top: Path) -> str:
+    """For the owner's eyes, once a week and only when the list changed: the pieces here that woke often and changed nothing."""
+    dull = [who for who, _ in ears.asleep(ears.tally(60)) if who in {row["piece"] for row in table(top)["rows"]} - set(off(top))]
+    note, said = ears.data().with_name("wakes-told.txt"), " ".join(dull)
+    if not dull or note.is_file() and (time.time() - note.stat().st_mtime < 7 * 86400 or note.read_text(encoding="utf-8") == said):
+        return ""
+    note.write_text(said, encoding="utf-8")
+    return f"GithubMaster: {', '.join(dull)} woke {ears.OFTEN} times or more and nothing came of it. To silence: ghm moments off {said}"
+
+
 def wake(event: str, ev: dict, top: Path) -> tuple:
     board = table(top)
     scene, book = Scene(ev, top), Book(top, str(ev.get("session_id") or ""))
+    if event in ("PreToolUse", "UserPromptSubmit"):
+        listen(event, ev, top, ears.call)
+    elif event in ("Stop", "SubagentStop", "SessionStart", "SessionEnd"):
+        listen(event, ev, top, ears.settle)
     if event == "SessionStart":
         book.tidy()
         listed_there = kit.git_path(top, "info/exclude")
@@ -510,12 +592,22 @@ def wake(event: str, ev: dict, top: Path) -> tuple:
                 asked += bool(got)
                 if got:
                     book.log(event, row["piece"], 0, True)
-                    results.append({"piece": row["piece"], "code": 0, "json": got, "plain": "", "err": ""})
+                    results.append({"piece": row["piece"], "code": 0, "json": got, "plain": "", "err": "", "asked": row["how"] == "answer"})
         else:
             jobs.append((row, launched(row, scene, event)))
     for row, started in jobs:
         results += heard(row, started, scene, event, book)
-    return merged(event, results, changed)
+    said = ears.spoken_by(event, results)
+    loud = {who for who, _, _ in said}
+    said += [(g["piece"], "silent", "") for g in results if g["piece"] not in loud and book.mark("day", "silent", g["piece"])]
+    if said:
+        listen(event, ev, top, ears.heard, said)
+    code, answer, err = merged(event, results, changed)
+    if event == "SessionStart" and code == 0 and ev.get("source") == "startup":
+        line = owed(top)
+        if line:
+            answer["systemMessage"] = "\n".join(p for p in (answer.get("systemMessage"), line) if p)
+    return code, answer, err
 
 
 def hook(event: str) -> int:
@@ -549,7 +641,7 @@ def listed(top: Path, words: list) -> int:
             count[piece], last[piece] = count.get(piece, 0) + 1, at[:10]
         if err:
             bad[piece] = err
-    asleep, others = set(off(top)), elsewhere(top)
+    asleep, others, all_told = set(off(top)), elsewhere(top), ears.tally()
     shown = 0
     for row in rows:
         text = f"{row['piece']} {row['kind']} {row['moment']} {row['does']}"
@@ -560,6 +652,7 @@ def listed(top: Path, words: list) -> int:
             re.search(r"(?<![\w.])" + re.escape(n), others) for h in row.get("hooks", {}).values() for x in h
             for n in re.findall(r"([\w.]+\.py)", x["command"])) else "on")
         spoke = f"  [spoke {count[row['piece']]}x, last {last[row['piece']]}]" if row["piece"] in count else ""
+        spoke += f"  [on this computer: {ears.shown(all_told[row['piece']])}]" if row["piece"] in all_told else ""
         print(f"{state:5} {row['piece']:20} {row['moment']}: {row['does']}{spoke}"
               + (f"\n      last error: {bad[row['piece']]}" if row["piece"] in bad else ""))
     print(f"{shown} pieces asleep until their moment (other: another hook of this workspace runs it already)")
@@ -641,6 +734,15 @@ def selftest() -> int:
         (spot / TABLE).write_text(json.dumps({"rows": list(rows)}), encoding="utf-8")
         shutil.rmtree(kit.home(top) / FOLDER, ignore_errors=True)
     told = lambda got: ((got[1].get("hookSpecificOutput") or {}).get("additionalContext") or "")      # noqa: E731
+    for ask in ("--absolute-git-dir", "--show-toplevel"):
+        real = subprocess.run(["git", "rev-parse", ask], cwd=top, capture_output=True, text=True).stdout.strip()
+        says(f"{ask} read from the disk is not git's own answer", _read(top, ("rev-parse", ask)) in (real, "") and (os.name == "nt" or _read(top, ("rev-parse", ask)) != ""))
+    says("a folder that is no checkout has a git folder", _read(spot, ("rev-parse", "--absolute-git-dir")) == "")
+    (spot / "in.py").write_text("def reply(ev):\n    ev['x'] = 1\n    return {'hookSpecificOutput': {'additionalContext': 'in ' + ev['tool_name']}}\n", encoding="utf-8")
+    (spot / "bad.py").write_text("def reply(ev):\n    raise ValueError('oh')\n", encoding="utf-8")
+    lay(auto("a.bad", "PostToolUse", "bad.py", inline=True), auto("a.in", "PostToolUse", "in.py", inline=True))
+    says("an inline piece did not speak, or a broken one stopped it", told(wake("PostToolUse", ev(tool_name="Edit", tool_input={}, tool_response={}), top)) == "in Edit")
+    says("a broken inline piece left no trace", "oh" in (kit.home(top) / FOLDER / "log.tsv").read_text(encoding="utf-8"))
     lay(auto("a.loud", "PostToolUse", "loud.py", "one", matcher="Edit|Write", when={"path": r"\.py$"}, once="file"))
     py = ev(tool_name="Edit", tool_input={"file_path": "/r/a.py"}, tool_response={})
     says("a due piece did not speak", told(wake("PostToolUse", py, top)) == "loud one")

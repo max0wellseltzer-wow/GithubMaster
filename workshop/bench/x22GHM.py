@@ -28,6 +28,7 @@ import types
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rowsGHM  # noqa: E402  the append-only logs, one file per row
+from receiptsGHM import void_row  # noqa: E402  why a row can decide nothing
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -37,21 +38,27 @@ BASE = "lean-long"
 
 def usage_file_rows(path: Path = USAGE) -> list[dict]:
     rows = [json.loads(line) for line in rowsGHM.lines(path) if line.strip()]
-    return [r for r in rows if r.get("stop") != "api_error"]   # a run the API killed is no verdict (armsGHM.load)
+    return [r for r in rows if r.get("stop") != "api_error" and not void_row(r)]   # a run the API killed is no verdict (armsGHM.load)
 
 
 def runs_of(rows: list[dict]) -> list[list[dict]]:
     """A run is a list of rows in phase order, starting at phase 1. A row whose phase does not go up starts a new run:
-    the bench split one session into two processes (their timestamps are one second apart)."""
+    the bench split one session into two processes (their timestamps are one second apart). Runs started side by side
+    share one timestamp, so their rows come mixed: each row goes to the oldest run of that moment that waits for its
+    phase. Until 2026-12-25 such runs were cut in pieces and each piece counted as a cheap whole run (spark-long on
+    the headroom exam: 26 "runs" at $0.07). Which run of the moment a row lands in may be wrong; how many runs there
+    are, and what they cost together, is not."""
     ordered = sorted(rows, key=lambda r: (r["t"], r.get("phase") or 0))
-    runs, current = [], []
+    runs = []
     for row in ordered:
-        if current and (row.get("phase") or 0) <= (current[-1].get("phase") or 0):
-            runs.append(current)
-            current = []
-        current.append(row)
-    if current:
-        runs.append(current)
+        phase = row.get("phase") or 0
+        beside = [run for run in runs if run[-1]["t"] == row["t"] and phase and run[-1].get("phase") == phase - 1]
+        if beside:
+            beside[0].append(row)
+        elif runs and phase > (runs[-1][-1].get("phase") or 0):
+            runs[-1].append(row)
+        else:
+            runs.append([row])
     return runs
 
 
@@ -168,6 +175,8 @@ def selftest() -> int:
 
     one = [row(p, "2026-11-25T05:00:00", 0.1) for p in range(1, 11)]
     check("ten phases in order make one run", len(runs_of(one)) == 1)
+    mixed = [{"t": "2026-12-13T08:00:00", "phase": n, "of": k} for k in range(3) for n in range(1, 7)]
+    check("three runs started side by side are three whole runs", [len(run) for run in runs_of(mixed)] == [6, 6, 6])
     two = [row(p, "2026-11-25T05:00:00", 0.1) for p in range(1, 3)] + [row(p, "2026-11-25T05:00:01", 0.1) for p in range(3, 11)]
     check("a session split after phase 2 into a second process joins into one run", len(runs_of(two)) == 1)
     twice = one + [row(p, "2026-11-25T06:00:00", 0.1) for p in range(1, 11)]
@@ -179,13 +188,16 @@ def selftest() -> int:
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         log = Path(tmp) / "usage.txt"
-        log.write_text(json.dumps(row(1, "t", 0.1)) + "\n" + json.dumps({**row(1, "t", 0.0, "WRONG"), "stop": "api_error"}) + "\n", encoding="utf-8")
-        check("an api_error row is not loaded", [r["verdict"] for r in usage_file_rows(log)] == ["RIGHT"])
+        log.write_text(json.dumps(row(1, "t", 0.1)) + "\n" + json.dumps({**row(1, "t", 0.0, "WRONG"), "stop": "api_error"}) + "\n"
+                       + json.dumps({**row(1, "t", 0.1, "WRONG"), "escaped": 2}) + "\n", encoding="utf-8")
+        check("an api_error or a void row is not loaded", [r["verdict"] for r in usage_file_rows(log)] == ["RIGHT"])
     print("x22 selftest: " + ("ALL OK" if not failed else f"{len(failed)} FAILED: " + "; ".join(failed)))
     return 0 if not failed else 1
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        sys.exit(print(__doc__))
     if "--selftest" in sys.argv:
         sys.exit(selftest())
     sys.exit(main())

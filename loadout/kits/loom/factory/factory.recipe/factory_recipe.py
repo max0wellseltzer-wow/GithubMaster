@@ -11,8 +11,8 @@ The recipe, <repo>/.claude/factory.json (every key optional; `show` prints the d
     {"label": "factory",                       the issue label that hands a ticket to the factory
      "setup": ["npm ci"],                      run once in a fresh checkout before the checks
      "checks": {"tests": "npm test"},          name -> command; a change is proved when every one exits 0
-     "worker": {"max_usd": 3, "max_tokens": 1500000, "max_minutes": 45,      one run's caps (ghm away holds them)
-                "plan_stop": 0.9},             no run starts, and a run stops, once this share of the week's plan is used
+     "worker": {"max_minutes": 45},            one run's wall minutes. No spending cap by default; ghm away holds the ones
+                                               you add: "max_usd", "max_tokens", "plan_stop" (a share of the week's plan)
      "attempts": 3, "parallel": 2,             runs a job gets before it is the owner's; runs at once
      "merge": {"auto": "never",                "low": a proved, green, low-risk PR is merged without the owner
                "method": "squash", "max_lines": 400,
@@ -46,7 +46,8 @@ import hookkit  # noqa: E402
 
 PORTS = {"gives": ["factory.json"], "needs": ["ship.json"]}
 PROOF = "<!-- ghm-factory-proof {sha} -->"
-DEFAULT = {"label": "factory", "setup": [], "checks": {}, "worker": {"max_usd": 3.0, "max_tokens": 1_500_000, "max_minutes": 45, "plan_stop": 0.9},
+NO_CAP = float("inf")      # a run spends what it needs unless the recipe says otherwise (Max, 2026-12-31)
+DEFAULT = {"label": "factory", "setup": [], "checks": {}, "worker": {"max_usd": NO_CAP, "max_tokens": NO_CAP, "max_minutes": 45, "plan_stop": NO_CAP},
            "attempts": 3, "parallel": 2, "merge": {"auto": "never", "method": "squash", "max_lines": 400, "high_risk": []},
            "ci": {"dispatch": ""}, "watch_minutes": 60, "revert": "pr"}
 ALWAYS = (".claude/factory.json", ".claude/ship.json", ".claude/settings*.json", ".claude/hooks/**", ".github/**",
@@ -249,7 +250,9 @@ def main(argv: list) -> int:
         print(f"recipe: wrote {path}")
         verb = "show"
     if verb == "show":
-        print(json.dumps(load(top), indent=1))
+        recipe = load(top)                      # no cap is null: JSON has no infinity, and null read back is the default
+        recipe["worker"] = {k: None if v == NO_CAP else v for k, v in recipe["worker"].items()}
+        print(json.dumps(recipe, indent=1))
         for fault in faults(top):
             print(f"recipe: {fault}")
         return 0
@@ -293,7 +296,7 @@ def selftest() -> int:
         (top / ".claude" / "ship.json").write_text(json.dumps({"gate": no}), encoding="utf-8")
         recipe = load(top)
         bad += ["a value of the wrong kind was taken"] * (recipe["attempts"] != 3 or recipe["worker"]["max_usd"] != 2.0)
-        bad += ["a missing key got no default"] * (recipe["merge"]["max_lines"] != 400 or recipe["worker"]["max_minutes"] != 45)
+        bad += ["a missing key got no default"] * (recipe["merge"]["max_lines"] != 400 or recipe["worker"]["max_minutes"] != 45 or recipe["worker"]["max_tokens"] != NO_CAP)
         bad += ["ship.json's gate is not a check"] * (recipe["checks"].get("gate") != no)
         bad += ["the recipe's faults were not said"] * (sum("odd" in f or "attempts" in f for f in faults(top)) != 2)
         git("add", "-A")

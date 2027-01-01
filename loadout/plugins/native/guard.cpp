@@ -79,7 +79,7 @@ bool gitwords(Argv w, GitWords& got) {                 // false: not git
     if (w.empty()) return false;
     std::string name = base_name(w[0]);
     if (name.size() > 4 && py::lower(name.substr(name.size() - 4)) == ".exe") name.resize(name.size() - 4);
-    if (name != "git") return false;
+    if (py::lower(name) != "git") return false;
     size_t i = 1;
     while (i < w.size() && begins(w[i], "-")) {
         bool next = i + 1 < w.size();
@@ -123,7 +123,7 @@ bool pushes(const Argv& words, Push& got) {
             if (f.size() > 2) f = longname(f);
             if (next && one_of(f, {"--exec", "--push-option", "--receive-pack", "--repo"})) ++j;   // takes the next word
             repo = repo || begins(f, "--repo");
-            got.forced = got.forced || begins(f, "--force") || begins(f, "--mirror");
+            got.forced = got.forced || f == "--force" || f == "--mirror";   // --force-with-lease: git refuses to lose work
             got.deleted = got.deleted || f == "--delete";
             every = every || one_of(f, {"--all", "--branches", "--mirror"});
         } else {                                       // -fu, -d: letters of short flags
@@ -165,8 +165,9 @@ bool spelled(std::string spec, std::string& out) {     // false: what it names c
                    {"git branch --show-current", "git rev-parse --abbrev-ref HEAD", "git symbolic-ref --short HEAD"}))
             spec.replace(i, end + 1 - i, "HEAD"), i += 3;
     }
-    if (spec.find("$(") != ALL || spec.find('`') != ALL) return false;
+    if (spec.find("$(") != ALL || spec.find('`') != ALL || spec.find("${_}") != ALL) return false;
     Cps t = py::decode(spec);
+    for (size_t i = 0; i < t.size(); ++i) if (lit(t, i, "$_") && !wordy(t, i + 2)) return false;   // $_: each thing a PowerShell pipe hands on
     out.clear();
     for (size_t i = 0; i < t.size();) {                // \$\{(\w+)\}|\$(\w+)
         size_t a = i + 1 + (chr(t, i + 1) == '{'), b = a;
@@ -232,9 +233,12 @@ bool sh_line(const std::string& first) {               // #! and \b(?:ba|z|da)?s
 
 bool in_script(const Argv& words, const fs::path& top) {               // ran_code() and in_script()
     std::string name = base_name(words[0]), file, code;
-    enum { None, Shell, Code, File } kind = None;
+    enum { None, Shell, Code, File, Power } kind = None;
     auto script = [&] { for (size_t i = 1; i < words.size(); ++i) if (!begins(words[i], "-")) return words[i]; return std::string(); };
-    if (one_of(name, {"bash", "sh", "zsh", "dash", "source", "."})) {
+    if (one_of(py::lower(name), {"pwsh", "powershell", "pwsh.exe", "powershell.exe"})) {   // its -Command text: kit::lines reads it
+        kind = Power;
+        for (size_t i = 1; i < words.size() && file.empty(); ++i) if (ends(py::lower(words[i]), ".ps1")) file = words[i];
+    } else if (one_of(name, {"bash", "sh", "zsh", "dash", "source", "."})) {
         for (size_t i = 1; i < words.size(); ++i) {    // -\w*c: the code is an argument, kit::commands reads it
             Cps t = py::decode(words[i]);
             if (t.size() > 1 && t[0] == '-' && t.back() == 'c' && std::all_of(t.begin() + 1, t.end(), py::word)) return false;
@@ -262,13 +266,14 @@ bool in_script(const Argv& words, const fs::path& top) {               // ran_co
             else if (i + 1 >= code.size() || code[i + 1] != '\n') lines += '\n';
         }
         code = lines;
+        if (ends(py::lower(file), ".ps1")) kind = Power;
         if (kind == File) {
             std::string first = code.substr(0, code.find('\n'));
             kind = sh_line(first) || ends(file, ".sh") ? Shell : begins(first, "#!") ? Code : None;
         }
     }
     if (code.find("push") == ALL) return false;
-    return kind == Code ? spelled_out(py::decode(code)) : kind == Shell && any_names_trunk(code);
+    return kind == Code ? spelled_out(py::decode(code)) : kind == Power ? any_names_trunk(kit::posix(code)) : kind == Shell && any_names_trunk(code);
 }
 
 bool api_write(const Argv& w) {                        // gh api that moves refs/heads/main on the server
@@ -302,34 +307,186 @@ bool alias_push(const Argv& w) {                       // git config alias.x "pu
     if (rest.empty() || !begins(py::lower(rest[0]), "alias.")) return false;
     return any_names_trunk(begins(rest[1], "!") ? rest[1].substr(1) : "git " + rest[1]);
 }
+
+Argv after_verb(const Argv& w, std::string& verb) {    // the words after git's subcommand, flags kept
+    GitWords g;
+    verb.clear();
+    if (!gitwords(w, g) || g.verb >= g.words.size()) return {};
+    verb = g.words[g.verb];
+    return Argv(g.words.begin() + g.verb + 1, g.words.end());
+}
+
+bool dry(const Argv& w) {                              // git push --dry-run (or -n) sends nothing
+    std::string verb;
+    Argv rest = after_verb(w, verb);
+    bool said = false;
+    for (size_t i = 0; i < rest.size(); ++i) {
+        const std::string& f = rest[i];
+        if (f == "--" || begins(f, "--no-d")) return false;
+        if (i && one_of(rest[i - 1], {"-o", "--push-option", "--receive-pack", "--exec", "--repo"})) continue;     // its value
+        if (begins(f, "--")) { said = said || longname(f) == "--dry-run"; continue; }
+        said = said || (begins(f, "-") && f.find('n') != ALL && f.find('o') == ALL &&
+            std::all_of(f.begin() + 1, f.end(), [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }));
+    }
+    return said;
+}
+
+void swap_all(std::string& text, const std::string& from, const std::string& to) {
+    for (size_t k = 0; (k = text.find(from, k)) != ALL; k += to.size()) text.replace(k, from.size(), to);
+}
+
+bool sure(std::string line, size_t steps) {            // must every step work before the last push runs? (mainpush_refuse.py: sure)
+    swap_all(line, "\\\n", " ");
+    std::string text;
+    char quote = 0;
+    for (size_t i = 0; i < line.size(); ++i) {         // what stands in quotes becomes q
+        char c = line[i];
+        if (quote) { if (c == '\\' && quote == '"') ++i; else if (c == quote) quote = 0; }
+        else if (c == '\'' || c == '"') quote = c, text += 'q';
+        else text += c;
+    }
+    size_t last = text.rfind("push");
+    if (quote || last == ALL) return false;
+    text.resize(last);
+    for (const char* quiet : {"2>&1", "&>/dev/null", "2>/dev/null"}) swap_all(text, quiet, " ");
+    swap_all(text, "&&", " ");
+    if (text.find_first_of(";|&\n\r(){}`$!#\\") != ALL) return false;
+    Argv words = py::split(text);
+    return size_t(std::count_if(words.begin(), words.end(), [](const std::string& x) { return one_of(x, {"checkout", "switch", "branch", "config"}); })) >= steps;
+}
+
+using Now = std::function<std::string()>;
+std::string after_slash(const std::string& s) { size_t k = s.find('/'); return k == ALL ? s : s.substr(k + 1); }
+
+std::string settings(const Argv& w, const Now& now) {  // git config push.default x, git branch -u origin/x; else ""
+    std::string verb;
+    Argv rest = after_verb(w, verb), names;
+    for (const std::string& a : rest) if (!begins(a, "-")) names.push_back(a);
+    if (verb == "config") {
+        if (!names.empty() && names[0] == "set") names.erase(names.begin());
+        if (names.size() < 2) return "";
+        std::string key = py::lower(names[0]);
+        bool ours = key == "push.default" || (key.size() > 13 && begins(key, "branch.") && ends(key, ".merge") && key.find('\n') == ALL);
+        return ours ? key + "=" + names[1] : "";
+    }
+    if (verb != "branch") return "";
+    for (size_t i = 0; i < rest.size(); ++i) {
+        std::string up = one_of(rest[i], {"-u", "--set-upstream-to"}) && i + 1 < rest.size() ? rest[i + 1]
+                       : begins(rest[i], "--set-upstream-to=") ? rest[i].substr(18) : "";
+        if (up.empty()) continue;
+        auto other = std::find_if(names.begin(), names.end(), [&](const std::string& n) { return n != up; });
+        return "branch." + py::lower(other != names.end() ? *other : now()) + ".merge=" + after_slash(up);
+    }
+    return "";
+}
+
+std::string stands(const Argv& w, const fs::path& where, const Now& now) {     // the branch these words step onto, else ""
+    std::string verb;
+    Argv rest = after_verb(w, verb), names;
+    for (const std::string& a : rest) if (!begins(a, "-") || a == "-") names.push_back(a);
+    auto has = [&](std::initializer_list<const char*> all) {
+        return std::any_of(rest.begin(), rest.end(), [&](const std::string& a) { return one_of(a, all); });
+    };
+    if (verb == "branch") {
+        if (names.empty() || names.size() > 2 || !has({"-m", "-M", "--move"})) return "";
+        return names.size() == 1 || names[0] == now() ? names.back() : "";
+    }
+    if (verb != "checkout" && verb != "switch") return "";
+    for (size_t i = 0; i + 1 < rest.size(); ++i) if (rest[i] == "--") return "";       // `checkout main -- a.txt` takes a file
+    for (size_t i = 0; i < rest.size(); ++i) {
+        if (one_of(rest[i], {"-b", "-B", "-c", "-C", "--orphan", "--create", "--force-create"}) && i + 1 < rest.size()) return rest[i + 1];
+        for (const char* o : {"--orphan=", "--create=", "--force-create="}) if (begins(rest[i], o)) return rest[i].substr(std::strlen(o));
+    }
+    if (names.size() != 1 || has({"-p", "--patch"})) return "";                // `checkout -p main` takes pieces of files
+    const std::string& name = names[0];
+    if (name == "-") return py::strip(kit::git(where, "rev-parse --abbrev-ref " + kit::arg("@{-1}")));
+    if (has({"-d", "--detach"})) return "HEAD";
+    if (has({"-t", "--track"})) return after_slash(name);                      // checkout -t origin/main makes the local main
+    std::error_code e;
+    if (verb == "checkout" && fs::exists(where / fs::path(kit::fs_bytes(name)), e)) {
+        Argv local = py::split(kit::git(where, "branch --format=" + kit::arg("%(refname:short)")));
+        if (std::find(local.begin(), local.end(), name) == local.end()) return "";     // a file or folder put back
+    }
+    return target(name);
+}
+
+bool kept_elsewhere(const fs::path& at, const std::string& name) {      // hookkit.kept_elsewhere(remote=True)
+    auto ours = [&](const std::string& ref) {                           // refs/remotes/<remote>/<name>
+        size_t k = begins(ref, "refs/remotes/") ? ref.find('/', 13) : ALL;
+        return k != ALL && k > 13 && ref.substr(k + 1) == name;
+    };
+    bool any = false;
+    for (const std::string& ref : py::split(kit::git(at, "for-each-ref --format=" + kit::arg("%(refname)")))) {
+        if (!ours(ref)) continue;
+        any = true;
+        Argv held = py::split(kit::git(at, "for-each-ref --contains " + kit::arg(ref) + " --format=" + kit::arg("%(refname)")));
+        if (std::none_of(held.begin(), held.end(), [&](const std::string& r) { return begins(r, "refs/remotes/") && !ours(r); })) return false;
+    }
+    return any;
+}
 }  // namespace
 
 GHM_HOOK(mainpush_refuse) {
-#ifdef _WIN32
-    const bool slashes = true;                          // os.name == "nt"
-#else
-    const bool slashes = false;
-#endif
     fs::path found_top;
     auto top = [&]() -> const fs::path& { if (found_top.empty()) found_top = kit::root(ev); return found_top; };
     auto refuse = [&](const char* why) { top(); return kit::deny(std::string("[mainpush.refuse] ") + why); };
     std::string line = kit::command(ev), cwd = ev["cwd"].text();
     if (line.find_first_not_of(" \n") == ALL) return Json();
-    for (const Argv& words : kit::typed(line))
-        if (in_script(words, cwd.empty() ? top() : fs::path(kit::fs_bytes(cwd))))
-            return refuse("The script or code this runs pushes to main or master. Push a branch and open a pull request.");
+    const auto said = kit::lines(ev);
+    for (const auto& [read, slashes] : said)
+        for (const Argv& words : kit::typed(read))
+            if (in_script(words, cwd.empty() ? top() : fs::path(kit::fs_bytes(cwd))))
+                return refuse("The script or code this runs pushes to main or master. Push a branch and open a pull request.");
     bool forced_seen = false, deleted_seen = false, unread_seen = false;
-    for (const Argv& w : kit::commands(line, slashes)) {   // through ( ), eval, bash -c, | bash...
+    std::map<std::string, Argv> on;                    // checkout -> the branches it may stand on: where it began, then each step
+    std::map<std::string, std::string> spots;          // folder -> its checkout
+    size_t steps = 0;
+    std::map<std::string, Argv> told;                  // checkout -> the push settings the line made
+    fs::path here = cwd.empty() ? top() : fs::path(kit::fs_bytes(cwd));        // where `cd` has taken the line
+    // here / "" would end in a separator, and on Windows `-C "C:\\x\\"` keeps its closing quote from git
+    auto inside = [&](const std::string& where) { return where.empty() ? here : here / fs::path(kit::fs_bytes(where)); };
+    auto spot = [&](const fs::path& at) -> const std::string& {
+        std::string& known = spots[at.u8string()];
+        if (known.empty()) known = py::strip(kit::git(at, "rev-parse --show-toplevel"));
+        if (known.empty()) known = fs::absolute(at / "x").lexically_normal().parent_path().u8string();
+        return known;
+    };
+    auto branches = [&](const fs::path& at) {
+        Argv stood = on.empty() ? Argv() : on[spot(at)];
+        return stood.empty() ? Argv{py::strip(kit::git(at, "rev-parse --abbrev-ref HEAD"))} : stood;
+    };
+    std::vector<Argv> runs;
+    for (const auto& [read, slashes] : said) for (Argv& w : kit::commands(read, slashes)) runs.push_back(std::move(w));
+    for (const Argv& w : runs) {                       // through ( ), eval, bash -c, | bash...
+        std::error_code e;
+        if (w.size() == 2 && w[0] == "cd" && fs::is_directory(here / fs::path(kit::fs_bytes(w[1])), e)) here /= fs::path(kit::fs_bytes(w[1]));
         Push got;
         if (!pushes(w, got)) {
+            GitWords g;
+            if (gitwords(w, g)) {
+                fs::path at = inside(g.where);
+                auto now = [&] { return branches(at).back(); };
+                std::string said = settings(w, now);
+                if (!said.empty()) told[spot(at)].push_back(said);
+                std::string step = stands(w, at, now);
+                if (!step.empty()) {
+                    Argv stood = branches(at);
+                    stood.push_back(step);
+                    on[spot(at)] = stood;
+                }
+                steps += size_t(!said.empty()) + size_t(!step.empty());
+            }
             if (api_write(w)) return refuse("Writing refs/heads/main or master through gh api is a push to it. Push a branch and open a pull request.");
             if (alias_push(w)) return refuse("An alias that pushes to main or master is refused: using it would land there.");
             if (trunk(target(pushconfig(w))))
                 return refuse("Setting a remote's push refspec to main or master is refused: the next `git push` would land there.");
             continue;
         }
-        fs::path dir = got.where.empty() ? top() : top() / got.where;
-        auto branch = [&] { return py::strip(kit::git(dir, "rev-parse --abbrev-ref HEAD")); };
+        if (dry(w)) continue;
+        fs::path dir = inside(got.where);
+        bool held = !steps || sure(line, steps);       // else a step may have failed, and the push still runs
+        Argv stood = branches(dir), set = told.empty() ? Argv() : told[spot(dir)];
+        if (held) stood = Argv{stood.back()};
         auto local = [&] { return py::split(kit::git(dir, "branch --format=" + kit::arg("%(refname:short)"))); };
         Argv names;
         for (const std::string& spec : got.specs) {
@@ -338,23 +495,34 @@ GHM_HOOK(mainpush_refuse) {
             std::string t = target(s);
             if (s == EVERY) { for (auto& n : local()) names.push_back(n); }
             else if (t.find('*') != ALL) { for (auto& n : local()) if (kit::fits(n, t)) names.push_back(n); }
-            else names.push_back(t == "HEAD" || t == "@" ? branch() : t);
+            else if (t == "HEAD" || t == "@") names.insert(names.end(), stood.begin(), stood.end());
+            else names.push_back(t);
         }
-        if (names.empty()) {                           // bare_lands(): git's own push.default, a -c wins
-            std::string way, here = branch();
-            bool set = false;
-            for (const std::string& c : got.config) if (begins(c, "push.default=")) way = c.substr(13), set = true;
-            if (!set) way = py::lower(py::strip(kit::git(dir, "config --get push.default")));
-            if (way == "matching") names = local();
-            else if (way == "upstream" || way == "tracking") {
-                std::string to = target(py::strip(kit::git(dir, "config --get " + kit::arg("branch." + here + ".merge"))));
-                names.push_back(to.empty() ? here : to);
-            } else names.push_back(here);
-        }
+        auto bare_lands = [&](const std::string& here, Argv config) {      // git's own push.default, a -c wins
+            std::string way;
+            config.insert(config.end(), got.config.begin(), got.config.end());
+            bool given = false;
+            for (const std::string& c : config) if (begins(c, "push.default=")) way = c.substr(13), given = true;
+            if (!given) way = py::lower(py::strip(kit::git(dir, "config --get push.default")));
+            if (way == "matching") { for (auto& n : local()) names.push_back(n); return; }
+            if (way != "upstream" && way != "tracking") { names.push_back(here); return; }
+            std::string key = "branch." + py::lower(here) + ".merge=", to;
+            for (const std::string& c : config) if (begins(c, key.c_str())) to = c.substr(key.size());
+            to = target(to.empty() ? py::strip(kit::git(dir, "config --get " + kit::arg("branch." + here + ".merge"))) : to);
+            names.push_back(to.empty() ? here : to);
+        };
+        if (names.empty())
+            for (const std::string& b : stood) {
+                bare_lands(b, set);                    // with what the line set before
+                if (!held && !set.empty()) bare_lands(b, Argv());
+            }
+        if (!held && std::any_of(names.begin(), names.end(), trunk))
+            return refuse("If a git step before this push fails, the push lands on main or master. Join them with && "
+                          "or name the branch: git push -u origin <branch>.");
         if (std::any_of(names.begin(), names.end(), trunk))
             return refuse("Pushing to main or master is refused. Push a branch and open a pull request.");
         forced_seen = forced_seen || got.forced;
-        deleted_seen = deleted_seen || got.deleted;
+        deleted_seen = deleted_seen || (got.deleted && !std::all_of(names.begin(), names.end(), [&](const std::string& n) { return kept_elsewhere(dir, n); }));
     }
     if (unread_seen)
         return ask("[mainpush.refuse] This push names its branch by a $(...) or a variable the guard cannot read, "
@@ -386,6 +554,80 @@ GHM_HOOK(bigwrite_cap) {
     return kit::deny("[bigwrite.cap] Content " + why + " is not written into the repo's files. Put it in scratch/ or "
                      "data/ (generate it with a script, or write a pointer).");
 }
+
+// ---- what the transcript holds: for secrets.write and breaker.trip ---
+namespace {
+std::vector<std::string> lines_in(const std::string& text) {
+    std::vector<std::string> out;
+    auto byte = [&](size_t i) { return i < text.size() ? static_cast<unsigned char>(text[i]) : 0u; };
+    for (size_t at = 0; at < text.size();) {
+        size_t end = at, next = text.size();           // str.splitlines(): every line end Python knows
+        for (; end < text.size(); ++end) {
+            unsigned c = byte(end);
+            size_t len = c == '\r' ? (byte(end + 1) == '\n' ? 2 : 1)
+                       : c == '\n' || c == '\v' || c == '\f' || (c >= 0x1c && c <= 0x1e) ? 1
+                       : c == 0xC2 && byte(end + 1) == 0x85 ? 2
+                       : c == 0xE2 && byte(end + 1) == 0x80 && (byte(end + 2) == 0xA8 || byte(end + 2) == 0xA9) ? 3 : 0;
+            if (len) { next = end + len; break; }
+        }
+        out.push_back(text.substr(at, end - at));
+        at = next;
+    }
+    return out;
+}
+
+bool row_of(const std::string& line, Json* row) {      // json.loads(line), false where it raises
+    try {
+        kit::Reader r(line);
+        *row = r.value();
+        r.ws();
+        return r.i == line.size();
+    } catch (...) {
+        return false;
+    }
+}
+
+// hookkit.py's said_by_person(transcript(ev)): every word the person typed in this session.
+std::string said_by_person(const Json& ev) {
+    const std::string path = ev["transcript_path"].text();
+    if (path.find('\0') != std::string::npos) throw 0;
+    std::error_code e;
+    if (path.empty() || fs::is_directory(fs::path(path), e)) return "";
+    std::ifstream f(fs::path(path), std::ios::binary);
+    if (!f) return "";
+    std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>()), said;
+    for (const std::string& line : lines_in(text)) {
+        Json row;
+        if (!row_of(line, &row) || !row.is_obj()) continue;
+        if (row["isMeta"].truthy() || row["isCompactSummary"].truthy() || row["isSidechain"].truthy()) continue;
+        const Json none = Json::object();
+        const Json &message = row["message"].is_obj() ? row["message"] : none, &body = message["content"];
+        const Json& role = message["role"].truthy() ? message["role"] : row["type"];
+        if (!role.is_str() || role.str != "user") continue;
+        if (row["origin"].truthy() && !row["origin"].is_obj()) throw 0;
+        if (row["origin"]["kind"].is_str() && row["origin"]["kind"].str == "task-notification") continue;
+        std::string typed, all;
+        bool result = false;
+        if (body.kind == Json::Arr) {
+            bool first_typed = true, first = true;
+            for (const Json& b : body.arr) {
+                if (!b.is_obj()) continue;
+                std::string type = b["type"].is_str() ? b["type"].str : "", words = b["text"].text();
+                result = result || type == "tool_result";
+                all += (first ? "" : "\n") + words, first = false;
+                if (type == "text") typed += (first_typed ? "" : "\n") + words, first_typed = false;
+            }
+        } else {
+            typed = body.text();
+            if (body.is_str()) all = body.str;
+        }
+        if (result || kit::from_person(typed).find_first_not_of(" \t\r\n\f\v") == std::string::npos) continue;
+        said += (said.empty() ? "" : "\n") + kit::from_person(all);
+    }
+    return said;
+}
+
+}  // namespace
 
 // ---- guards/secrets/secrets.write -------------------------------------------------------------------------
 // KINDS of secrets_write.py, each as "how long is its match at t[i]" (0: none), read by hand and not with std::regex:
@@ -426,7 +668,9 @@ size_t url_password(const Cps& t, size_t s) {          // scheme://user:pw@, unl
     if (!of(chr(t, s), "a") || (s && py::word(t[s - 1]))) return 0;                      // \b[a-z]
     size_t r = run(t, s + 1, "a0+.-", 16);
     if (r < 1 || r > 15 || !lit(t, s + 1 + r, "://")) return 0;
-    size_t user = s + r + 4, ulen = run_not(t, user, ":/@'\""), pw = user + ulen + 1;
+    size_t user = s + r + 4, at = user + run_not(t, user, "@");
+    if (chr(t, user) == '[' && chr(t, at) == '@' && ((at > user + 1 && t[at - 1] == ']') || chr(t, at + 1) == ']')) return 0;    // [user:pw]@ is a form to fill in
+    size_t ulen = run_not(t, user, ":/@'\""), pw = user + ulen + 1;
     if (!ulen || chr(t, user + ulen) != ':') return 0;
     size_t plen = run_not(t, pw, ":/@'\"$<{%");
     if (plen < 4 || chr(t, pw + plen) != '@') return 0;
@@ -440,7 +684,7 @@ size_t url_password(const Cps& t, size_t s) {          // scheme://user:pw@, unl
     }
     if (caps || xs || stars) return 0;                 // an ALL_CAPS placeholder, xxxx, ****
     if (plen == ulen && std::equal(t.begin() + user, t.begin() + user + ulen, t.begin() + pw)) return 0;
-    for (const char* w : {"pass", "password", "secret", "changeme", "hunter2"})
+    for (const char* w : {"pass", "passd", "passwor", "password", "pwd", "secret", "changeme", "hunter2"})
         if (low.size() == std::strlen(w) && lit(low, 0, w)) return 0;
     for (size_t k = 0; k < low.size(); ++k)
         for (const char* w : {"example", "dummy", "fake", "test"}) if (lit(low, k, w)) return 0;
@@ -652,17 +896,44 @@ const char* secret_kind(const Cps& text) {
 }  // namespace
 
 GHM_HOOK(secrets_write) {
-    const Json& ask = ev["tool_input"];
-    if (!ask.is_obj()) return Json();
+    const Json& given = ev["tool_input"];
+    if (!given.is_obj()) return Json();
     std::vector<std::string> texts;
     for (const char* k : {"content", "new_string", "new_source", "command"})
-        if (ask[k].is_str()) texts.push_back(ask[k].str);
-    for (auto& e : ask["edits"].arr) if (e.is_obj() && e["new_string"].is_str()) texts.push_back(e["new_string"].str);
+        if (given[k].is_str()) texts.push_back(given[k].str);
+    for (auto& e : given["edits"].arr) if (e.is_obj() && e["new_string"].is_str()) texts.push_back(e["new_string"].str);
     std::string lines, joined;                         // joined: a key split across MultiEdit edits
     for (size_t i = 0; i < texts.size(); ++i) { lines += (i ? "\n" : "") + texts[i]; joined += texts[i]; }
     const char* found = secret_kind(py::decode(lines));
     if (!found && texts.size() > 1) found = secret_kind(py::decode(joined));
     if (!found) return Json();
+    Cps word;
+    std::vector<Cps> typed;                            // each key the person typed: what is left without them decides
+    for (int32_t c : py::decode(said_by_person(ev) + " ")) {
+        if (!py::space(c) && !of(c, "'\"`,;<>")) { word.push_back(c); continue; }
+        if (word.size() >= 12 && secret_kind(word)) typed.push_back(word);
+        word.clear();
+    }
+    if (!typed.empty()) {
+        Cps apart, close;
+        for (size_t i = 0; i < texts.size(); ++i) {
+            Cps rest = py::decode(texts[i]);
+            for (const Cps& w : typed) {
+                Cps kept;
+                for (size_t k = 0; k < rest.size();) {
+                    if (k + w.size() <= rest.size() && std::equal(w.begin(), w.end(), rest.begin() + k)) k += w.size();
+                    else kept.push_back(rest[k++]);
+                }
+                rest = kept;
+            }
+            if (i) apart.push_back('\n');
+            apart.insert(apart.end(), rest.begin(), rest.end());
+            close.insert(close.end(), rest.begin(), rest.end());
+        }
+        if (!secret_kind(apart) && !secret_kind(close))
+            return ask(std::string("This puts the ") + found + " you gave into a file or a command as it is: whoever can read that can use it. "
+                       "Allow it only if you meant exactly that.");
+    }
     return kit::deny(std::string("[secrets.write] This edit or command holds a secret (") + found + "). Put it in an "
                      "env var or a git-ignored file and write only the variable's name here.");
 }
@@ -1003,28 +1274,9 @@ std::pair<long long, std::string> seen(const std::string& path, const std::strin
     std::map<std::string, std::string> ran;
     long long n = 0;
     std::string error;
-    auto byte = [&](size_t i) { return i < text.size() ? static_cast<unsigned char>(text[i]) : 0u; };
-    for (size_t at = 0; at < text.size();) {
-        size_t end = at, next = text.size();           // str.splitlines(): every line end Python knows
-        for (; end < text.size(); ++end) {
-            unsigned c = byte(end);
-            size_t len = c == '\r' ? (byte(end + 1) == '\n' ? 2 : 1)
-                       : c == '\n' || c == '\v' || c == '\f' || (c >= 0x1c && c <= 0x1e) ? 1
-                       : c == 0xC2 && byte(end + 1) == 0x85 ? 2
-                       : c == 0xE2 && byte(end + 1) == 0x80 && (byte(end + 2) == 0xA8 || byte(end + 2) == 0xA9) ? 3 : 0;
-            if (len) { next = end + len; break; }
-        }
-        std::string line = text.substr(at, end - at);
-        at = next;
+    for (const std::string& line : lines_in(text)) {
         Json rec;
-        try {
-            kit::Reader r(line);
-            rec = r.value();
-            r.ws();
-            if (r.i != line.size()) continue;
-        } catch (...) {
-            continue;
-        }
+        if (!row_of(line, &rec)) continue;
         const Json& message = rec["message"];
         bool user = is(rec["type"], "user");
         if (!message.is_obj() || !(user || is(rec["type"], "assistant"))) continue;
@@ -1082,6 +1334,44 @@ std::pair<long long, std::string> seen(const std::string& path, const std::strin
     }
     return {n, error};
 }
+
+// How many tries the owner's last message asked for, when it gives a number ("run it five times"); else 0.
+long long ordered(const std::string& path) {
+    static const char* const counted[] = {"two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"};
+    if (path.find('\0') != std::string::npos) throw Raised();
+    std::error_code e;
+    if (path.empty() || fs::is_directory(fs::path(path), e)) return 0;
+    std::ifstream f(fs::path(path), std::ios::binary);
+    if (!f) return 0;
+    std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>()), last;
+    for (const std::string& line : lines_in(text)) {
+        Json row;
+        if (!row_of(line, &row)) return 0;
+        if (!row.is_obj() || !is(row["type"], "user")) continue;
+        if (row["message"].truthy() && !row["message"].is_obj()) throw Raised();
+        if (row["message"]["content"].is_str()) last = row["message"]["content"].str;
+    }
+    Cps t = py::decode(last);
+    for (int32_t& c : t) c = py::fold(c);
+    auto spaces = [&](size_t i) { size_t n = 0; while (i + n < t.size() && py::space(t[i + n])) ++n; return n; };
+    auto unit = [&](size_t i) {                        // \s+(?:more\s+)?(?:times|tries|attempts)\b
+        size_t n = spaces(i);
+        if (!n) return false;
+        i += n;
+        if (lit(t, i, "more") && spaces(i + 4)) i += 4 + spaces(i + 4);
+        for (const char* w : {"times", "tries", "attempts"})
+            if (lit(t, i, w) && !(i + std::strlen(w) < t.size() && py::word(t[i + std::strlen(w)]))) return true;
+        return false;
+    };
+    for (size_t i = 0; i < t.size(); ++i) {
+        if (i && py::word(t[i - 1])) continue;
+        size_t digits = run(t, i, "0", 2);
+        if (digits && unit(i + digits)) return digits == 1 ? t[i] - '0' : (t[i] - '0') * 10 + t[i + 1] - '0';
+        for (long long k = 0; k < 9; ++k)
+            if (lit(t, i, counted[k]) && unit(i + std::strlen(counted[k]))) return k + 2;
+    }
+    return 0;
+}
 }  // namespace
 
 GHM_HOOK(breaker_trip) {
@@ -1123,7 +1413,7 @@ GHM_HOOK(breaker_trip) {
         fails.set(key, now);
     } else if (event == "PostToolUse" && !was.obj.empty()) {
         fails.erase(key);
-    } else if (event == "PreToolUse" && was["n"].num() >= after) {
+    } else if (event == "PreToolUse" && was["n"].num() >= std::max(after, ordered(ev["transcript_path"].text()))) {
         Json half = was;
         half.set("n", (long long)(after - 1));
         fails.set(key, half);

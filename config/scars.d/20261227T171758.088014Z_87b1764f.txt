@@ -1,0 +1,1 @@
+edit:loadout/kits/remember/compact/compact.window/* | loadout/kits/remember/compact/compact.seal/install.py: it stops without this piece's setting, and every stack that holds both stops there | python -B workshop/bench/blackoutGHM.py --run --pieces compact.window | blackout 2026-12-27

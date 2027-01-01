@@ -190,7 +190,7 @@ def plan(presets: Path) -> list[str]:
             if isinstance(env, dict) and key in env:
                 arms = " ".join(f"--arm {f.stem}@{key}={v}" for v in GRID.get(key, ()))
                 out.append(f"# {f.stem} {key}: {ROUNDS} rounds x {len(GRID[key])} values, one sheet")
-                out.append(f"for i in $(seq {ROUNDS}); do python -B workshop/bench/benchGHM.py --exam . --questions {SHEET} --model sonnet {arms} --plan-stop 0.95; done")
+                out.append(f"for i in $(seq {ROUNDS}); do python -B workshop/bench/benchGHM.py --exam . --questions {SHEET} --model sonnet {arms}; done")
     return out or ["no preset has a tunable limit: nothing to plan"]
 
 
@@ -272,4 +272,6 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        sys.exit(print(__doc__))
     sys.exit(main(sys.argv[1:]))

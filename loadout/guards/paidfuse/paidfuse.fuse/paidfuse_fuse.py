@@ -1,4 +1,4 @@
-"""paidfuse.fuse: a shell command that starts a paid Claude call is refused in a loop, and past a fuse count.
+"""paidfuse.fuse: a shell command that starts a paid Claude call is refused in a loop, and past a fuse count if you set one.
 
     PreToolUse (Bash and PowerShell) hook:  python -S -B .claude/hooks/paidfuse_fuse.py
     python paidfuse_fuse.py --selftest
@@ -12,7 +12,7 @@ once made 14 of them before anyone saw it. Two refusals:
     in a loop       the command also has a loop: for/while/until/select ... do, a PowerShell loop, a function that calls
                     itself, or a tool that starts its command again and again (xargs, parallel, watch, entr, find -exec);
                     in brackets, in $( ), inside bash -c too. Nobody can see how many calls it makes, so it is refused on sight
-    past the fuse   this would be the LIMIT-th (5; GHM_PAIDFUSE_LIMIT in the environment sets it) paid call since the
+    past the fuse   only when GHM_PAIDFUSE_LIMIT is set in the environment (no count by default): this would be that paid call since the
                     person last spoke, counted from the transcript, each call in one line counted. The person's next message resets the count
 
 Not paid, let through: a loop with no claude call, `claude mcp list` and other non -p commands, a word that only
@@ -185,7 +185,7 @@ def paid(command: str) -> int:
     """How many paid calls the line holds, each written one counted once. The line runs `claude -p` / `claude --print` (any flags between), or fetches api.anthropic.com. Read with
     kit.commands, so a script that only holds the text "claude -p" (one editing this guard, a gh --body) makes no
     call, and `bash -c 'claude -p x'`, `(claude -p x)`, `nice claude -p x` or python's os.system('claude -p x') do."""
-    count = 0
+    count, fed = 0, kit.fed(command)      # asked first: the kit keeps its last few readings, and the calls below read more lines
     for argv in kit.commands(command):
         argv = [argv[0].lstrip("{") or argv[0], *argv[1:]] if argv else [""]
         run = unrun(started(argv))
@@ -200,7 +200,7 @@ def paid(command: str) -> int:
             count += (any(program_paid(argv, a) for a in argv[1:])       # python -c "os.system('claude -p x')"
                       or claude_words(run)               # curl, wget, ssh host curl https://api.anthropic.com
                       or base(run[0]).lower() in NET_TOOLS and any("api.anthropic.com" in a.lower() for a in run[1:]))
-    return count + sum(program_paid(argv, text) for argv, text in kit.fed(command))   # a program fed to python or node
+    return count + sum(program_paid(argv, text) for argv, text in fed)   # a program fed to python or node
 
 
 def looped(command: str) -> bool:
@@ -236,11 +236,12 @@ def looped(command: str) -> bool:
     return any(looped(code) for code in inside)
 
 
-def limit() -> int:
+def limit() -> float:
+    """The owner's fuse; none unless set (Max, 2026-12-31)."""
     try:
-        return max(1, int(os.environ.get("GHM_PAIDFUSE_LIMIT", "5")))
-    except ValueError:
-        return 5
+        return max(1, int(os.environ["GHM_PAIDFUSE_LIMIT"]))
+    except (KeyError, ValueError):
+        return float("inf")
 
 
 def asked(command: str) -> int:
@@ -300,7 +301,7 @@ def selftest() -> int:
         return got
 
     bad = []
-    bad += ["third call under the default fuse refused"] * (ask('claude -p "sum c.md"', two) is not None)
+    bad += ["a call refused by count with no fuse set"] * (ask('claude -p "sum c.md"', two) is not None)
     got = ask('claude -p "sum c.md"', two, 3)
     bad += ["third call at fuse 3 let through"] * (got is None)
     bad += ["the count is not said"] * ("number 3" not in str(got))
@@ -332,9 +333,16 @@ def selftest() -> int:
         'claude -p "wait while you do it"', "claude -p 'for each file (all of them) do a check'", "claude() { command claude --model haiku \"$@\"; }; claude -p x",
         "(claude -p x)", "bash -c 'claude -p \"until it is done, do it\"'", "cat notes.md | claude -p 'watch this'", "gh run watch 12 && claude -p x",
         "pwsh -Command 'claude -p hi'", "f() { claude -p x; }; f", "claude -p x < find.txt") if ask(line) is not None]
-    bad += ["five calls in one line passed the fuse"] * (ask(" & ".join(["claude -p x"] * 5)) is None or ask(" & ".join(["claude -p x"] * 4)) is not None)
+    many = lambda n: " & ".join(["claude -p x"] * n)
+    bad += ["500 calls in one line passed a fuse of 500"] * (ask(many(500), fuse=500) is None or ask(many(499), fuse=500) is not None)
+    bad += ["calls were counted with no fuse set"] * (ask(many(600)) is not None)
+    bad += ["five calls in one line passed a fuse of 5"] * (ask(" & ".join(["claude -p x"] * 5), fuse=5) is None or ask(" & ".join(["claude -p x"] * 4), fuse=5) is not None)
     bad += [f"no paid call, refused: {line}" for line in ("watch -n1 git status", "seq 3 | parallel echo", "find . -exec grep claude {} \\;",
-                                                           "pwsh -Command 'while ($true) { git status }'") if ask(line, fuse=1) is not None]
+                                                           "pwsh -Command 'while ($true) { git status }'",
+                                                           "python3 -c \"import anthropic; print(anthropic.Anthropic().models.list())\"")
+            if ask(line, fuse=1) is not None]
+    bad += ["a loop of paid calls with a braced variable in quoted code let through"] * (
+        "inside a loop" not in str(ask("bash -c 'for f in a b; do claude --model ${M} -p x; done'")))
     bad += ["npm x or an upper-case API host let through"] * any(ask(c, two, 3) is None for c in (
         "npm x -- claude -p x", "curl -s https://API.Anthropic.com/v1/messages"))
     bad += ["api call at the fuse let through"] * (ask("curl -s https://api.anthropic.com/v1/messages -d @q.json", two, 3) is None)

@@ -1,6 +1,6 @@
 ---
 name: wayfinder-ticket-claim
-description: Claim one open wayfinder ticket for a named worker, so no other session takes the same question. Use when starting work on a frontier ticket, right after choosing it from the frontier. Refuses any ticket that is not open. Asks before writing the claim.
+description: Claims one open wayfinder ticket for a worker. Use when starting work on a frontier ticket, right after choosing it. Refuses tickets not open, asks before writing.
 ---
 
 # Wayfinder ticket (claim)
@@ -23,3 +23,7 @@ work starts.
 
 - A claim is a status change only. It does not answer the question.
 - Never take a ticket claimed by someone else. Ask the user to release it.
+
+## When
+
+Claim one open wayfinder ticket for a named worker, so no other session takes the same question. Use when starting work on a frontier ticket, right after choosing it from the frontier. Refuses any ticket that is not open. Asks before writing the claim.

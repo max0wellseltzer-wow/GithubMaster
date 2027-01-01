@@ -33,8 +33,7 @@ FAILED = re.compile(r"\b(?:FAIL(?:ED|URES?)?|ERRORS?|Traceback)\b|\b[1-9]\d* (?:
                     r"|\bRan 0 tests\b|\bno tests\b")
 PASSED = re.compile(r"\bok\b|\bpassed\b|\b0 faults\b|\bpassing\b|All .* pass|Success: no issues", re.I)
 WORK = re.compile(r'"type":\s*"tool_use"[^{}]*"name":\s*"(?:Edit|Write|MultiEdit|NotebookEdit)"')
-SAY = ("stop.decider: the checks you just ran pass. If every part of the task is done, stop now and say so in one line; "
-       "do not run them again or re-read what you changed.")
+SAY = "stop.decider: the checks pass. If all of the task is done, stop and say so in one line; do not re-run or re-read."
 
 
 def worked(event: dict) -> bool:

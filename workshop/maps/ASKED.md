@@ -125,7 +125,7 @@ Rules:
 - kind: wish
 - answered: yes
 - by: guards/dupes/dupes.graph; checks/dupes/dupes.clones; checks/rebuild/rebuild.island; checks/rebuild/rebuild.judge; guards/rebuild/rebuild.notice; recipe find-before-build
-- where: `loadout/guards/dupes/dupes.graph/dupes_guard.py::before_write`; `loadout/checks/dupes/dupes.clones/dupes_check.py::check`; `loadout/checks/rebuild/rebuild.island/island_check.py::islands`; `loadout/checks/rebuild/rebuild.judge/judge_check.py::check`; `loadout/guards/rebuild/rebuild.notice/rebuild_notice.py::hold`
+- where: `loadout/guards/dupes/dupes.graph/dupes_guard.py::before_write`; `loadout/checks/dupes/dupes.clones/dupes_check.py::check`; `loadout/checks/rebuild/rebuild.island/island_check.py::islands`; `loadout/checks/rebuild/rebuild.judge/judge_check.py::review`; `loadout/guards/rebuild/rebuild.notice/rebuild_notice.py::hold`
 - mapped: 2026-12-03, a session. The same search failed in Max's words before this page existed, the root cause these guards only catch after the fact
 - verified:
 

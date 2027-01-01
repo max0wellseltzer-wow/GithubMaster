@@ -1,6 +1,6 @@
 ---
 name: open-steps-sweep
-description: Never let the user be the one who remembers what is left. Before you list remaining steps, say anything is done, end a long turn, or resume after a compaction, sweep the session transcript YOURSELF - every message the user typed or sent mid-turn plus your own open promises (via promise-ledger) - into a checklist where a line closes only with evidence, and `check` exits 1 while anything is open. Use this whenever the user asks "what's left", "are we done", "did you do everything I asked", "scan the transcript", "finish all old tasks", "don't move on until everything is complete", after any compaction summary, and before every final report of a multi-step session. Pairs with promise-ledger, finish-everything, max-inbox and skill-maestro.
+description: Sweeps the transcript for every open ask and promise into an evidence checklist. Use when asked "what's left", "are we done" or "did you do everything", after a compaction, and before a final report.
 ---
 
 # open-steps-sweep
@@ -32,7 +32,7 @@ python sweep.py asks --since 2026-10-18T16:00 --grep skill
 python sweep.py promises [TRANSCRIPT]               # your promises with no evidence yet (needs promise-ledger)
 python sweep.py write OPEN_STEPS.md [TRANSCRIPT] [--since ISO] [--last N]
 python sweep.py check OPEN_STEPS.md                 # exit 1 while a line is open or ticked without evidence
-python sweep.py --selftest                          # 5 checks
+python sweep.py --selftest                          # 6 checks
 ```
 
 Pure stdlib. Reads transcripts read-only (`~/.claude/projects/<folder>/<session>.jsonl`). Skips tool results,

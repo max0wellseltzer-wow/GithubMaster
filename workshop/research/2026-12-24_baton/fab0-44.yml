@@ -1,0 +1,709 @@
+version: 2
+name: heal-until-quiet
+description: "The doctor looks, a repair is planned, you say yes, and the doctor is asked again until it is quiet."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 6 }
+states:
+  look: { run: ghm, with: { station: doctor }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: plan }, { to: stuck }], failed: stuck } }
+  plan: { run: ghm, with: { station: fix-plan }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: ok }, { to: stuck }], failed: stuck } }
+  ok: { timeout: 7d, on: { approve: { to: fix, by: [owner] }, leave: { to: dropped, by: [owner] }, timeout: dropped } }
+  fix: { run: ghm, with: { station: fix }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: look, failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: look, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: ward-round
+description: "Every clinician gets its own child run, so one slow or broken clinician never hides what the others found."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { children: 20 }
+states:
+  round: { run: ghm, with: { station: clinic-names }, uses: { skills: [work-a-line] }, timeout: 7d, children: { pipeline: ward-bed }, on: { children.done: [{ where: { failed: 0, cancelled: 0 }, to: done }, { to: triage }], failed: stuck, timeout: stuck } }
+  triage: { run: mind, with: { skill: clinic-fix }, uses: { skills: [clinic-fix] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [treated, nothing] } } }, on: { done: done, failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: round, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: ward-bed
+description: "One clinician on one workspace. It ends failed when it finds something, so its parent can count the sick."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] } }
+states:
+  look: { run: ghm, with: { station: clinic, args: ["{input}"] }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: sick }, { to: stuck }], failed: stuck } }
+  sick: { end: failed }
+  stuck: { timeout: 7d, on: { retry: { to: look, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: canary-update
+description: "A new GHM goes to one workspace first and soaks for a day. Silence sends it to the rest, one word stops it."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] } }
+start: [{ on: api }]
+states:
+  fresh: { run: ghm, with: { station: latest }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: first }, { to: stuck }], failed: stuck } }
+  first: { run: ghm, with: { station: apply, args: [lean] }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: soak, failed: stuck } }
+  soak: { timeout: 1d, on: { timeout: rest, alarm: { to: dropped, by: [owner] } } }
+  rest: { run: ghm, with: { station: update }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: done, failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: fresh, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: first-bad-commit
+description: "A doctor fault is traced to the commit that brought it in, and the fix waits for its merge on GitHub."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+states:
+  look: { run: ghm, with: { station: doctor }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: trace }, { to: stuck }], failed: stuck } }
+  trace: { run: ghm, with: { station: bisect }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: found }, to: mend }, { where: { verdict: unsure }, to: mend }, { to: stuck }], failed: stuck } }
+  mend: { run: mind, with: { skill: first-bad-commit }, uses: { skills: [first-bad-commit] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [opened, no-fix] } } }, on: { done: [{ where: { verdict: opened }, to: land }, { where: { verdict: no-fix }, to: dropped }], failed: stuck } }
+  land: { timeout: 7d, on: { github.pull_request.closed: [{ where: { merged: true }, to: done }, { to: dropped }], merged: { to: done, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: look, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: surface-keeper
+description: "What `ghm` prints is compared with what it promised. You say whether a change was meant or a mistake."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 5 }
+states:
+  print: { run: ghm, with: { station: surface }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: meant }, { to: stuck }], failed: stuck } }
+  meant: { timeout: 3d, on: { meant: { to: accept, by: [owner] }, mistake: { to: repair, by: [owner] }, timeout: dropped } }
+  accept: { run: ghm, with: { station: surface-update, args: ["{input}"] }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: print, failed: stuck } }
+  repair: { run: mind, with: { skill: surface-guard }, uses: { skills: [surface-guard] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [fixed, stuck] } } }, on: { done: [{ where: { verdict: fixed }, to: print }, { where: { verdict: stuck }, to: dropped }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: print, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: contract-truth
+description: "Every promise in CONTRACT.md is held against the saved output that should prove it, until none is loose."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 6 }
+states:
+  read: { run: ghm, with: { station: contract }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: mend }, { to: stuck }], failed: stuck } }
+  mend: { run: mind, with: { skill: stale-docs-sweep }, uses: { skills: [stale-docs-sweep] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [mended, needs-owner] } } }, on: { done: [{ where: { verdict: mended }, to: read }, { where: { verdict: needs-owner }, to: ok }], failed: stuck } }
+  ok: { timeout: 7d, on: { agree: { to: read, by: [owner] }, leave: { to: dropped, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: read, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: drift-tribunal
+description: "Workspaces that should be alike are compared. For the odd one out you pick: join the fleet, or lead it."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+states:
+  weigh: { run: ghm, with: { station: drift, args: ["{input}"] }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: rule }, { to: stuck }], failed: stuck } }
+  rule: { timeout: 7d, on: { join: { to: bring, by: [owner] }, lead: { to: spread, by: [owner] }, timeout: dropped } }
+  bring: { run: ghm, with: { station: apply, args: ["{input}"] }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: weigh, failed: stuck } }
+  spread: { run: mind, with: { skill: preset-compare }, uses: { skills: [preset-compare] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [spread, split] } } }, on: { done: [{ where: { verdict: spread }, to: weigh }, { where: { verdict: split }, to: done }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: weigh, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: ramble-to-piece
+description: "A ramble is grilled into one idea, killed if GHM already has it, built, then tried by someone who never saw it."
+people: { owner: [max0wellseltzer-wow] }
+executors: { mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 4 }
+states:
+  grill: { run: mind, with: { skill: grilling }, uses: { skills: [grilling] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, empty] } } }, on: { done: [{ where: { verdict: clear }, to: exists }, { where: { verdict: empty }, to: dropped }], failed: stuck } }
+  exists: { run: mind, with: { skill: already-done }, uses: { skills: [already-done] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [new, have-it] } } }, on: { done: [{ where: { verdict: new }, to: build }, { where: { verdict: have-it }, to: done }], failed: stuck } }
+  build: { run: mind, with: { skill: guard-authoring-guard }, uses: { skills: [guard-authoring-guard] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [built, stuck] } } }, on: { done: [{ where: { verdict: built }, to: stranger }, { where: { verdict: stuck }, to: dropped }], failed: stuck } }
+  stranger: { run: mind, with: { skill: first-hand }, uses: { skills: [first-hand] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [works, confused] } } }, on: { done: [{ where: { verdict: works }, to: ok }, { where: { verdict: confused }, to: build }], failed: stuck } }
+  ok: { timeout: 7d, on: { keep: { to: done, by: [owner] }, bin: { to: dropped, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: grill, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: quarantine-dock
+description: "A stranger's installer runs in a copy with a throwaway home. If it reaches outside, the line ends there."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] } }
+start: [{ on: api }]
+states:
+  dock: { run: ghm, with: { station: quarantine, args: ["{input}"] }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: ok }, { where: { verdict: found }, to: leaked }, { to: stuck }], failed: stuck } }
+  leaked: { end: failed }
+  ok: { timeout: 3d, on: { admit: { to: done, by: [owner] }, turn-away: { to: dropped, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: dock, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: shelf-life
+description: "A tested piece nobody uses is given one week in a workspace, then its receipt decides whether it stays."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+states:
+  shelf: { run: ghm, with: { station: shelf }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: pick }, { to: stuck }], failed: stuck } }
+  pick: { run: mind, with: { skill: piece-pick }, uses: { skills: [piece-pick] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [picked, none] } } }, on: { done: [{ where: { verdict: picked }, to: trial }, { where: { verdict: none }, to: done }], failed: stuck } }
+  trial: { timeout: 7d, on: { timeout: receipt, pull: { to: dropped, by: [owner] } } }
+  receipt: { run: ghm, with: { station: receipts }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: keep }, { where: { verdict: found }, to: keep }, { to: stuck }], failed: stuck } }
+  keep: { timeout: 7d, on: { keep: { to: done, by: [owner] }, retire: { to: dropped, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: shelf, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: fit-to-folder
+description: "A folder is read, the stacks that fit it are named, the plan is shown, and nothing is installed before your yes."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] } }
+start: [{ on: api }]
+states:
+  fit: { run: ghm, with: { station: fit }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: plan }, { to: stuck }], failed: stuck } }
+  plan: { run: ghm, with: { station: plan, args: ["{input}"] }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: ok }, { to: stuck }], failed: stuck } }
+  ok: { timeout: 7d, on: { approve: { to: apply, by: [owner] }, leave: { to: dropped, by: [owner] }, timeout: dropped } }
+  apply: { run: ghm, with: { station: apply, args: ["{input}"] }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: proof, failed: stuck } }
+  proof: { run: ghm, with: { station: doctor }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: dropped }, { to: stuck }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: fit, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: hatchery
+description: "Idea cards that never became pieces are counted, and up to three hatch at once, each in a child run of its own."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { children: 3 }
+states:
+  cards: { run: ghm, with: { station: cards }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: hatch }, { to: stuck }], failed: stuck } }
+  hatch: { run: mind, with: { skill: idea-card-write }, uses: { skills: [idea-card-write] }, timeout: 7d, children: { pipeline: card-hatch }, on: { children.done: [{ where: { failed: 0, cancelled: 0 }, to: done }, { to: cull }], failed: stuck, timeout: stuck } }
+  cull: { timeout: 7d, on: { again: { to: cards, by: [owner] }, enough: { to: done, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: cards, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: card-hatch
+description: "One idea card becomes one piece, or is dropped with its reason."
+people: { owner: [max0wellseltzer-wow] }
+executors: { mind: { type: manual, by: [owner] } }
+states:
+  build: { run: mind, with: { skill: idea-card-write }, uses: { skills: [idea-card-write] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [built, dead] } } }, on: { done: [{ where: { verdict: built }, to: prove }, { where: { verdict: dead }, to: dropped }], failed: stuck } }
+  prove: { run: mind, with: { skill: selftest-everything-quick }, uses: { skills: [selftest-everything-quick] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [passes, fails] } } }, on: { done: [{ where: { verdict: passes }, to: done }, { where: { verdict: fails }, to: dropped }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: build, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: orphan-reach
+description: "Pieces no stack and no preset names are sorted into two doors: one gets a home, the other gets retired."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+states:
+  count: { run: ghm, with: { station: unused }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: sort }, { to: stuck }], failed: stuck } }
+  sort: { run: mind, with: { skill: stack-composer }, uses: { skills: [stack-composer] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [home, retire, leave] } } }, on: { done: [{ where: { verdict: home }, to: ok }, { where: { verdict: retire }, to: ok }, { where: { verdict: leave }, to: done }], failed: stuck } }
+  ok: { timeout: 7d, on: { agree: { to: done, by: [owner] }, disagree: { to: sort, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: count, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: crossbreed
+description: "Two presets are bred six ways from the bench's own rows. Only a child that beats both parents gets a paid trial."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+states:
+  breed: { run: ghm, with: { station: cross, args: ["{input}"] }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: trial }, { where: { verdict: unsure }, to: dropped }], failed: stuck } }
+  trial: { timeout: 7d, on: { pay: { to: race, by: [owner] }, skip: { to: done, by: [owner] }, timeout: dropped } }
+  race: { run: mind, with: { skill: ab-arms-quick }, uses: { skills: [ab-arms-quick] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [better, worse] } } }, on: { done: [{ where: { verdict: better }, to: done }, { where: { verdict: worse }, to: dropped }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: breed, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: bet-then-settle
+description: "A change is a bet, locked before the edit. The bench settles it, and a harmful one goes back out."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+states:
+  bet: { run: mind, with: { skill: settle-bets }, uses: { skills: [settle-bets] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [locked, vague] } } }, on: { done: [{ where: { verdict: locked }, to: intact }, { where: { verdict: vague }, to: dropped }], failed: stuck } }
+  intact: { run: ghm, with: { station: bets-audit }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: edit }, { where: { verdict: found }, to: dropped }, { to: stuck }], failed: stuck } }
+  edit: { run: mind, with: { skill: prove-then-fix }, uses: { skills: [prove-then-fix] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [edited, stuck] } } }, on: { done: [{ where: { verdict: edited }, to: pay }, { where: { verdict: stuck }, to: dropped }], failed: stuck } }
+  pay: { timeout: 7d, on: { pay: { to: settle, by: [owner] }, stop: { to: dropped, by: [owner] }, timeout: dropped } }
+  settle: { run: ghm, with: { station: bets }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: undo }, { where: { verdict: unsure }, to: undo }], failed: stuck } }
+  undo: { timeout: 7d, on: { roll-back: { to: dropped, by: [owner] }, keep: { to: done, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: bet, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: next-dollar
+description: "The bench says which run would teach the most for its price. You fund one, and it asks again."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 10 }
+states:
+  worth: { run: ghm, with: { station: next-run }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: fund }, { to: stuck }], failed: stuck } }
+  fund: { timeout: 7d, on: { fund: { to: spend, by: [owner] }, enough: { to: done, by: [owner] }, timeout: dropped } }
+  spend: { run: mind, with: { skill: bench-it }, uses: { skills: [bench-it] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [ran, failed] } } }, on: { done: [{ where: { verdict: ran }, to: worth }, { where: { verdict: failed }, to: dropped }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: worth, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: quote-first
+description: "A job gets its price before it gets a budget. Over your number it is cut smaller and priced again."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 4 }
+states:
+  quote: { run: ghm, with: { station: price }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: found }, to: ok }, { where: { verdict: clear }, to: ok }, { to: stuck }], failed: stuck } }
+  ok: { timeout: 3d, on: { "yes": { to: go, by: [owner] }, smaller: { to: cut, by: [owner] }, timeout: dropped } }
+  cut: { run: mind, with: { skill: plan-then-batch-edit }, uses: { skills: [plan-then-batch-edit] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [cut, cannot] } } }, on: { done: [{ where: { verdict: cut }, to: quote }, { where: { verdict: cannot }, to: dropped }], failed: stuck } }
+  go: { run: ghm, with: { station: away, args: ["{input}"] }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: done, failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: quote, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: forecast-league
+description: "GHM's own forecasts are scored, then left alone for a week and scored again, to see who is learning."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 20 }
+states:
+  score: { run: ghm, with: { station: forecasts }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: week }, { to: stuck }], failed: stuck } }
+  week: { timeout: 7d, on: { timeout: score, enough: { to: done, by: [owner] } } }
+  stuck: { timeout: 7d, on: { retry: { to: score, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: mutant-hunt
+description: "Small bugs are planted in a piece. Each one its test does not notice becomes a new test, then the hunt repeats."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 8 }
+states:
+  plant: { run: ghm, with: { station: mutants, args: ["{input}"] }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: catch }, { to: stuck }], failed: stuck } }
+  catch: { run: mind, with: { skill: mutation-plants-grow }, uses: { skills: [mutation-plants-grow] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [caught, equivalent, stuck] } } }, on: { done: [{ where: { verdict: caught }, to: plant }, { where: { verdict: equivalent }, to: done }, { where: { verdict: stuck }, to: dropped }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: plant, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: stale-claims
+description: "Old claims in PROOF.md are each rerun in a child of their own. One that no longer holds stops being quoted."
+people: { owner: [max0wellseltzer-wow] }
+executors: { mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { children: 12 }
+states:
+  claims: { run: mind, with: { skill: verify-packet }, uses: { skills: [verify-packet] }, timeout: 7d, children: { pipeline: claim-rerun }, on: { children.done: [{ where: { failed: 0, cancelled: 0 }, to: done }, { to: mend }], failed: stuck, timeout: stuck } }
+  mend: { run: mind, with: { skill: current-version-resolver }, uses: { skills: [current-version-resolver] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [reworded, needs-owner] } } }, on: { done: [{ where: { verdict: reworded }, to: done }, { where: { verdict: needs-owner }, to: ok }], failed: stuck } }
+  ok: { timeout: 7d, on: { agree: { to: done, by: [owner] }, disagree: { to: mend, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: claims, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: claim-rerun
+description: "One claim, run again word for word by someone who was not told what it should print."
+people: { owner: [max0wellseltzer-wow] }
+executors: { mind: { type: manual, by: [owner] } }
+states:
+  rerun: { run: mind, with: { skill: short-vs-real-check }, uses: { skills: [short-vs-real-check] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [holds, broke] } } }, on: { done: [{ where: { verdict: holds }, to: done }, { where: { verdict: broke }, to: dropped }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: rerun, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: blind-jury
+description: "Three judges each read the same work alone. Two of three pass it; a split jury comes to you."
+people: { owner: [max0wellseltzer-wow] }
+executors: { mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { children: 3 }
+states:
+  jury: { run: mind, with: { skill: honest-finder }, uses: { skills: [honest-finder] }, timeout: 7d, children: { pipeline: juror }, on: { children.done: [{ where: { failed: [0, 1], cancelled: 0 }, to: done }, { to: split }], failed: stuck, timeout: stuck } }
+  split: { timeout: 7d, on: { pass: { to: done, by: [owner] }, fail: { to: dropped, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: jury, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: juror
+description: "One judge, one work, no sight of the other judges."
+people: { owner: [max0wellseltzer-wow] }
+executors: { mind: { type: manual, by: [owner] } }
+states:
+  judge: { run: mind, with: { skill: attack-my-claim-fresh }, uses: { skills: [attack-my-claim-fresh] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [stands, falls] } } }, on: { done: [{ where: { verdict: stands }, to: done }, { where: { verdict: falls }, to: dropped }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: judge, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: receipt-appeal
+description: "Where the hand-kept list and the bench's rows disagree about a piece, the rows win unless you hear an appeal."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+states:
+  differ: { run: ghm, with: { station: receipts }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: appeal }, { to: stuck }], failed: stuck } }
+  appeal: { timeout: 3d, on: { timeout: rows, hear: { to: hearing, by: [owner] } } }
+  hearing: { run: mind, with: { skill: receipts-report-check }, uses: { skills: [receipts-report-check] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [upheld, overturned] } } }, on: { done: [{ where: { verdict: upheld }, to: rows }, { where: { verdict: overturned }, to: done }], failed: stuck } }
+  rows: { run: mind, with: { skill: receipts-report-log }, uses: { skills: [receipts-report-log] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [updated, cannot] } } }, on: { done: [{ where: { verdict: updated }, to: done }, { where: { verdict: cannot }, to: dropped }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: differ, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: verdict-stamps
+description: "Research pages that print a verdict without saying which version they measured are stamped or struck."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 15 }
+states:
+  read: { run: ghm, with: { station: stamps }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: stamp }, { to: stuck }], failed: stuck } }
+  stamp: { run: mind, with: { skill: provenance-note-write }, uses: { skills: [provenance-note-write] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [stamped, struck, leave] } } }, on: { done: [{ where: { verdict: stamped }, to: read }, { where: { verdict: struck }, to: read }, { where: { verdict: leave }, to: done }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: read, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: king-of-the-hill
+description: "The best setup on the board defends its place against one challenger at a time, until nobody is left to try."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 12 }
+states:
+  king: { run: ghm, with: { station: arena }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: challenge }, { to: stuck }], failed: stuck } }
+  challenge: { run: mind, with: { skill: headroom-task-finder-find }, uses: { skills: [headroom-task-finder-find] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [challenger, nobody] } } }, on: { done: [{ where: { verdict: challenger }, to: fund }, { where: { verdict: nobody }, to: done }], failed: stuck } }
+  fund: { timeout: 7d, on: { fight: { to: fight, by: [owner] }, rest: { to: done, by: [owner] }, timeout: dropped } }
+  fight: { run: mind, with: { skill: ab-arms-full }, uses: { skills: [ab-arms-full] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [king-holds, new-king, draw] } } }, on: { done: [{ where: { verdict: king-holds }, to: challenge }, { where: { verdict: new-king }, to: king }, { where: { verdict: draw }, to: challenge }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: king, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: readme-lie-detector
+description: "Every number in the README is held against the rows it came from. One wrong number opens a repair."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 4 }
+states:
+  numbers: { run: ghm, with: { station: readme }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: repair }, { to: stuck }], failed: stuck } }
+  repair: { run: mind, with: { skill: stale-docs-sweep }, uses: { skills: [stale-docs-sweep] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [fixed, needs-run] } } }, on: { done: [{ where: { verdict: fixed }, to: numbers }, { where: { verdict: needs-run }, to: ok }], failed: stuck } }
+  ok: { timeout: 7d, on: { strike: { to: done, by: [owner] }, rerun: { to: dropped, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: numbers, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: ticket-to-merge
+description: "An issue labelled factory becomes a branch, a proof and a pull request, and ends only when you merge it."
+people: { owner: [max0wellseltzer-wow] }
+executors: { mind: { type: manual, by: [owner] } }
+start: [{ on: github.issues.labeled, where: { label: factory, sender_type: User } }, { on: api }]
+limits: { visits: 5 }
+states:
+  work: { run: mind, with: { skill: prove-then-fix }, uses: { skills: [prove-then-fix] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [opened, unclear] } } }, on: { done: [{ where: { verdict: opened }, to: review }, { where: { verdict: unclear }, to: ask-you }], failed: stuck } }
+  ask-you: { timeout: 7d, on: { answered: { to: work, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  review: { timeout: 7d, on: { github.pull_request_review.submitted: [{ where: { state: changes_requested }, to: work }], github.pull_request.closed: [{ where: { merged: true }, to: done }, { to: dropped }], changes: { to: work, by: [owner] }, merged: { to: done, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: work, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: collision-train
+description: "Pull requests that are ready are checked against each other first. A clash is mended before it can board."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: github.pull_request.ready_for_review }, { on: api }]
+limits: { visits: 6 }
+states:
+  couple: { run: ghm, with: { station: collisions, args: ["{input}"] }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: board }, { where: { verdict: found }, to: mend }, { where: { verdict: unsure }, to: board }], failed: stuck } }
+  mend: { run: mind, with: { skill: branch-integrate }, uses: { skills: [branch-integrate] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [mended, theirs] } } }, on: { done: [{ where: { verdict: mended }, to: couple }, { where: { verdict: theirs }, to: board }], failed: stuck } }
+  board: { timeout: 7d, on: { github.pull_request.synchronize: [{ to: couple }], github.pull_request.closed: [{ where: { merged: true }, to: done }, { to: dropped }], merged: { to: done, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: couple, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: open-pr-sweep
+description: "Open pull requests are sorted into finished, one pass short, alive and stale, and only the middle two get work."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 5 }
+states:
+  census: { run: ghm, with: { station: census }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: finish }, { to: stuck }], failed: stuck } }
+  finish: { run: mind, with: { skill: stale-branch-update }, uses: { skills: [stale-branch-update] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [refreshed, alive, close-it] } } }, on: { done: [{ where: { verdict: refreshed }, to: census }, { where: { verdict: alive }, to: done }, { where: { verdict: close-it }, to: ok }], failed: stuck } }
+  ok: { timeout: 7d, on: { close: { to: done, by: [owner] }, keep: { to: done, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: census, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: red-master-brake
+description: "After each merge the default branch is watched for an hour. Red opens a revert, and only you can let it stand."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: github.pull_request.closed, where: { merged: true, base: master } }, { on: api }]
+states:
+  settle: { timeout: 1h, on: { timeout: look, red: { to: revert, by: [owner] } } }
+  look: { run: ghm, with: { station: checkup }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: revert }, { to: stuck }], failed: stuck } }
+  revert: { run: mind, with: { skill: bisect-helper }, uses: { skills: [bisect-helper] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [opened, flake] } } }, on: { done: [{ where: { verdict: opened }, to: decide }, { where: { verdict: flake }, to: done }], failed: stuck } }
+  decide: { timeout: 7d, on: { github.pull_request.closed: [{ where: { merged: true }, to: done }], let-it-stand: { to: done, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: settle, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: ask-on-the-issue
+description: "Work that needs an answer parks itself on the issue at no cost, and your next comment there wakes it."
+people: { owner: [max0wellseltzer-wow] }
+executors: { mind: { type: manual, by: [owner] } }
+start: [{ on: github.issues.labeled, where: { label: needs-you } }, { on: api }]
+limits: { visits: 10 }
+states:
+  parked: { timeout: 7d, on: { github.issue_comment.created: [{ where: { sender_type: User }, to: read }], github.issues.closed: [{ to: dropped }], answered: { to: read, by: [owner] }, timeout: dropped } }
+  read: { run: mind, with: { skill: ask-owner-queue-read }, uses: { skills: [ask-owner-queue-read] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [answered, still-unclear] } } }, on: { done: [{ where: { verdict: answered }, to: done }, { where: { verdict: still-unclear }, to: parked }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: parked, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: unblocked
+description: "The moment an issue's last blocker is lifted, its work starts by itself, after a check that it is still wanted."
+people: { owner: [max0wellseltzer-wow] }
+executors: { mind: { type: manual, by: [owner] } }
+start: [{ on: github.issue_dependencies.blocked_by_removed }, { on: api }]
+states:
+  wanted: { run: mind, with: { skill: premise-check }, uses: { skills: [premise-check] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [go, blocked, gone] } } }, on: { done: [{ where: { verdict: go }, to: work }, { where: { verdict: blocked }, to: again }, { where: { verdict: gone }, to: dropped }], failed: stuck } }
+  again: { timeout: 7d, on: { github.issue_dependencies.blocked_by_removed: [{ to: wanted }], unblocked: { to: wanted, by: [owner] }, timeout: dropped } }
+  work: { run: mind, with: { skill: finish-everything }, uses: { skills: [finish-everything] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [opened, stuck] } } }, on: { done: [{ where: { verdict: opened }, to: land }, { where: { verdict: stuck }, to: dropped }], failed: stuck } }
+  land: { timeout: 7d, on: { github.pull_request.closed: [{ where: { merged: true }, to: done }, { to: dropped }], merged: { to: done, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: wanted, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: stray-rescue
+description: "Work on old branches that master never held is found by its content, judged, and saved or let go for good."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 8 }
+states:
+  hunt: { run: ghm, with: { station: strays }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: judge }, { to: stuck }], failed: stuck } }
+  judge: { run: mind, with: { skill: stale-checkout-rescue }, uses: { skills: [stale-checkout-rescue] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [rescue, let-go] } } }, on: { done: [{ where: { verdict: rescue }, to: saved }, { where: { verdict: let-go }, to: ok }], failed: stuck } }
+  ok: { timeout: 7d, on: { let-go: { to: done, by: [owner] }, save: { to: saved, by: [owner] }, timeout: dropped } }
+  saved: { run: mind, with: { skill: commit-work }, uses: { skills: [commit-work] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [opened, stuck] } } }, on: { done: [{ where: { verdict: opened }, to: hunt }, { where: { verdict: stuck }, to: dropped }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: hunt, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: handoff-relay
+description: "A handoff note is graded by whether the next session used it, and the weak parts go into the next note."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 8 }
+states:
+  grade: { run: ghm, with: { station: handoffs }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: pass }, { where: { verdict: found }, to: rewrite }, { where: { verdict: unsure }, to: pass }], failed: stuck } }
+  rewrite: { run: mind, with: { skill: session-brief-write }, uses: { skills: [session-brief-write] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [sharper, same] } } }, on: { done: [{ where: { verdict: sharper }, to: pass }, { where: { verdict: same }, to: dropped }], failed: stuck } }
+  pass: { timeout: 7d, on: { handed-over: { to: grade, by: [owner] }, finished: { to: done, by: [owner] }, timeout: done } }
+  stuck: { timeout: 7d, on: { retry: { to: grade, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: allergy-to-rule
+description: "An error that keeps coming back gets one rule. A week later the line checks whether the rule worked."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 4 }
+states:
+  find: { run: ghm, with: { station: allergies }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: draft }, { where: { verdict: unsure }, to: done }], failed: stuck } }
+  draft: { run: mind, with: { skill: deterministic-correction-gate }, uses: { skills: [deterministic-correction-gate] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [rule, no-rule] } } }, on: { done: [{ where: { verdict: rule }, to: tick }, { where: { verdict: no-rule }, to: done }], failed: stuck } }
+  tick: { timeout: 7d, on: { add: { to: exposure, by: [owner] }, "no": { to: dropped, by: [owner] }, timeout: dropped } }
+  exposure: { timeout: 7d, on: { timeout: find, remove: { to: dropped, by: [owner] } } }
+  stuck: { timeout: 7d, on: { retry: { to: find, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: memory-gardener
+description: "Notes that hurt more often than they helped are lifted out one at a time, and can be put back for a week."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 10 }
+states:
+  weed: { run: ghm, with: { station: memory }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: lift }, { where: { verdict: unsure }, to: done }], failed: stuck } }
+  lift: { run: mind, with: { skill: memory-decay-sweep }, uses: { skills: [memory-decay-sweep] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [lifted, keep] } } }, on: { done: [{ where: { verdict: lifted }, to: regret }, { where: { verdict: keep }, to: done }], failed: stuck } }
+  regret: { timeout: 7d, on: { timeout: weed, put-back: { to: done, by: [owner] } } }
+  stuck: { timeout: 7d, on: { retry: { to: weed, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: words-into-code
+description: "Your corrections that are still only words are turned into code one by one, until the count reaches zero."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 12 }
+states:
+  count: { run: ghm, with: { station: heard }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: pick }, { to: stuck }], failed: stuck } }
+  pick: { run: mind, with: { skill: guard-authoring-guard }, uses: { skills: [guard-authoring-guard] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [held, cannot-be-code] } } }, on: { done: [{ where: { verdict: held }, to: count }, { where: { verdict: cannot-be-code }, to: yours }], failed: stuck } }
+  yours: { timeout: 7d, on: { keep-as-words: { to: done, by: [owner] }, try-again: { to: pick, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: count, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: start-diet
+description: "What every session loads before you type is weighed. The heaviest voice goes quiet for a day, on trial."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 6 }
+states:
+  weigh: { run: ghm, with: { station: tune }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: mute }, { where: { verdict: unsure }, to: done }], failed: stuck } }
+  mute: { run: mind, with: { skill: hook-timing-audit-session }, uses: { skills: [hook-timing-audit-session] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [muted, needed] } } }, on: { done: [{ where: { verdict: muted }, to: miss-it }, { where: { verdict: needed }, to: done }], failed: stuck } }
+  miss-it: { timeout: 1d, on: { timeout: weigh, missed: { to: dropped, by: [owner] } } }
+  stuck: { timeout: 7d, on: { retry: { to: weigh, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: two-key-cut
+description: "Taking a piece out needs two yeses from you with a full day between them, and either no keeps it in."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+states:
+  cost: { run: ghm, with: { station: retire }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: first-key }, { to: stuck }], failed: stuck } }
+  first-key: { timeout: 7d, on: { turn: { to: cooling, by: [owner] }, keep: { to: done, by: [owner] }, timeout: dropped } }
+  cooling: { timeout: 1d, on: { timeout: second-key, keep: { to: done, by: [owner] } } }
+  second-key: { timeout: 7d, on: { turn: { to: cut, by: [owner] }, keep: { to: done, by: [owner] }, timeout: dropped } }
+  cut: { run: mind, with: { skill: safe-rename-apply }, uses: { skills: [safe-rename-apply] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [cut, in-use] } } }, on: { done: [{ where: { verdict: cut }, to: done }, { where: { verdict: in-use }, to: dropped }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: cost, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: veto-window
+description: "A harmless clean-up announces itself and goes ahead after a day, unless you say no."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+states:
+  waste: { run: ghm, with: { station: metabolism }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: announce }, { to: stuck }], failed: stuck } }
+  announce: { timeout: 1d, on: { timeout: sweep, veto: { to: dropped, by: [owner] } } }
+  sweep: { run: mind, with: { skill: stray-file-sweep }, uses: { skills: [stray-file-sweep] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [swept, cannot] } } }, on: { done: [{ where: { verdict: swept }, to: done }, { where: { verdict: cannot }, to: dropped }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: waste, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: refusal-court
+description: "Something GHM refused is brought to court: who said no, whether that is proven, and whether you grant an exception."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+states:
+  case: { run: ghm, with: { station: blocked, args: ["{input}"] }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: found }, to: verdict }, { where: { verdict: unsure }, to: evidence }, { where: { verdict: clear }, to: done }], failed: stuck } }
+  evidence: { run: mind, with: { skill: blocked-action-handoff }, uses: { skills: [blocked-action-handoff] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [found, none] } } }, on: { done: [{ where: { verdict: found }, to: verdict }, { where: { verdict: none }, to: dropped }], failed: stuck } }
+  verdict: { timeout: 7d, on: { uphold: { to: done, by: [owner] }, grant: { to: exception, by: [owner] }, timeout: dropped } }
+  exception: { run: mind, with: { skill: permission-rule-mirror-add }, uses: { skills: [permission-rule-mirror-add] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [written, only-you] } } }, on: { done: done, failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: case, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: immune-drill
+description: "Known attacks are fired at the guards. When all hold, the same attacks come back in disguise."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 5 }
+states:
+  known: { run: ghm, with: { station: vaccine, args: [safe] }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: disguised }, { where: { verdict: found }, to: patch }, { to: stuck }], failed: stuck } }
+  disguised: { run: ghm, with: { station: proteus }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: done }, { where: { verdict: found }, to: patch }, { to: stuck }], failed: stuck } }
+  patch: { run: mind, with: { skill: guard-hole-hunt }, uses: { skills: [guard-hole-hunt] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [patched, cannot] } } }, on: { done: [{ where: { verdict: patched }, to: known }, { where: { verdict: cannot }, to: dropped }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: known, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: night-and-morning
+description: "You hand over a job and a cap in the evening. It works overnight, and nothing lands before your morning yes."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] } }
+start: [{ on: api }]
+states:
+  evening: { timeout: 7d, on: { go: { to: night, by: [owner] }, not-tonight: { to: dropped, by: [owner] }, timeout: dropped } }
+  night: { run: ghm, with: { station: away, args: ["{input}"] }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: morning, failed: stuck } }
+  morning: { timeout: 3d, on: { land: { to: done, by: [owner] }, bin: { to: dropped, by: [owner] }, timeout: dropped } }
+  stuck: { timeout: 7d, on: { retry: { to: evening, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: fortune-that-bites
+description: "GHM draws one of its own hard-won lessons. You say whether it still bites, and a dead lesson leaves the jar."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+states:
+  draw: { run: ghm, with: { station: fortune }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: found }, to: bites }, { where: { verdict: clear }, to: done }, { to: stuck }], failed: stuck } }
+  bites: { timeout: 1d, on: { bites: { to: done, by: [owner] }, stale: { to: jar, by: [owner] }, timeout: dropped } }
+  jar: { run: mind, with: { skill: lessons-sweep }, uses: { skills: [lessons-sweep] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [removed, kept] } } }, on: { done: done, failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: draw, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }
+---
+version: 2
+name: ghm-improves-ghm
+description: "GHM is checked, the worst finding is fixed and proved, you review it, and what the round taught starts the next."
+people: { owner: [max0wellseltzer-wow] }
+executors: { ghm: { type: manual, by: [owner] }, mind: { type: manual, by: [owner] } }
+start: [{ on: api }]
+limits: { visits: 6 }
+states:
+  check: { run: ghm, with: { station: checkup }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: find }, { where: { verdict: found }, to: find }, { to: stuck }], failed: stuck } }
+  find: { run: mind, with: { skill: triangulate }, uses: { skills: [triangulate] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [found, nothing] } } }, on: { done: [{ where: { verdict: found }, to: fix }, { where: { verdict: nothing }, to: done }], failed: stuck } }
+  fix: { run: mind, with: { skill: prove-then-fix }, uses: { skills: [prove-then-fix] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [fixed, stuck] } } }, on: { done: [{ where: { verdict: fixed }, to: prove }, { where: { verdict: stuck }, to: find }], failed: stuck } }
+  prove: { run: ghm, with: { station: verify }, uses: { skills: [work-a-line] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [clear, found, unsure] } } }, on: { done: [{ where: { verdict: clear }, to: review }, { where: { verdict: found }, to: fix }, { to: stuck }], failed: stuck } }
+  review: { timeout: 7d, on: { github.pull_request.closed: [{ where: { merged: true }, to: learn }, { to: learn }], approve: { to: learn, by: [owner] }, changes: { to: fix, by: [owner] }, stop: { to: done, by: [owner] }, timeout: dropped } }
+  learn: { run: mind, with: { skill: retro }, uses: { skills: [retro] }, timeout: 7d, outputs: { type: object, required: [verdict, say], properties: { verdict: { enum: [next, enough] } } }, on: { done: [{ where: { verdict: next }, to: check }, { where: { verdict: enough }, to: done }], failed: stuck } }
+  stuck: { timeout: 7d, on: { retry: { to: check, by: [owner] }, drop: { to: dropped, by: [owner] }, timeout: dropped } }
+  done: { end: succeeded }
+  dropped: { end: failed }

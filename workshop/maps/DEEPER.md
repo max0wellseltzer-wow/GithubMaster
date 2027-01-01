@@ -10,13 +10,26 @@ Moved out of the front `README.md` so a new session reads less first. Read a sec
 | `guards/dupes/dupes.graph` | before a write | a versioned or reordered file, folder, function or class; a specific name that exists elsewhere. Names the existing files a new file shares words with |
 | `checks/dupes/dupes.clones` | session end, commit | a twin that arrived by any other route; a copied function body |
 | `checks/rebuild/rebuild.island` | session end, commit | a block of new code that uses nothing the repo had and that nothing uses |
-| `checks/rebuild/rebuild.judge` | session end, commit | a new file that does an existing file's job under new names. One small-model call, only when there is new code. In no start: install it where rebuilds hurt |
-| `kits/find/graphify/graphify.base+repos` | session start, before a new file | building what another repo already has: the repos in `config/repos.txt` are kept as one graph, and a name another repo defines is pointed at |
+| `checks/rebuild/rebuild.judge` | a session merges a pull request or marks it ready | code that does an existing file's job under new names, or could be simpler. One model call on the changed lines. In no start: install it where rebuilds hurt |
+| `kits/find/graphify/graphify.base+repos` | session start, before a new file | building what another repo already has: the repos in the workspace's `<repo>/config/repos.txt` are kept as one graph, and a name another repo defines is pointed at |
 
 A deliberate twin or second build is Max's decision: one line in the workspace's `config/twins-allowed.txt`,
 or for a whole workspace in `C:/Program Files/ClaudeCode/sacred/rebuilds-allowed.txt`. That second file is not
 there until Max creates it for a first rebuild; while it is missing, every start refuses one.
 Not caught without the judge: a rewrite under new names that imports even one thing from the old code.
+
+## The fast loop: while you edit, before you push, when it is red
+
+| When | Run | It answers |
+|---|---|---|
+| after each edit | `python -B workshop/bench/provenGHM.py --quick` | did this break any test it reaches? Middle 25 s, where every test takes 303 s. The first run in a checkout takes about 9 minutes: start it in the background |
+| a test is written | `python -B workshop/bench/mutantsGHM.py --changed` | which of my new lines could be wrong with every selftest green? |
+| before a push | `python -B workshop/bench/pocketmacGHM.py changed` | would a Mac say no? A draft pull request gets no Mac, a ready one waits for one |
+| before finishing | `python -B workshop/bench/verifyGHM.py` | the gate itself: nothing above replaces it |
+| CI is red | `python -B workshop/bench/firesGHM.py --mine BRANCH` | is it mine, or was it burning on other branches already? |
+
+Measured 2026-12-24 on 4 CPUs; each tool's docstring has the numbers and what it cannot see. `provenGHM` and
+`pocketmacGHM` need Linux (a cloud session, WSL).
 
 ## A program that runs commands for a session
 
@@ -58,12 +71,14 @@ A session that wants one of these extends the file named, in place. A second one
 | Want | Is already |
 |---|---|
 | run arms of an exam to N runs, resume after a restart | `workshop/bench/seriesGHM.py` (`--tournament FILE` runs a plan's series and writes its status) |
+| a small edit, move, table, data or git job in one call, done whole and undoable | `loadout/kits/reflex/route/route.hands/`: a new one is a `@chore` in it, with a case in `hands_cases.json` |
 | a plan of several series, with its live status | a file in `workshop/bench/tournaments/open/` (moved to `done/` with its verdict) |
 | one exam run, its rows, a selftest of every piece | `workshop/bench/benchGHM.py` |
 | is a workspace's install working | `loadout/doctorGHM.py` (`kept-local.txt`: a hook copy kept different on purpose) |
 | a repo's prescriptions, its read costs | `loadout/pharmacistGHM.py`, `loadout/optometristGHM.py`; findings per repo in `workshop/vaults/repos/` |
 | put a preset on a folder, or move it to another | `loadout/presets/presetGHM.py` (`apply`, `--local`); `everywhereGHM.py` (`--start`, takes the old one out) |
 | where a kind of record goes, its name rule, its index | `workshop/maps/HOMES.txt`, held by `loadout/guards/layout/guard.py` (`--homes`, `--homes-write`) |
+| a check in seconds while you edit | `workshop/bench/provenGHM.py --quick` (the loop below) |
 | a whole-repo check before finishing | `workshop/bench/verifyGHM.py` (gate, checkup, surface, start, speed) |
 | run `python [-B] script.py` many times, each as a fresh child of one warm interpreter | `loadout/warmrun.py` (`Runner`, `shared()`; `_child` matches a plain run: argv, `__file__`, stdio, tracebacks, exit codes) |
 | make a hook start fast (a per-session warm server; the hook command gets `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front; switchboard slots get it by themselves) | `loadout/hookd/hookd.py` (`build`, `status`, `--selftest`, `bench`); clients `hookc.c`, `hookc.py` |
@@ -177,6 +192,11 @@ A path answers three questions on its own: what kind of record, about what, and 
 5. Logs are append-only (exams.txt, usage.txt); what sums them is written by code: a tournament's status block
    (seriesGHM --tournament), UNDONE.md (collect.py), PIECES.md (benchGHM). Verdicts in PROOF.md name their tournament.
 A new kind of record: add its line to HOMES.txt, run --homes-write, commit both.
+
+## Open work: what is next, left or waiting
+
+Max's own sessions look it up, and only when he asks for it: `python3 <brain>/brain/open-work/work.py next ghm`, `find WORDS`, or `waiting`.
+`<brain>` is his brain repo: cloud `/home/user/brain` (not there: attach it), PC `C:\brain`. A session with a task in hand skips this. You left something unfinished, or finished a piece on the list: `add`, `set` or `done` there.
 
 ## Two sessions on one project
 

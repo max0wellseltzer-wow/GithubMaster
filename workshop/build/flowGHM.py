@@ -131,7 +131,7 @@ async function agent(prompt, opts) {
   const text = String(prompt)
   const holes = (text.match(/\[object Object\]|\bundefined\b|\bNaN\b/g) || [])
   calls.push({ label: opts.label || '', phase: opts.phase || current || '', schema: !!opts.schema,
-               model: opts.model || '', bytes: text.length, holes: [...new Set(holes)] })
+               model: opts.model || '', bytes: text.length, holes: [...new Set(holes)], notes: NOTES !== null && text.includes(NOTES) })
   const said = String(prompt)
   const dangling = said.match(OUTSIDE)
   if (dangling) hints.push(`prompt of "${opts.label || calls.length}" points outside itself ("${dangling[0]}"): a subagent sees only its prompt`)
@@ -328,7 +328,7 @@ def dry_run(text: str, args, stubs: dict | None = None, kill_at: int | None = No
         return [("NOTE", "node is not on PATH: the dry run was skipped")], None
     try:
         done = subprocess.run([node, "-e", HARNESS], input=json.dumps({"script": text, "args": args, "stubs": stubs or {}, "killAt": kill_at, "budget": budget}),
-                              capture_output=True, text=True, timeout=20)
+                              capture_output=True, text=True, encoding="utf-8", timeout=20)
     except subprocess.TimeoutExpired:
         return [("ERROR", "the dry run took over 20 s: a loop that awaits nothing never ends")], None
     try:
@@ -690,6 +690,15 @@ def selftest() -> int:
             storyboard("githubmaster")
         bad += ["storyboard lost the plan gate or a phase: " + drawn.getvalue()[:200]] * (
             "stops here unless args.go (6 agent(s)" not in drawn.getvalue() or "Refine" not in drawn.getvalue())
+    forged = FLOWS / "ramble-forge.js"
+    if forged.is_file() and shutil.which("node"):             # Max's notes reach every agent that writes or reviews after them
+        fixed = fixture(forged) or {}
+        _, got = dry_run(forged.read_text(encoding="utf-8"), {**(fixed.get("args") or {}), "notes": "MARKER-7 keep it small", "stop_after": "refine"},
+                         fixed.get("stubs"))
+        without = [c["label"] for c in (got or {}).get("calls", []) if c["phase"] in ("Plan", "Build", "Stranger", "Refine")
+                   and c["label"] != "recipe-draft" and not c["notes"]]
+        bad += [f"ramble-forge: Max's notes do not reach {without}"] * bool(without)
+        bad += ["ramble-forge: the notes run did not reach Refine"] * ("Refine" not in (got or {}).get("phases", []))
     designer = FLOWS / "githubmaster.js"
     if designer.is_file() and shutil.which("node"):           # the budget branch, which no fixture reaches by itself
         text, fixed = designer.read_text(encoding="utf-8"), fixture(designer) or {}

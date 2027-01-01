@@ -58,6 +58,11 @@ def install(repo: Path, build: bool = True) -> None:
     if build:
         # a prototype from `ghm new` has no git yet: its git hooks wait, and graph_fresh.py (SessionStart) puts them
         # in once a `git init` has run, so the apply no longer stops here at 3 of 12 pieces (2026-12-19)
+        if not shutil.which("graphify"):
+            # a new PC: `ghm go` ended in a traceback at 3 of 13 pieces, the other ten never installed (2026-12-26)
+            print("graphify.base: the graphify program is not installed, so the code graph waits. The rest is in place. "
+                  "Then: ghm ready --install-tools, and ghm apply once more")
+            return
         if subprocess.run(["git", "rev-parse", "--git-dir"], cwd=repo, capture_output=True).returncode == 0:
             subprocess.run(["graphify", "hook", "install"], cwd=repo, check=True)
         else:
