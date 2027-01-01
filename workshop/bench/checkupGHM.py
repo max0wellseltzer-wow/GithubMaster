@@ -1198,90 +1198,138 @@ def moment() -> list:
 
 
 PRESETS_USE = "loadout/presets/use"
+BRAIN_FIND = 'python -B "$(ghm where)/loadout/brainpath.py" find WORDS'    # works in any workspace; `no library` without brain
+SLASH_LIBRARIAN = re.compile(r"(?<![\w/.-])/librarian\b")         # the slash command, not a path that ends in it
 BRAIN_PATH = re.compile(r"\.\./brain\b|[Cc]:[\\/]+brain\b")
 
 
 def preset_brain(root: Path | None = None) -> list:
     """No preset under loadout/presets/use names ../brain or C:/brain. A preset is applied to any workspace, and one
-    without Max's brain repo beside it got a dead command and no skills (2026-12-31): say `/librarian WORDS`, which
-    finds brain through loadout/brainpath.py or says there is none."""
+    without Max's brain repo beside it got a dead command and no skills (2026-12-31): say
+    `python -B "$(ghm where)/loadout/brainpath.py" find WORDS`, which finds brain or says `no library`. Nor may a
+    preset send sessions to `/librarian` unless one of its pieces installs that skill: the librarian skill lives only
+    in GithubMaster's own .claude/skills, so elsewhere the slash command does not exist (2027-01-01)."""
     root = GM if root is None else root
-    return [f"{path.relative_to(root).as_posix()} names {hit.group(0)}: a preset may not depend on the brain repo "
-            f"being beside it; write `/librarian WORDS`"
-            for path in sorted((root / PRESETS_USE).glob("*.json"))
-            for hit in [BRAIN_PATH.search(path.read_text(encoding="utf-8", errors="replace"))] if hit]
-
-
-def brain_rows(readme: str) -> list:
-    """The skills .claude/skills/README.md says came from brain (its From column is `brain`)."""
     out = []
-    for line in readme.splitlines():
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if line.startswith("|") and len(cells) >= 3 and cells[-1] == "brain":
-            out += [name.strip() for name in cells[0].split(",") if name.strip()]
+    for path in sorted((root / PRESETS_USE).glob("*.json")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        hit = BRAIN_PATH.search(text)
+        if hit:
+            out.append(f"{path.relative_to(root).as_posix()} names {hit.group(0)}: a preset may not depend on the brain repo "
+                       f"being beside it; write `{BRAIN_FIND}`")
+        try:
+            preset = json.loads(text)
+        except ValueError:
+            continue
+        says = any(SLASH_LIBRARIAN.search(line) for line in preset.get("workflow", []) if isinstance(line, str))
+        installs = any("librarian" in str(piece) for piece in preset.get("pieces", []))
+        out += [f"{path.relative_to(root).as_posix()} tells sessions to run /librarian but installs no librarian skill; "
+                f"write `{BRAIN_FIND}`"] * (says and not installs)
     return out
 
 
-def brain_drift(root: Path | None = None, top: Path | None = None) -> list:
+# GithubMaster's librarian is a pointer to brain's finder, not a copy of brain's skill: which repo owns it is Max's
+# call (plan.max, 2027-01-01), so its row stays `brain (...)` and only the drift check passes it over, by name.
+POINTERS = {"librarian"}
+
+
+def brain_rows(readme: str) -> list:
+    """The skills .claude/skills/README.md says came from brain (its From column is `brain`, or starts `brain (`),
+    less POINTERS."""
+    out = []
+    for line in readme.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if line.startswith("|") and len(cells) >= 3 and (cells[-1] == "brain" or cells[-1].startswith("brain (")):
+            out += [name.strip() for name in cells[0].split(",") if name.strip() and name.strip() not in POINTERS]
+    return out
+
+
+def _brain_kept(raw: bytes) -> list:
+    """The lines brain_drift compares: not a line that runs a command (`python ...`: GithubMaster's own paths), not the
+    frontmatter `description:` line, and nothing from `## Original description` on (GithubMaster's approved rewrite of
+    every description, commit e05d45791, recorded in .claude/skills/README.md)."""
+    lines = raw.decode("utf-8", "replace").split("\n## Original description", 1)[0].splitlines()
+    return [line for line in lines if "`python" not in line and not line.startswith("description:")]
+
+
+def brain_drift(root: Path | None = None, lib: Path | None = None) -> list:
     """WARNINGS, not faults: a skill .claude/skills/README.md marks `From: brain` whose files differ from brain's
-    committed copy (skill-library/<name>/), when a brain checkout is here. Lines that run a command (`python ...`)
-    are GithubMaster's own paths and are not compared. GithubMaster re-syncs its copy from brain, by hand; brain's
-    bytes never fail GithubMaster (2026-12-31: 9 of 29 shared skills had drifted with nothing to say so)."""
+    committed copy (<library>/<name>/), when brain's library is here. What GithubMaster changed on purpose is not
+    compared (_brain_kept). GithubMaster re-syncs its copy from brain, by hand; brain's bytes never fail GithubMaster
+    (2026-12-31: 9 of 29 shared skills had drifted with nothing to say so). The library is brainpath.library(), so
+    SKILL_LIBRARY is used as it is, whatever its folder is called; its repo is what git says holds it."""
     root = GM if root is None else root
-    if top is None:
+    if lib is None:
         import brainpath
-        top = brainpath.brain(root)
-    if top is None or not (top / ".git").exists():
+        lib = brainpath.library(root)
+    if lib is None or not Path(lib).is_dir():
         return []
-    ask = lambda *a: subprocess.run(["git", "-C", str(top), *a], capture_output=True)           # noqa: E731
+    where = subprocess.run(["git", "-C", str(lib), "rev-parse", "--show-toplevel", "--show-prefix"], capture_output=True)
+    if where.returncode != 0 or len(where.stdout.decode().splitlines()) < 2:
+        return []
+    top, prefix = where.stdout.decode().splitlines()[:2]
+    ask = lambda *a: subprocess.run(["git", "-C", top, *a], capture_output=True)           # noqa: E731
     ref = next((r for r in ("refs/remotes/origin/HEAD", "refs/remotes/origin/main", "HEAD")
                 if ask("rev-parse", "-q", "--verify", r + "^{commit}").returncode == 0), None)
     if ref is None:
         return []
-    keep = lambda raw: [line for line in raw.decode("utf-8", "replace").splitlines() if "`python" not in line]  # noqa: E731
+    keep = _brain_kept
     out = []
     readme = root / ".claude/skills/README.md"
     for name in brain_rows(readme.read_text(encoding="utf-8") if readme.is_file() else ""):
         here = root / ".claude/skills" / name
-        listed = ask("ls-tree", "-r", "--name-only", ref, f"skill-library/{name}/").stdout.decode().split()
+        listed = ask("ls-tree", "-r", "--name-only", ref, f"{prefix}{name}/").stdout.decode().split()
         if not here.is_dir() or not listed:
             continue
-        differ = [rel_name for rel_name in (one.split(f"skill-library/{name}/", 1)[1] for one in listed)
+        differ = [rel_name for rel_name in (one.split(f"{prefix}{name}/", 1)[1] for one in listed)
                   if (here / rel_name).is_file()
-                  and keep(ask("show", f"{ref}:skill-library/{name}/{rel_name}").stdout) != keep((here / rel_name).read_bytes())]
+                  and keep(ask("show", f"{ref}:{prefix}{name}/{rel_name}").stdout) != keep((here / rel_name).read_bytes())]
         if differ:
-            out.append(f".claude/skills/{name} (From: brain) differs from brain's skill-library/{name} at {ref.rsplit('/', 1)[-1]}: "
+            out.append(f".claude/skills/{name} (From: brain) differs from brain's {prefix}{name} at {ref.rsplit('/', 1)[-1]}: "
                        f"{', '.join(differ)}; re-sync it from brain here, or mark the row as GithubMaster's own")
     return out
 
 
 def brain_checks_selftest() -> bool:
-    """A preset naming ../brain or C:/brain is a fault, `/librarian WORDS` is none; a `From: brain` row whose file
-    differs from brain's commit is a warning, the same file or one differing only on a `python` line is none."""
+    """A preset naming ../brain or C:/brain is a fault, the brainpath command is none; a preset saying `/librarian`
+    is a fault unless a piece of it installs the librarian. A `From: brain` row whose file differs from brain's commit
+    is a warning; the same file, or one differing only on a `python` line or in its description, is none, and so is a
+    POINTERS row. SKILL_LIBRARY may be named anything."""
     import tempfile
     tmp = Path(tempfile.mkdtemp())
     use = tmp / "ghm" / PRESETS_USE
     use.mkdir(parents=True)
-    (use / "good.json").write_text('{"workflow": ["6. Skills: `/librarian WORDS`"]}', encoding="utf-8")
+    (use / "good.json").write_text(json.dumps({"workflow": [f"6. Skills: `{BRAIN_FIND}`"]}), encoding="utf-8")
+    (use / "ships.json").write_text('{"pieces": ["librarian.base"], "workflow": ["6. Skills: `/librarian WORDS`"]}', encoding="utf-8")
     clean = preset_brain(tmp / "ghm")
     (use / "bad.json").write_text('{"workflow": ["6. `python3 ../brain/skill-library/librarian/find.py x` (PC: C:/brain)"]}',
                                   encoding="utf-8")
+    (use / "dead.json").write_text('{"pieces": ["tools.lean"], "workflow": ["6. Skills: `/librarian WORDS`"]}', encoding="utf-8")
     faulted = preset_brain(tmp / "ghm")
     brain = tmp / "brain"
-    (brain / "skill-library" / "kept").mkdir(parents=True)
-    (brain / "skill-library" / "kept" / "SKILL.md").write_text("one\n`python kept.py --repo C:/x`\ntwo\n", encoding="utf-8")
-    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+    shelf = brain / "shelf"                              # SKILL_LIBRARY, not named skill-library
+    (shelf / "kept").mkdir(parents=True)
+    (shelf / "librarian").mkdir(parents=True)
+    page = "---\nname: kept\ndescription: {d}\n---\none\n`python kept.py --repo C:/x`\ntwo\n{tail}"
+    (shelf / "kept" / "SKILL.md").write_text(page.format(d="Brain's words.", tail=""), encoding="utf-8")
+    (shelf / "librarian" / "SKILL.md").write_text("brain's librarian\n", encoding="utf-8")
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
+           "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
     for cmd in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "x"]):
         subprocess.run(["git", "-C", str(brain), *cmd], capture_output=True, env=env)
     skills = tmp / "ghm" / ".claude" / "skills"
     (skills / "kept").mkdir(parents=True)
-    (skills / "README.md").write_text("| Skill | Use | From |\n|---|---|---|\n| kept | x | brain |\n| own | y | GithubMaster |\n",
-                                      encoding="utf-8")
-    (skills / "kept" / "SKILL.md").write_text("one\n`python .claude/skills/kept/kept.py --repo .`\ntwo\n", encoding="utf-8")
-    level = brain_drift(tmp / "ghm", brain)
+    (skills / "librarian").mkdir(parents=True)
+    (skills / "README.md").write_text("| Skill | Use | From |\n|---|---|---|\n| kept | x | brain |\n| own | y | GithubMaster |\n"
+                                      "| librarian | z | brain (GHM keeps a pointer; owner: Max to decide) |\n", encoding="utf-8")
+    (skills / "librarian" / "SKILL.md").write_text("GithubMaster's pointer\n", encoding="utf-8")
+    (skills / "kept" / "SKILL.md").write_text(page.format(d="Use when x.", tail="\n## Original description\n\nBrain's words.\n")
+                                              .replace("kept.py --repo C:/x", ".claude/skills/kept/kept.py --repo ."), encoding="utf-8")
+    level = brain_drift(tmp / "ghm", shelf)
     (skills / "kept" / "SKILL.md").write_text("one\ntwo, changed here\n", encoding="utf-8")
-    drift = brain_drift(tmp / "ghm", brain)
-    return (clean == [] and len(faulted) == 1 and "bad.json" in faulted[0] and brain_rows((skills / "README.md").read_text()) == ["kept"]
+    drift = brain_drift(tmp / "ghm", shelf)
+    return (clean == [] and sorted(f.split(" ")[0].rsplit("/", 1)[-1] for f in faulted) == ["bad.json", "dead.json"]
+            and brain_rows((skills / "README.md").read_text()) == ["kept"]
             and level == [] and len(drift) == 1 and "kept" in drift[0] and brain_drift(tmp / "ghm", tmp / "none") == [])
 
 

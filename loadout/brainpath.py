@@ -61,8 +61,8 @@ def find(words: list, near: Path | None = None) -> tuple[int, str]:
     lib, path = library(near), finder(near)
     if path is None:
         return 3, NO_LIB
-    run = subprocess.run([sys.executable, "-B", str(path), *words], capture_output=True, text=True,
-                         env={**os.environ, "SKILL_LIBRARY": str(lib)})
+    run = subprocess.run([sys.executable, "-B", str(path), *words], capture_output=True, encoding="utf-8", errors="replace",
+                         env={**os.environ, "SKILL_LIBRARY": str(lib), "PYTHONIOENCODING": "utf-8"})   # the PC's pipe is cp1252 else
     return run.returncode, (run.stdout + run.stderr).strip()
 
 
@@ -88,6 +88,16 @@ def selftest() -> int:
         bad += ["a missing SKILL_LIBRARY is not passed over"] * (brain(work, {"SKILL_LIBRARY": str(none)}, none)
                                                                  != other.resolve())
         bad += ["the cloud path is not the last resort"] * (brain(t, {}, other) != other)
+        (other / "skill-library" / "librarian" / "find.py").write_text(
+            "import sys\nprint('\\u2192 \\u2014 ok ' + ' '.join(sys.argv[1:]))\n", encoding="utf-8")   # not in cp1252
+        held = {k: os.environ.get(k) for k in ("SKILL_LIBRARY", "PYTHONIOENCODING", "PYTHONUTF8")}
+        os.environ.update(SKILL_LIBRARY=str(other / "skill-library"), PYTHONIOENCODING="cp1252", PYTHONUTF8="0")  # the PC's pipe
+        try:
+            code, out = find(["x"], work)
+        finally:
+            for k, v in held.items():
+                os.environ.pop(k, None) if v is None else os.environ.update({k: v})
+        bad += [f"find: a finder printing outside cp1252 broke the pipe: {code} {out[-80:]!r}"] * (code != 0 or out != "\u2192 \u2014 ok x")
     src = Path(__file__).read_text(encoding="utf-8")
     bad += ["a drive-letter path to brain or the old Autotrade library came back"] * ("C:/" + "Autotrade" in src or "C:/" + "brain" in src)
     print("\n".join(bad) or "brainpath selftest OK")
@@ -99,6 +109,8 @@ def main(argv: list) -> int:
         return selftest()
     if argv[:1] == ["find"]:
         code, out = find(argv[1:])
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(errors="replace")     # a cp1252 console shows `?`, never a crash
         print(out)
         return code
     if argv[:1] in (["-h"], ["--help"]):

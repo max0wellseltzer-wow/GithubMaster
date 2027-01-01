@@ -633,9 +633,13 @@ KIN = 12                          # most sibling repos the card names
 def beside(repo: Path) -> list:
     """The git checkouts in the folder above this one, by name. Read at build time, so in brain the card says brain is
     this repo (2026-12-31: a fixed card told brain sessions they were in GithubMaster)."""
+    def checkout(one: Path) -> bool:          # one folder that cannot be read (C:/System Volume Information on the PC,
+        try:                                  # where GithubMaster sits at the drive root) skips only itself
+            return one.is_dir() and one.resolve() != repo.resolve() and (one / ".git").exists()
+        except OSError:
+            return False
     try:
-        return sorted(one.name for one in repo.resolve().parent.iterdir()
-                      if one.is_dir() and one.resolve() != repo.resolve() and (one / ".git").exists())[:KIN]
+        return sorted(one.name for one in repo.resolve().parent.iterdir() if checkout(one))[:KIN]
     except OSError:
         return []
 LAYOUT_SKIP = ("archived/", "archive/", "90-archive/", "graphify-out/")
@@ -1532,11 +1536,17 @@ def named_selftest(tmp: Path) -> list:
     (tmp / GRAPH).write_text(json.dumps({"nodes": nodes, "links": links}), encoding="utf-8")
     kin = tmp.parent / f"{tmp.name}-kin"                               # a checkout beside this one
     (kin / ".git").mkdir(parents=True)
+    locked = tmp.parent / f"{tmp.name}-locked"                         # and a folder that cannot be read (PermissionError)
+    locked.mkdir()
+    real_exists = Path.exists
+    Path.exists = lambda self, *a, **k: (_ for _ in ()).throw(PermissionError(13, "denied")) if locked in self.parents else real_exists(self, *a, **k)
     try:
         build(tmp)
     finally:
+        Path.exists = real_exists
         (kin / ".git").rmdir()
         kin.rmdir()
+        locked.rmdir()
     db = connect(tmp)
     top = "\n".join(find(db, "doctor examines").splitlines()[1:TOP + 1])
     kit = [line for line in find(db, "kit").splitlines() if line.startswith("fil")]

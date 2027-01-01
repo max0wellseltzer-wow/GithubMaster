@@ -212,6 +212,8 @@ def _checks() -> dict[str, bool]:
     ok["--paths: a folder or a missing file is NOT READ (exit 3)"] = (
         main(["--paths", str(here), str(here / "no such file")]) == 3)
     if shutil.which("git"):
+        import os   # the fixture repo answers to no machine's git config (the bench plays a hostile one: autocrlf, hooks)
+        os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
         d = Path(tempfile.mkdtemp(prefix="staged_scan_selftest_"))
         try:
             subprocess.run(["git", "init", "-q", str(d)], check=True, capture_output=True)

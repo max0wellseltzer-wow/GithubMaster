@@ -317,8 +317,13 @@ def children(top: Path) -> list:
     /home/user was never told to save (2026-12-31: the parent's own empty repo is always "saved")."""
     if git(top, "rev-parse", "--verify", "-q", "HEAD"):
         return []
+    def repo(one: Path) -> bool:               # an unreadable folder beside them (a drive root's System Volume
+        try:                                   # Information) is passed over, not the whole list
+            return one.is_dir() and (one / ".git").exists()
+        except OSError:
+            return False
     try:
-        return sorted(one for one in top.iterdir() if one.is_dir() and (one / ".git").exists())
+        return sorted(one for one in top.iterdir() if repo(one))
     except OSError:
         return []
 
@@ -604,6 +609,14 @@ def _selftest() -> int:
         not told_up or "kid: commit: 30 files" not in told_up.get("systemMessage", ""))
     bad += ["a folder of repos held a write (it has no HEAD to save to)"] * bool(reply({"cwd": str(above), "session_id": "p",
         "hook_event_name": "PreToolUse", "tool_name": "Write", "tool_input": {"file_path": str(above / "kid" / "new.txt")}}))
+    (above / "locked").mkdir()                                       # a folder that cannot be read beside the child
+    real_exists = Path.exists
+    Path.exists = lambda self, *a, **k: (_ for _ in ()).throw(PermissionError(13, "denied")) if self.parent.name == "locked" else real_exists(self, *a, **k)
+    try:
+        kids = children(above)
+    finally:
+        Path.exists = real_exists
+    bad += [f"an unreadable folder beside a repo hid the repo: {kids}"] * (kids != [above / "kid"])
     said = io.StringIO()
     with contextlib.redirect_stdout(said):
         code = status(above)

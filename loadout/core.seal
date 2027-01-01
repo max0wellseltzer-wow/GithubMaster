@@ -7,7 +7,7 @@ tools.ultra	bfa7f306d2d3deaa	2026-12-28	Lock them in (the owner, 2026-12-27)	the
 trim.pointer	368c9b7a0924d566	2026-12-31	Add it, lock and merge (the owner, 2026-12-31)	the last look of 2026-12-31: work that is not committed can be got back; two repairs a real session showed; on master 04f8b8c13
 compact.window	7ecc782450843d0f	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 deny.base	5863ae5902d4406b	2026-12-31	Merge both (the owner, 2026-12-31)	wrong stops and noise real sessions of 2026-12-31 met: an rm -rf the owner had asked for, a hold for a note when he put nothing off, 'added x to .gitignore' read as a file, caches in the list of copies
-breath.ladder	d533f4c9712c371b	2027-01-01	PENDING	a folder of repos (no commit of its own) now measures and names each child repo: told only, never held (brain boundary audit 2026-12-31)
+breath.ladder	b438f6470478450f	2027-01-01	PENDING	a folder of repos (no commit of its own) now measures and names each child repo: told only, never held; one unreadable folder beside them skips only itself (brain boundary audit 2026-12-31)
 doctor.base	6c9232b66d26c00c	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 secrets.githook	d5d674bab2e210ba	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
 secrets.write	5516a309ce0250c5	2026-12-31	Lock and merge (the owner, 2026-12-31)	the session and GitHub's full check of 2026-12-31: a key split over two edits nobody gave is refused; a true 'passed on the last run' stands

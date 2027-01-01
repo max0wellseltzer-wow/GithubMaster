@@ -53,7 +53,7 @@ if not (Path(__file__).resolve().parent / "handoff_dirs.py").is_file():      # i
 try:
     from handoff_dirs import HANDOFF_DIRS       # the one list (loadout/kits/handoff_dirs.py), installed beside
 except ImportError:
-    HANDOFF_DIRS = ("handoffs",)                 # an install older than it: the plain folder only
+    HANDOFF_DIRS = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")     # installed without it: the same list
 
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
@@ -544,6 +544,13 @@ def selftest() -> int:
             start({"source": "startup"})
         if said_now.getvalue() or not idle(stub({"session_id": "idle0001"})):
             problems.append("a session that left nothing was shown as a stub to resume")
+    with tempfile.TemporaryDirectory() as lone:            # copied without handoff_dirs.py beside it: still every folder
+        import shutil
+        shutil.copy(__file__, lone)
+        alone = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import shutdown_stub as m; print(list(m.HANDOFF_DIRS))", lone],
+                               cwd=lone, capture_output=True, text=True).stdout.strip()
+        if alone != str(list(HANDOFF_DIRS)):
+            problems.append(f"without handoff_dirs.py the folders were {alone}, not {list(HANDOFF_DIRS)}")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SHUTDOWN STUB " + ("FAILED" if problems else "OK"))

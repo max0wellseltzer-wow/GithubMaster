@@ -32,7 +32,7 @@ if not (Path(__file__).resolve().parent / "handoff_dirs.py").is_file():      # i
 try:
     from handoff_dirs import HANDOFF_DIRS       # the one list (loadout/kits/handoff_dirs.py), installed beside
 except ImportError:
-    HANDOFF_DIRS = ("handoffs",)                 # an install older than it: the plain folder only
+    HANDOFF_DIRS = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")     # installed without it: the same list
 
 HERE = Path(__file__).resolve().parent
 TEXT_MAX = 600        # characters of one note's text sent to Deck
@@ -269,6 +269,11 @@ def selftest() -> int:
     hook({"cwd": str(repo)}, runner=runner)
     bad += [f"hook did not send handoff + rejected exactly once: {[c[0] for c in calls]}"] * (sorted(c[0] for c in calls) != ["handoff", "note"])
     bad += ["hook raised on a bad event"] * (hook({"cwd": 5}, runner=runner) != 0)
+    with tempfile.TemporaryDirectory() as lone:            # copied without handoff_dirs.py beside it: still every folder
+        shutil.copy(__file__, lone)
+        alone = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import loom_deck as m; print(list(m.HANDOFF_DIRS))", lone],
+                               cwd=lone, capture_output=True, text=True).stdout.strip()
+    bad += [f"without handoff_dirs.py the folders were {alone}, not {list(HANDOFF_DIRS)}"] * (alone != str(list(HANDOFF_DIRS)))
     for item in bad:
         print("  " + item)
     print("LOOM DECK FAILED" if bad else "LOOM DECK OK")

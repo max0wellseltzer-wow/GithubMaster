@@ -31,9 +31,9 @@ ASKING = set("borrow lend loan skill skills library brain shelf find use used us
 
 def library(job: Job) -> Path:
     named = job.vars.get("brain", "")
-    folder = Path(named) if named else brainpath.brain(job.repo)
-    if folder is not None and (folder / "skill-library").is_dir():
-        return folder / "skill-library"
+    shelf = Path(named) / "skill-library" if named else brainpath.library(job.repo)   # library(): SKILL_LIBRARY as it is, whatever its name
+    if shelf is not None and shelf.is_dir():
+        return shelf
     broken("no brain clone with a skill-library: --set brain=<folder>")
 
 
@@ -179,6 +179,16 @@ def selftest() -> int:
     b.expect("lent a third time", lend, "done")
     b.job.save("USED.md", "Ran `zebra-count.py --count` on notes.txt.\nhelped: yes\nshown: python -c \"print(len(open('notes.txt').readlines()))\" | says: 2\n")
     b.expect("a use that shows", settle, "kept", "owner's call")
+    import os
+    shelf.rename(b.top / "brain" / "shelf")             # SKILL_LIBRARY names it whatever its folder is called
+    before, os.environ["SKILL_LIBRARY"] = os.environ.get("SKILL_LIBRARY"), (b.top / "brain" / "shelf").as_posix()
+    try:
+        got = library(b.job)
+    except SystemExit:                                  # broken(): "no brain clone"
+        got = None
+    finally:
+        os.environ.pop("SKILL_LIBRARY") if before is None else os.environ.update(SKILL_LIBRARY=before)
+    b.check("SKILL_LIBRARY is used as it is, whatever its name", got == (b.top / "brain" / "shelf").resolve())
     b.job.vars["brain"] = (b.top / "nowhere").as_posix()
     shutil.rmtree(b.top / "brain")
     b.expect("no library", shortlist, "", "no brain clone")

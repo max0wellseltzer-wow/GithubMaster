@@ -61,7 +61,7 @@ NEXT = "next"      # carried()'s name for the session that is given the packet, 
 try:
     from handoff_dirs import HANDOFF_DIRS as HANDOFFS     # where cache.handoff writes and layout.project reads: the one list
 except ImportError:
-    HANDOFFS = ("handoffs",)                               # an install older than it: the plain folder only
+    HANDOFFS = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")     # installed without it (ghm upstream places only hookkit, ears, warmrun): the same list
 PARTS = {"L0": 120, "Now": 520, "Changed": 180, "Open": 300, "Files": 150, "Do not redo": 200}     # bytes; 1,470 together
 
 
@@ -607,6 +607,11 @@ def selftest() -> int:
     many = packet(top)
     bad += [f"a folder of repos did not name the repo inside: {many!r}"] * (
         "git: one: " not in many or "one: uncommitted" not in many or "one:" not in brief(top))
+    with tempfile.TemporaryDirectory() as lone:            # copied without handoff_dirs.py beside it: still every folder
+        shutil.copy(__file__, lone)
+        alone = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import state_packet as m; print(list(m.HANDOFFS))", lone],
+                               cwd=lone, capture_output=True, text=True).stdout.strip()
+    bad += [f"without handoff_dirs.py the folders were {alone}, not {list(HANDOFFS)}"] * (alone != str(list(HANDOFFS)))
     if session is not None:
         os.environ["CLAUDE_PROJECT_DIR"] = session
     print("STATE PACKET FAILED" if bad else f"STATE PACKET OK ({len(text)} bytes)")

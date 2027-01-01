@@ -52,7 +52,7 @@
   "2. Batch independent reads and commands in one message: every turn re-reads the prefix.",
   "3. No subagents here. Library docs through context7.",
   "4. Tests: `pytest -q`; a failure comes cut to evidence. Grep it, do not rerun.",
-  "5. A library skill: `/librarian WORDS`, read the SKILL.md it names; never install one.",
+  "5. A library skill: `python -B \"$(ghm where)/loadout/brainpath.py\" find WORDS`, read the SKILL.md it names; never install one.",
   "6. End: three lines (RESULT / FILES / OPEN).",
   "Layers: keep owner rulings word for word in .claude/LEDGER.md; use the REPO ATLAS; red before an edit, green after."
  ],
