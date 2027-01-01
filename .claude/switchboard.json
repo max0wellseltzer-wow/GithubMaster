@@ -665,6 +665,42 @@
       "timeout": 1800,
       "mode": "on",
       "cap": 0
+    },
+    {
+      "id": "PreToolUse:run_cpu",
+      "event": "PreToolUse",
+      "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|Agent|Task",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/run/run.cpu/run_cpu.py\"",
+      "timeout": 60,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "UserPromptSubmit:run_cpu",
+      "event": "UserPromptSubmit",
+      "matcher": "",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/run/run.cpu/run_cpu.py\"",
+      "timeout": 60,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:run_cpu",
+      "event": "Stop",
+      "matcher": "",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/run/run.cpu/run_cpu.py\"",
+      "timeout": 60,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionEnd:run_cpu",
+      "event": "SessionEnd",
+      "matcher": "",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/run/run.cpu/run_cpu.py\"",
+      "timeout": 60,
+      "mode": "on",
+      "cap": 0
     }
   ]
 }
