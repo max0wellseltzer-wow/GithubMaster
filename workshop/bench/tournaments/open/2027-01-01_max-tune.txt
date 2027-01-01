@@ -10,11 +10,11 @@ series: --sheet workshop/vaults/wayfinder/first-whole-preset/headroom-task/headr
 verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
 
 <!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
-status at 2027-01-01T18:54Z
+status at 2027-01-01T19:25Z
 long-cloud-exam.toml (sonnet, 5 runs an arm, since 2026-12-18T00:00):
   spark-savers-max: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $0.97, $0.69, $0.90, $0.79, $0.66
-  max-nogit: 0/5 runs; checks -; cost -
-  max-lean-reads: 0/5 runs; checks -; cost -
+  max-nogit: 1/5 runs; checks 10/10; cost $0.76
+  max-lean-reads: 1/5 runs; checks 10/10; cost $0.74
   max-effort-low: 0/5 runs; checks -; cost -
   NO VERDICT YET: under 5 counted runs for max-nogit, max-lean-reads, max-effort-low (rule 2)
 headroom-exam.toml (sonnet, 5 runs an arm, since 2027-01-01T00:00):
