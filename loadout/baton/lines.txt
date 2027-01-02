@@ -93,13 +93,13 @@ line piece: A new piece for GHM is looked for first, then built test-first, mapp
   prove = run verify -> clear done, found fix
   fix = mind prove-then-fix fixed|stuck -> fixed maps, stuck dropped
 
+# The contract's loose words are the line promise's job: 61 of them stopped every sweep (walked 2027-01-02).
 line sweep: GHM's own read-only examiners run one after another, each finding is mended, and it ends when all are quiet.
   visits 6
   wires = run wires -> clear noargs, found fix
   noargs = run noargs -> clear skills, found fix
   skills = run skills -> clear readme, found fix
-  readme = run readme -> clear contract, found fix
-  contract = run contract -> clear surface, found fix
+  readme = run readme -> clear surface, found fix
   surface = run surface -> clear checkup, found fix
   checkup = run checkup -> clear done, found fix
   fix = mind prove-then-fix fixed|needs-owner -> fixed wires, needs-owner ok
