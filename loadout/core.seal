@@ -1,5 +1,5 @@
 # The core's seals: piece, hash of its files, day, the owner's yes, why. Written by coreGHM.py seal, never by hand.
-shared	1b5e3931d47fb7c0	2027-01-02	PENDING	per-tool hook timeouts 1800 to 120 s (slow checks 600), one limit from settings_merge; keel's header names the show command only when an ask was cut; merged with master 7c1d29923
+shared	1b5e3931d47fb7c0	2027-01-02	Max: you have my yes, 2027-01-01; yea do as you recomend, 2027-01-02	per-tool hook timeouts 1800 to 120 s (slow checks 600), one limit from settings_merge; merged with master
 moments.base	c7ca66f86bf7fad0	2026-12-31	Double check we shouldn't include something else in the core and if you approve after one more thinking session lock and merge (the owner, 2026-12-31)	master's changes up to 838db4ccb (2026-12-31, #664 and #567): more tests, long commands read faster, the table built without this PC's chats
 keel.os	1aa898e6bcae88ec	2027-01-02	Max: you have my yes, 2027-01-01; yea do as you recomend, 2027-01-02	per-tool hook timeouts 1800 to 120 s (slow checks 600), one limit from settings_merge; merged with master
 tools.core	7f55c5d072c431c2	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
