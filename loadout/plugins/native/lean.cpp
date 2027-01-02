@@ -184,7 +184,7 @@ GHM_HOOK(watch_silence) {
                     break;
                 }
         if (!spoke) spoke = msg["role"].kind == Json::Str && msg["role"].str == "user" && content.kind == Json::Str &&
-                            !entry["isMeta"].truthy();
+                            !entry["isMeta"].truthy() && !entry["isCompactSummary"].truthy();   // a summary: nobody spoke
         if (!spoke) {
             Json att = entry["attachment"].truthy() ? entry["attachment"] : Json::object();
             if (!att.is_obj()) raise();
