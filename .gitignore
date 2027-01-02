@@ -30,3 +30,5 @@ workshop/maps/pictures/*.svg
 
 # the marble rolling through clack right now, this clone's own
 apps/clack/rolling.lid
+
+graphify-out-*/

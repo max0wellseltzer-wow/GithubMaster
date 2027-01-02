@@ -12,3 +12,5 @@ workshop/lab/fleet-out/
 # two-letter names (37 "twins": p0 a version of p), so the gate failed wherever the graph had been rebuilt and passed
 # in CI, which has no graph and reads no name from that file
 apps/modular/page/lame.js
+
+graphify-out-*/
