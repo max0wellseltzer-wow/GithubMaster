@@ -210,7 +210,7 @@ class Git:
             rows = [] if o.get("shortstat") else [f" {p.ljust(w)} | {x + y} {'+' * min(x, 30)}{'-' * min(y, 30)}" for p, x, y in n]
             A, D = sum(x for _, x, _ in n), sum(y for _, _, y in n)
             return rows + ([f" {len(n)} file{'s' * (len(n) != 1)} changed" + (f", {A} insertion{'s' * (A != 1)}(+)" if A or not D else "") + (f", {D} deletion{'s' * (D != 1)}(-)" if D else "")] if n else [])
-        if o.get("name-status"): return [f"{s}\t{p}" for s, p, *_ in ch]
+        if o.get("name-status"): return [s + ("\0" if o.get("z") else "\t") + p for s, p, *_ in ch]
         if o.get("name-only"): return [p for _, p, *_ in ch]
         return self.patch(ch, int(o.get("U", 3)))
 
@@ -441,7 +441,7 @@ class Git:
         revs = [x for x in a if x[0] != "-"]; q = self.rev(revs[-1]); ps = self.s["commits"][q]["p"]
         A = self.tree(self.rev(revs[0])) if len(revs) == 2 else self.tree(ps[0]) if ps else {}
         end = "\0" if "-z" in a else "\n"
-        return "".join(x[1] + end if "--name-only" in a else f"{x[0]}\t{x[1]}{end}" for x in self.changes(A, self.tree(q)))
+        return "".join(x[1] + end if "--name-only" in a else x[0] + (end if "-z" in a else "\t") + x[1] + end for x in self.changes(A, self.tree(q)))
 
     def do_archive(self, a):
         import io, tarfile

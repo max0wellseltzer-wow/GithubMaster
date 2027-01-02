@@ -24,7 +24,7 @@ Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows 
 | trim.pointer | after a tool, after a failed tool | Keep a long shell output out of the session: head, tail and a path instead of the whole text |
 | trim.predict | after a tool, at start | Dead reckoning: a command ending in `# expect: <text>` that gets it reaches the session as "as predicted" |
 | packet.state | at stop, at end, at start | The state packet: where the work stands, written by code at every reply's end, given back after a /clear |
-| compact.base | before a compaction, at start | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files |
+| compact.base | before a compaction, at start, PostCompact | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files |
 | cache.keep | before a /model switch | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache |
 | cache.freeze | before a tool | Have a session well under way ask before it edits a file its prompt prefix is made of (settings, CLAUDE.md, skills) |
 | tests.autotest | after a tool | Run a repo's tests after every .py edit and hand the session the short result, so it needs no turn of its own |

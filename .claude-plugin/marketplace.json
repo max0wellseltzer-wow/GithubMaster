@@ -328,6 +328,17 @@
             ]
           }
         ],
+        "PostCompact": [
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_keep.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/compact/compact.base/compact_keep.py\" --note",
+                "timeout": 1800
+              }
+            ]
+          }
+        ],
         "PreModelSwitch": [
           {
             "hooks": [

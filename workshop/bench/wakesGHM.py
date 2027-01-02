@@ -257,7 +257,7 @@ def prove(names: list | None = None, top: Path = GM) -> list:
             repo = Path(tmp).resolve() / "repo"
             for rel, text in {"README.md": "# probe\n", **example.get("files", {})}.items():
                 (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-                (repo / rel).write_text(text, encoding="utf-8")
+                (repo / rel).write_text(text, encoding="utf-8", newline="\n" if text.startswith("#!") else None)      # no shell runs a script with Windows newlines
                 if text.startswith("#!"):
                     (repo / rel).chmod(0o755)
             env = {**{k: v for k, v in settings_merge.unsigned().items() if k != "CLAUDE_CODE_CHILD_SESSION"}, "CLAUDE_PROJECT_DIR": str(repo), "GHM_DATA": str(Path(tmp) / "data"),

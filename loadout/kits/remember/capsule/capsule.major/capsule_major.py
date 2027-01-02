@@ -260,7 +260,7 @@ def selftest() -> int:
                 "else 'use \\x1b]8;;x\\x07async ' + 'y' * 20000)\n")
         for place in (top / "node_modules" / ".bin", tools):
             place.mkdir(parents=True, exist_ok=True)
-            (place / "ctx7").write_text(fake if place == tools else "#!/bin/sh\necho planted\n", encoding="utf-8")
+            (place / "ctx7").write_text(fake if place == tools else "#!/bin/sh\necho planted\n", encoding="utf-8", newline="\n")
             (place / "ctx7").chmod(0o755)
         os.environ["PATH"] = os.pathsep.join([str(top / "node_modules" / ".bin"), str(tools), git_only])
         code, text = fetch("next")
