@@ -814,6 +814,28 @@ def tune(repo: Path, apply: bool) -> int:
     return 0
 
 
+def committed_pair() -> None:
+    """GithubMaster's own switchboard.json and settings.json, where this copy sits in a checkout of it: no slot on the old
+    blanket stamp, and each outer hook's limit what wire() writes. A rewire that skips settings_merge's restamp (unhook,
+    absorb) writes wire()'s number: a slot merged in at 1800 after the restamp put every PreToolUse call back from 150
+    to 1830 (PR #705, 2027-01-02)."""
+    ghm = next((up for up in Path(__file__).resolve().parents if (up / "loadout" / "settings_merge.py").is_file()
+                and (up / MANIFEST).is_file() and (up / SETTINGS).is_file()), None)
+    if ghm is None:
+        return
+    sys.path.insert(0, str(ghm / "loadout"))
+    import settings_merge
+    board, settings = json_in(ghm, MANIFEST), json_in(ghm, SETTINGS)
+    assert not settings_merge.restamp_slots(json.loads(json.dumps(board))), \
+        f"a slot in {MANIFEST} is still on the old stamp: `python -B loadout/settings_merge.py --limits .`"
+    outer = lambda made: {event: [h.get("timeout") for g in groups for h in g.get("hooks", []) if is_board(h.get("command", ""))]  # noqa: E731
+                          for event, groups in made.get("hooks", {}).items()}
+    wired = json.loads(json.dumps(settings))
+    wire(wired, board)
+    off = {event: (got, outer(wired).get(event)) for event, got in outer(settings).items() if got != outer(wired).get(event)}
+    assert not off, f"{SETTINGS}'s outer switchboard limits are not what wire() writes from {MANIFEST} (have, wire): {off}"
+
+
 def selftest() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp)
@@ -1107,6 +1129,7 @@ def selftest() -> int:
         assert ("Stop", "", "deck.stop", "your own settings") in beside(repo), beside(repo)
         os.environ.pop("CLAUDE_CONFIG_DIR") if had is None else os.environ.update(CLAUDE_CONFIG_DIR=had)
         assert capped[2]["cap"] == 0, "tune cut a session's start: its last words are what the session before left open"
+    committed_pair()
     print("switchboard selftest: ok")
     return 0
 

@@ -27,7 +27,12 @@ import settings_merge  # noqa: E402
 
 def main_checkout(root: Path) -> Path:
     """The main checkout of the git repo `root` is in. A linked worktree (.claude/worktrees/<name>) is never
-    GHM_HOME: writing its path there was committed and blocked merges (2026-12-18). Not a git repo: `root`."""
+    GHM_HOME: writing its path there was committed and blocked merges (2026-12-18). Not a git repo: `root`.
+    A checkout's own .git is read as files first: git asked under load (a gate's many jobs) passed its 10 s now and
+    then, and the answer fell back to `root`, the worktree, where lensproofGHM had been told the main checkout."""
+    common = common_dir(root)
+    if common is not None:
+        return common.parent if common.name == ".git" and (common.parent / "loadout").is_dir() else root
     import subprocess
     try:
         out = subprocess.run(["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -39,6 +44,25 @@ def main_checkout(root: Path) -> Path:
     if common is None or common.name != ".git" or not (common.parent / "loadout").is_dir():
         return root
     return common.parent
+
+
+def common_dir(root: Path):
+    """The common git folder of the checkout whose top is `root`, read off its .git (a folder, or a linked worktree's
+    `gitdir:` file and that folder's `commondir`); None when `root` has no .git of its own or it cannot be read."""
+    dot = Path(root) / ".git"
+    try:
+        if dot.is_dir():
+            return dot.resolve()
+        if not dot.is_file():
+            return None
+        text = dot.read_text(encoding="utf-8").strip()
+        if not text.startswith("gitdir:"):
+            return None
+        gitdir = (Path(root) / text[len("gitdir:"):].strip()).resolve()
+        pointer = gitdir / "commondir"
+        return (gitdir / pointer.read_text(encoding="utf-8").strip()).resolve() if pointer.is_file() else gitdir
+    except (OSError, ValueError):
+        return None
 
 
 GUARD = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/rtk_guard.py"'
@@ -154,7 +178,15 @@ def home_in_worktree_selftest() -> list:
         if not (wt / "loadout").is_dir():
             return ["the worktree selftest could not make a linked worktree: " + git("worktree", "list").stderr.strip()]
         got = [main_checkout(wt), main_checkout(main)]
-        return [f"GHM_HOME from a linked worktree named {g}, not the main checkout" for g in got if g != main]
+        held = os.environ.get("PATH", "")
+        try:                    # with no git to ask (as when git is too slow to answer): the same, off the files
+            os.environ["PATH"] = str(Path(tmp) / "no-git")
+            got += [main_checkout(wt), main_checkout(main)]
+            alone = main_checkout(Path(tmp))
+        finally:
+            os.environ["PATH"] = held
+        return [f"GHM_HOME from a linked worktree named {g}, not the main checkout" for g in got if g != main] + \
+            [f"a folder with no git named {alone}, not itself"] * (alone != Path(tmp))
 
 
 if __name__ == "__main__":

@@ -129,14 +129,23 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
             missing.append(str(why))
     if missing:
         raise SystemExit("nothing was changed:\n  " + "\n  ".join(missing))
-    said = []
+    said, held = [], kept_copies(repo)
     import warmrun      # each in a child forked from one warm interpreter: ~60 ms less a piece (warmrun.py)
-    with settings_merge.keeping(repo), warmrun.Runner(settings_merge.unsigned()) as run:
-        for folder, options in found:
-            # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
-            if run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options]):
-                raise SystemExit(f"STOPPED at {folder.relative_to(root).as_posix()}: fix what it says and apply again; nothing is installed twice.")
-            said.append(f"installed  {folder.relative_to(root).as_posix()}")
+    # the preset's env is in each installer's shell: limits() writes it to settings.local.json only after them, and an
+    # installer that reads one (cache.handoff's GHM_HANDOFF_WAKE) saw it missing on a first apply
+    shell = {**os.environ, **{key: str(value) for key, value in preset.get("env", {}).items() if key not in os.environ}}
+    try:    # kept-local copies: kept_copies() and keep_kept() around it, put back on a STOPPED apply too
+        with warmrun.Runner(settings_merge.unsigned(shell)) as run:
+            for folder, options in found:
+                # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
+                if run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options]):
+                    raise SystemExit(f"STOPPED at {folder.relative_to(root).as_posix()}: fix what it says and apply again; nothing is installed twice.")
+                said.append(f"installed  {folder.relative_to(root).as_posix()}")
+    except BaseException:
+        for line in keep_kept(repo, held):      # an earlier installer's copy over one is not left: the ruling in it is kept
+            print(line)
+        raise
+    said += keep_kept(repo, held)
     said += drop(preset.get("dropped", []), repo, root)
     sys.path.insert(0, str(G))
     import readyGHM as ready
@@ -206,21 +215,90 @@ def uncommitted(repo: Path) -> str | None:
     """`git status --porcelain` of the folder; None where it is no git repo or git cannot say."""
     import subprocess
     try:
-        done = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True, timeout=30)
+        done = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=all"],   # files, not
+                              capture_output=True, text=True, timeout=30)    # folders: save_hint names each one written
     except (OSError, subprocess.TimeoutExpired):
         return None
     return done.stdout if done.returncode == 0 else None
 
 
-def save_hint(name: str, repo: Path, dirty: str | None = "") -> list[str]:
+def save_hint(name: str, repo: Path, dirty: str | None = "", before: dict | None = None) -> list[str]:
     """The line that ends `apply` in a git repo whose files are not all committed: how to commit them. Left
     uncommitted, a preset's own files (29 files, 5,739 lines for spark-long) make the next session's start hook
     say the folder may hold another session's work, and breath.ladder ask for a save point on every prompt
-    (measured 2026-12-18, workshop/research/2026-12-18_caveman-vs-raw: every reply of 10 sessions carried it)."""
-    if not (dirty or "").strip():
+    (measured 2026-12-18, workshop/research/2026-12-18_caveman-vs-raw: every reply of 10 sessions carried it).
+    The paths are named, never `git add -A` (2026-12-31): that stages whatever else is in the folder, a person's
+    work and a stray secret with it. `before` is snapshot() from before the apply: a file not committed then and not
+    changed since is not the apply's, so it is not named; one the apply changed again (most often settings.json,
+    whose status line reads the same before and after) is named, and said to hold earlier changes too."""
+    before = before or {}
+    paths, earlier = [], []
+    for line in (dirty or "").splitlines():
+        if not line.strip():
+            continue
+        path = path_of(line)
+        if path in before:
+            if before[path] == digest(Path(repo) / path):
+                continue
+            earlier.append(shown(path))
+        paths.append(shown(path))
+    if not paths:
         return []
-    return [f"next       commit what was installed, or the next session reads it as another session's unsaved work: "
-            f"`git add -A && git commit -m \"ghm preset {name}\"`"]
+    other = (f" ({', '.join(earlier)} already held changes from before the apply: look before you commit them)" if earlier else "") + (
+        " (changes from before the apply that it left as they were are not named)" if len(before) > len(earlier) else "")
+    return [f"next       commit what was installed, or the next session reads it as another session's unsaved work{other}: "
+            f"`git add -- {' '.join(paths)} && git commit -m \"ghm preset {name}\"`"]
+
+
+def path_of(line: str) -> str:
+    """The path of one `git status --porcelain` line, as it is on disk: a rename's new name; git's quoted form
+    (a path with a quote, a backslash or a byte past ASCII) decoded."""
+    path = line[3:].split(" -> ")[-1]
+    if len(path) > 1 and path.startswith('"') and path.endswith('"'):
+        import codecs
+        path = codecs.escape_decode(path[1:-1].encode("utf-8"))[0].decode("utf-8", errors="replace")
+    return path
+
+
+def digest(path: Path) -> str | None:
+    """A hash of the file's bytes; None where it is no file (gone, or a folder)."""
+    import hashlib
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    except OSError:
+        return None
+
+
+def snapshot(repo: Path, dirty: str | None) -> dict:
+    """{path: digest} of each file `git status --porcelain` listed: what was not committed before an apply."""
+    return {path_of(line): digest(Path(repo) / path_of(line)) for line in (dirty or "").splitlines() if line.strip()}
+
+
+def shown(path: str) -> str:
+    """A path as one shell word: as it is where it holds only plain characters, else in single quotes (a ' inside
+    written as '\\''), where neither bash nor sh expands $ or a backquote."""
+    return path if re.fullmatch(r"[\w./@%+=:,-]+", path) else "'" + path.replace("'", "'\\''") + "'"
+
+
+def kept_copies(repo: Path) -> dict:
+    """The hook copies .claude/hooks/kept-local.txt names, as they are now: {name: bytes}. Each holds a ruling the
+    workspace keeps on purpose (doctorGHM.kept_local); a piece's installer copies its file over it whole."""
+    from doctorGHM import kept_local
+    hooks = Path(repo) / ".claude" / "hooks"
+    return {name: (hooks / name).read_bytes() for name in kept_local(hooks) if (hooks / name).is_file()}
+
+
+def keep_kept(repo: Path, held: dict) -> list[str]:
+    """Put back each kept-local copy an apply wrote over, and say so. `ghm upstream` merges GithubMaster's copy into
+    it three ways, with its checks; an apply has none of them, so it leaves the file as the workspace had it
+    (brain's graph_fresh.py lost an owner-only ruling to a whole-file copy, 2026-12-31)."""
+    hooks, said = Path(repo) / ".claude" / "hooks", []
+    for name, data in held.items():
+        if not (hooks / name).is_file() or (hooks / name).read_bytes() != data:
+            settings_merge.swap_in(hooks / name, data)     # whole, and never through a link at the copy's place
+            said.append(f"kept       .claude/hooks/{name}: kept-local.txt keeps it, so the preset's copy was not written over it. "
+                        f"`ghm upstream {Path(repo).as_posix()} --write` merges GithubMaster's copy in, ruling kept")
+    return said
 
 
 def restore(repo: Path) -> str:
@@ -313,6 +391,24 @@ def this_shell_only(mine: dict, windows: bool | None = None) -> list[str]:
             gone += len(items) - len(kept)
             items[:] = kept
     return [f"trimmed    {gone} PowerShell rules from settings.local.json (no PowerShell on this machine)"] if gone else []
+
+
+def retired_rules(mine: dict, wrote: list | None, root: Path = G) -> list[str]:
+    """Take out of settings.local.json the deny rules deny.base once wrote and has retired (its RETIRED, in every
+    form). On settings.json its own install takes them out (settings_merge.unpermit); a local apply only merges, so
+    `git restore .*` and `git checkout -- .*`, which refuse one file's restore (`git restore .github/x.yml`), stayed
+    in every local file written before 2026-12-24, and auto mode repeats each deny rule to the session. Only a rule
+    the last apply's record says it wrote (`wrote`) is taken: the same rule an owner added by hand is theirs."""
+    try:
+        old = settings_merge.forms(settings_merge.piece(settings_merge.find_piece("deny.base", root) / "install.py").RETIRED)
+    except (LookupError, OSError, AttributeError, SystemExit):     # a test's small root has no deny.base
+        return []
+    have = mine.get("permissions", {}).get("deny")
+    if not isinstance(have, list):
+        return []
+    kept = [rule for rule in have if rule not in old or rule not in (wrote or ())]
+    gone, have[:] = len(have) - len(kept), kept
+    return [f"retired    {gone} deny rules deny.base no longer writes, from settings.local.json"] if gone else []
 
 
 def merge_wanted(mine: dict, wanted: dict, trimmed) -> None:
@@ -512,6 +608,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
             said += forget(mine, combined(before), combined(wanted), trimmed)
         merge_wanted(mine, wanted, trimmed)
         mine, _ = prune(mine, committed)                     # and a twin an older apply left here: it runs twice too
+        said += retired_rules(mine, combined(before)["permissions"].get("deny", []) if before is not None else [], root)
         said += this_shell_only(mine)
         record.parent.mkdir(parents=True, exist_ok=True)
         record.write_text(json.dumps(wanted, indent=1) + "\n", encoding="utf-8")
@@ -527,6 +624,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         read = lambda path: path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""   # noqa: E731
         kept = settings_merge.kept_local(repo / ".claude" / "hooks")
         serves, theirs = read(stage / ".mcp.json"), read(repo / ".mcp.json") + json.dumps(mine)
+        held = kept_copies(repo)
         for item in sorted(p for p in (stage / ".claude").rglob("*") if p.is_file() and not p.name.startswith("settings")):
             rel_name = item.relative_to(stage).as_posix()
             target = repo / item.relative_to(stage)
@@ -538,6 +636,10 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
                     said.append(f"kept       {rel_name}: git tracks it here and it is deleted in this folder; it is not written back")
                 elif target.read_bytes() != item.read_bytes():
                     said.append(f"kept       {rel_name}: git tracks it here, so a local apply leaves it (the preset's copy differs)")
+                continue
+            if rel_name.startswith(".claude/hooks/") and item.name in held and held[item.name] != item.read_bytes():
+                said.append(f"kept       {rel_name}: kept-local.txt keeps it, so the preset's copy was not written over it. "
+                            f"`ghm upstream {repo.as_posix()} --write` merges GithubMaster's copy in, ruling kept")
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             if rel_name.startswith(".claude/hooks/") and item.name in kept and target.is_file():
@@ -613,6 +715,11 @@ def selftest() -> int:
     assert this_shell_only(dict(shells), windows=True) == [] and len(shells["permissions"]["deny"]) == 3, "Windows lost PowerShell rules"
     told = this_shell_only(shells, windows=False)
     assert shells["permissions"] == {"deny": ["Bash(rm -rf*)", "Read(.env)"], "ask": []} and told, "PowerShell rules not trimmed off Windows"
+    wide = {"permissions": {"deny": ["Bash(git restore .*)", "PowerShell(git -C * checkout -- .*)", "Bash(git restore .)", "x"]}}
+    told = retired_rules(wide, ["Bash(git restore .*)", "PowerShell(git -C * checkout -- .*)", "Bash(git restore .)"])
+    assert wide["permissions"]["deny"] == ["Bash(git restore .)", "x"] and told, f"retired deny rules kept: {wide}"
+    hand = {"permissions": {"deny": ["Bash(git restore .*)", "x"]}}
+    assert not retired_rules(hand, []) and hand["permissions"]["deny"] == ["Bash(git restore .*)", "x"], f"a hand rule was retired: {hand}"
     import tempfile
     bad, tmp = local_paths_selftest(), Path(tempfile.mkdtemp())
     root, repo = tmp / "loadout", tmp / "repo"
@@ -622,12 +729,41 @@ def selftest() -> int:
         folder.mkdir(parents=True)
         (folder / "install.py").write_text(
             f"import sys\nfrom pathlib import Path\n(Path(sys.argv[1]) / 'got-{kind}-{piece}').write_text('x')\n", encoding="utf-8")
+    (root / "kits" / "k" / "k.base").mkdir(parents=True)       # a piece that copies its hook over the workspace's
+    (root / "kits" / "k" / "k.base" / "install.py").write_text(
+        "import sys\nfrom pathlib import Path\nh = Path(sys.argv[1]) / '.claude' / 'hooks'\nh.mkdir(parents=True, exist_ok=True)\n"
+        "(h / 'k.py').write_text('theirs\\n')\n", encoding="utf-8")
     real = presets()
     globals()["presets"] = lambda: {"one": {"pieces": ["a.base", "b.base+opt"], "env": {"X": "1", "Y": "2"}, "workflow": ["ONE"],
                                             "settings": {"promptCacheTtl": "1h", "model": "theirs"}},
                                     "two": {"pieces": ["a.base"], "env": {"Y": "9", "Z": "3"}, "workflow": ["TWO"]},
                                     "gap": {"pieces": ["a.base", "nope.base"], "env": {"Q": "1"}, "workflow": ["GAP"]},
-                                    "dup": {"pieces": ["c.base"], "env": {}, "workflow": ["DUP"]}}
+                                    "dup": {"pieces": ["c.base"], "env": {}, "workflow": ["DUP"]},
+                                    "keep": {"pieces": ["k.base"], "env": {}, "workflow": ["KEEP"]},
+                                    "keepfail": {"pieces": ["k.base", "f.base"], "env": {}, "workflow": ["KEEPFAIL"]}}
+    (root / "kits" / "f" / "f.base").mkdir(parents=True)       # a piece whose installer fails after k.base wrote its copy
+    (root / "kits" / "f" / "f.base" / "install.py").write_text("raise SystemExit(1)\n", encoding="utf-8")
+    ws = tmp / "kept-stopped"
+    (ws / ".claude" / "hooks").mkdir(parents=True)
+    (ws / ".claude" / "hooks" / "k.py").write_text("mine\n", encoding="utf-8")
+    (ws / ".claude" / "hooks" / "kept-local.txt").write_text("k.py 0123456789ab owner-only line\n", encoding="utf-8")
+    try:
+        apply("keepfail", ws, root)
+        bad.append("an apply whose installer failed was not STOPPED")
+    except SystemExit:
+        pass
+    got = (ws / ".claude" / "hooks" / "k.py").read_text(encoding="utf-8")
+    bad += [f"a STOPPED apply left a kept-local copy written over: k.py is {got!r}"] * (got != "mine\n")
+    for ruled in (True, False):                                   # kept-local.txt names it: put back and told; else written
+        ws = tmp / f"kept-{ruled}"
+        (ws / ".claude" / "hooks").mkdir(parents=True)
+        (ws / ".claude" / "hooks" / "k.py").write_text("mine\n", encoding="utf-8")
+        if ruled:
+            (ws / ".claude" / "hooks" / "kept-local.txt").write_text("k.py 0123456789ab owner-only line\n", encoding="utf-8")
+        said = apply("keep", ws, root)
+        got = (ws / ".claude" / "hooks" / "k.py").read_text(encoding="utf-8")
+        bad += [f"apply and kept-local.txt (named: {ruled}): k.py is {got!r}, told {[l for l in said if 'k.py' in l]}"] * (
+            got != ("mine\n" if ruled else "theirs\n") or any("k.py" in line and "kept-local" in line for line in said) != ruled)
     (repo / ".claude").mkdir()
     (repo / ".claude" / "settings.local.json").write_text('{"permissions": {"deny": ["x"]}, "env": {"X": "mine"}, "model": "mine"}', encoding="utf-8")
     apply("one", repo, root)
@@ -635,6 +771,16 @@ def selftest() -> int:
     bad += ["a preset's files left uncommitted, and the person is not told how to commit them"] * (
         'git commit -m "ghm preset one"' not in "".join(save_hint("one", repo, "?? .claude/\n")))
     bad += ["a repo with nothing to commit was told to commit"] * bool(save_hint("one", repo, ""))
+    (repo / "mine.txt").write_text("mine\n", encoding="utf-8")
+    (repo / "set.json").write_text("{}\n", encoding="utf-8")
+    was = snapshot(repo, " M mine.txt\n M set.json\n")
+    (repo / "set.json").write_text('{"x": 1}\n', encoding="utf-8")         # the apply wrote a file already changed
+    hint = "".join(save_hint("one", repo, '?? .claude/a.py\n M mine.txt\n M set.json\n?? b c.md\n?? "q\\"$x"\nR  x.py -> y.py\n', was))
+    bad += [f"the commit hint stages everything, or names the wrong files: {hint}"] * (
+        "-A" in hint or "--all" in hint or """git add -- .claude/a.py set.json 'b c.md' 'q"$x' y.py &&""" not in hint
+        or "not named" not in hint or "set.json already held" not in hint)
+    bad += ["work that was uncommitted before the apply was named as the apply's"] * bool(save_hint("one", repo, " M mine.txt\n", was))
+    bad += [f"a path with a quote is not one single-quoted word: {shown(chr(39) + 'a b')}"] * (shown("'a b") != "''\\''a b'")
     local = lambda: json.loads((repo / ".claude" / "settings.local.json").read_text(encoding="utf-8"))  # noqa: E731
     bad += ["a preset's setting was not set, or one Max set was overwritten"] * (
         local().get("promptCacheTtl") != "1h" or local().get("model") != "mine")
@@ -965,7 +1111,8 @@ if __name__ == "__main__":
             print("\n".join(ready.install(gaps)))
             gaps = ready.missing([piece.split()[0] for piece in presets()[args[1]]["pieces"]])
         ready.shout(gaps, Path(args[2]).resolve().as_posix())
-        print("\n".join(apply(args[1], Path(args[2])) + save_hint(args[1], Path(args[2]).resolve(), uncommitted(Path(args[2]).resolve()))))
+        was = snapshot(Path(args[2]).resolve(), uncommitted(Path(args[2]).resolve()))
+        print("\n".join(apply(args[1], Path(args[2])) + save_hint(args[1], Path(args[2]).resolve(), uncommitted(Path(args[2]).resolve()), was)))
     elif args[:1] == ["restore"] and len(args) == 2:
         print(restore(Path(args[1])) or "nothing to put back")
     else:

@@ -17,6 +17,7 @@ a rename would break in silence.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import shutil
@@ -24,6 +25,7 @@ import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -36,9 +38,24 @@ MOVING = (re.compile(r"\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d)?(\.\d+)?(Z|[+-]\d\d:?
           re.compile(r"\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b"))    # a commit's name: the settings it holds name GithubMaster's folder
 
 
+def _rtk_install():
+    """rtk.base's installer, which says what GHM_HOME it writes: one reader of that, not a copy."""
+    spec = importlib.util.spec_from_file_location("rtk_base_install", diet.LOADOUT / "kits" / "shrink" / "rtk" / "rtk.base" / "install.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@lru_cache(maxsize=None)
+def ghm_home(root: Path) -> Path:
+    """What rtk.base names as GithubMaster's folder (GHM_HOME) when installed from root: from a linked worktree the
+    whole says its main checkout and a lens, in no git repo, says itself. Both are read as <ghm>."""
+    return _rtk_install().main_checkout(root)
+
+
 def plain(text: str, repo: Path, root: Path) -> str:
     """The text with the two folders named the same in both runs, and the clock taken out."""
-    forms = {form: word for given, word in ((root, "<ghm>"), (repo.parent, "<tmp>")) for path in (given, given.resolve())
+    forms = {form: word for given, word in ((ghm_home(root), "<ghm>"), (root, "<ghm>"), (repo.parent, "<tmp>")) for path in (given, given.resolve())
              for form in (str(path), path.as_posix(), json.dumps(str(path))[1:-1])}
     for form in sorted(forms, key=len, reverse=True):          # a folder inside another first
         text = text.replace(form, forms[form])
