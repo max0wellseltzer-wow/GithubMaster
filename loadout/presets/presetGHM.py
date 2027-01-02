@@ -195,6 +195,13 @@ def limits(name: str, repo: Path, preset: dict | None = None) -> list[str]:
     return said
 
 
+def settled(repo: Path) -> list[str]:
+    """After a --local apply, by command or at a start: the start hooks run from this setup's small GithubMaster (lensGHM)."""
+    sys.path.insert(0, str(G))
+    import lensGHM
+    return [line for line in [lensGHM.settle(repo)] if line]
+
+
 def uncommitted(repo: Path) -> str | None:
     """`git status --porcelain` of the folder; None where it is no git repo or git cannot say."""
     import subprocess
@@ -259,7 +266,10 @@ def forget(mine: dict, before: dict, now: dict, trimmed) -> list[str]:
     that apply wrote; a value the owner set by hand stays. Found 2026-11-24: lean-long dropped
     CAVEMAN_DEFAULT_MODE, and every re-apply kept it, because what was already there always won."""
     said = []
-    for table, old_kv, new_kv in (("env", before["env"], now["env"]), (None, before["other"], now["other"])):
+    plugins = "enabledPlugins"                            # one switch at a time, as env: the owner's own switch never holds ours back
+    rest = [{key: value for key, value in side["other"].items() if key != plugins} for side in (before, now)]
+    for table, old_kv, new_kv in (("env", before["env"], now["env"]), (None, *rest),
+                                  (plugins, before["other"].get(plugins) or {}, now["other"].get(plugins) or {})):
         have = mine.get(table, {}) if table else mine
         for key, old in old_kv.items():
             if key not in have or have[key] != old or new_kv.get(key) == old:
@@ -324,6 +334,8 @@ def merge_wanted(mine: dict, wanted: dict, trimmed) -> None:
                     have.extend(item for item in items if item not in have)
             elif key == "env":
                 mine["env"] = {**value, **mine.get("env", {})}
+            elif key == "enabledPlugins":
+                mine[key] = {**value, **mine.get(key, {})}
             elif key != "$schema":
                 mine.setdefault(key, value)
 
@@ -472,9 +484,15 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         stage = Path(tmp) / "stage"
         subprocess.run(["git", "init", "-q", "--template=", str(stage)], check=True)
-        said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
+        outer = os.environ.get("GHM_APPLY_FOR")
+        os.environ["GHM_APPLY_FOR"] = str(repo)           # for a piece that fits itself to the folder (plugins.lean --fit)
+        try:
+            said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
+        finally:
+            os.environ.pop("GHM_APPLY_FOR") if outer is None else os.environ.update(GHM_APPLY_FOR=outer)
         local = repo / ".claude" / "settings.local.json"
-        mine = local_paths(json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}, repo, fixed=False)
+        import lensGHM
+        mine = local_paths(lensGHM.back(json.loads(local.read_text(encoding="utf-8-sig"))) if local.is_file() else {}, repo, fixed=False)
         from doctorGHM import already_run, hook_keys, prune         # one key for a hook: event, matcher, script by name
         # the repo's own hooks already run: settings.json's, and the ones a switchboard slot or the start list runs.
         # settings.json alone names only the runners there, and a local apply wired every hook behind them a
@@ -937,7 +955,7 @@ if __name__ == "__main__":
     elif args[:1] == ["apply"] and len(args) == 4 and args[3] == "--local":
         sys.stdout.reconfigure(encoding="utf-8")
         preset_named(args[1])
-        print("\n".join(apply_local(args[1], Path(args[2]))))
+        print("\n".join(apply_local(args[1], Path(args[2])) + settled(Path(args[2]))))
     elif args[:1] == ["apply"] and len(args) in (3, 4) and args[3:] in ([], ["--install-tools"]):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.path.insert(0, str(G))

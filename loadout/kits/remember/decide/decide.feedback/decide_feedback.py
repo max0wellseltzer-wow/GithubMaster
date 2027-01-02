@@ -43,7 +43,7 @@ def reply(ev: dict) -> dict | None:
             return kit.context("UserPromptSubmit", f"[decide.feedback] no open item {n}: {len(opened)} open.")
         at = opened[n - 1]
         lines[at] = "- [x] " + lines[at][len(OPEN):] + f" (fixed {day})"
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8", errors="replace")
         return kit.context("UserPromptSubmit", f"[decide.feedback] closed: {lines[at][6:]}")
     if not text.lower().startswith("feedback:") or not text[9:].strip():
         return None
@@ -52,7 +52,7 @@ def reply(ev: dict) -> dict | None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if not lines:
         lines = ["# Feedback", "", "What people said, oldest first. Open items are the next round of work.", ""]
-    path.write_text("\n".join(lines + [OPEN + item]) + "\n", encoding="utf-8")
+    path.write_text("\n".join(lines + [OPEN + item]) + "\n", encoding="utf-8", errors="replace")      # half an emoji: "?", not a crash
     return kit.context("UserPromptSubmit", f"[decide.feedback] logged as open item {len(opened) + 1}: {item}")
 
 

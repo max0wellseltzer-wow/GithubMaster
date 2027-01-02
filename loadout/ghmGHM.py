@@ -38,6 +38,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm fit <repo> [--json]          the stacks that fit a repo, one reason a line, then its apply line (fitGHM, a clone only)
     ghm prune [--days N]             pieces that woke and changed nothing, or never spoke, in N days: a proposal list (retireGHM unheard, a clone only)
     ghm play [--keep <dir>] <command> ...   any ghm command in a throwaway sandbox, then what it wrote and whether anything LEAKED (playGHM)
+    ghm lens [make|check|need ...]   small GithubMasters made from this one, each only what one folder needs (lensGHM)
     ghm shelf              the pieces the bench has tested and no stack uses, the ones that pay first (receiptsGHM, a clone only)
     ghm hands <chore> ...            a simple job done by code, no model asked: replace, move, bump, tidy, tables, sum...; `ghm hands list` (route.hands)
     ghm law fit|ask|price|bet ...    the lawbook: laws of agent work fitted on usage.txt, asked at a decision, priced (lawGHM, a clone only)
@@ -1604,11 +1605,13 @@ REPORTS = {
     "claims": ("bench/claimGHM.py", "which session is building what: list, claim, release"),
     "contractdiff": ("bench/contractdiffGHM.py", "CONTRACT.md's rows against what each command printed"),
     "core": ("bench/coreGHM.py", "the good parts that are always on, the need each answers, and whether each is sealed"),
+    "diet": ("bench/dietGHM.py", "what the default setup costs a session, moment by moment, against the ceiling"),
     "fulluse": ("bench/fulluseGHM.py", "how much of GithubMaster is in use, in percent"),
     "history": ("bench/historyGHM.py", "git commits by kind of fix, and the piece that stands against each kind now"),
     "idle": ("bench/retireGHM.py", "the pieces nothing uses and nothing measured"),
     "wakes": ("bench/wakesGHM.py", "what wakes each piece, and what Claude did next (wakes asleep, wakes ears)"),
     "ladder": ("bench/ladderGHM.py", "every piece on a ladder of proof, and which to prove next"),
+    "lensproof": ("bench/lensproofGHM.py", "whether a small GithubMaster does what the whole one does: <preset or piece>"),
     "lineage": ("bench/lineageGHM.py", "the pieces' family tree: tree, or stale for what has no recent proof"),
     "metabolism": ("bench/metabolismGHM.py", "what each piece saves to disk and who reads it back"),
     "miner": ("bench/minerGHM.py", "mistakes in past sessions, as rows for incidents.txt"),
@@ -1707,7 +1710,7 @@ def main(argv: list | None = None) -> int:
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
                "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py", "play": "playGHM.py",
-               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "baton": "batonGHM.py", "latest": "latestGHM.py",
+               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "baton": "batonGHM.py", "latest": "latestGHM.py", "lens": "lensGHM.py",
                "blocked": "blockedGHM.py", "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
                "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py", "upstream": "upstreamGHM.py",
                "gauntlet": "gauntletGHM.py",

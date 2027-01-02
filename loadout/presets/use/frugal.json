@@ -4,7 +4,7 @@
   "for": "The conservative default for every folder on a PC (Max, 2026-12-10: \"yes replace\" sure-quality as the everywhere preset; goal: usage per finished task at 60% of today's or less). The frugal stack's pieces, each aimed at a measured cost: the graph asked first from the shell, memory notes, one goal per session, a resume note, a line when a fresh start is cheaper, unused plugins and tools off. Nothing sends a session back for another reply. The limits and settings are lean-long's, without its git-instructions cut.",
   "pieces": [
     "deny.base",
-    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official",
+    "plugins.lean --off frontend-design@claude-plugins-official --fit",
     "tools.unused",
     "graphify.base+map",
     "memory.base",

@@ -82,6 +82,14 @@ Open: `edit.near` stays silent on the one call it was built for, because Claude 
 (`edit_late.py`, a second hook after the refusal; live case FIRED) changes a locked core part, so it waits for the owner's yes in a pull request of its
 own. `bench-buyer`'s end (exit 143) has no known cause. When the gate refuses even the one file, because master itself is red, the work is only in the
 run's artifact, for 90 days.
+## Round 2026-12-26 (branch claude/maps-at-their-moment): the right map comes up by itself
+
+`maps.base`, woken by one row of `moments.base`. No model called; no real session measured. `workshop/research/2026-12-26_maps-at-their-moment/`.
+
+- `python -B workshop/research/2026-12-26_maps-at-their-moment/replay.py held`: 202 later commits as requests, spoke on 150, a right file named in 125; 999 ordinary
+  requests about other projects, spoke on 31 (3.1%). The held half was scored three times while two faults were mended on the other half.
+- `python -B workshop/bench/mutantsGHM.py maps.base --sample 50 --seed 21` (and 22, 23): 98 of 150 planted bugs caught, before about twenty more tests.
+- Open: whether a real session is cheaper or better for it. The paid tests are written, not run: about $1.
 
 ## Round 2026-12-26 (branch claude/project-thread-ss939g): a flow's step brings its own guards
 
