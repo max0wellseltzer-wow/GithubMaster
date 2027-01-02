@@ -47,7 +47,7 @@ whole. Which domains there are: `memory/glossary/2026/2026-12-18_0933_ghm-s-doma
 | `loadout/kits/reflex/route/route.near` (core) | a tool found from the trouble named | 17 of 40 |
 
 ## Stacks
-Every stack goes on a fresh repo, lives under the doctor and comes off again with nothing left (`roundtripGHM.py`): 58 of 58, 40 before this page.
+Every stack goes on a fresh repo, lives under the doctor and comes off again with nothing left (`roundtripGHM.py`): 56 of 58 in the last full run, 40 before this page; the last two (`keepers`, `scouts`) were then fixed and pass on their own.
 | Stack | For |
 |---|---|
 | `loadout/stacks/safe.txt` | what cannot be taken back is caught before it lands |
@@ -115,7 +115,7 @@ Each has real runs and a verdict in `loadout/skills/flow/flow-blocks/WORKS.md`, 
 
 ## GHM modular
 The workstation, its game mode and the builds: cards in `workshop/maps/domains/modular/`, held by the browser suite
-`apps/modular/checks/all.js` (MODULAR_RESULT).
+`apps/modular/checks/all.js` (336 checks: 321 pass, none fails, 15 testable here only in part; "The real code answers" timed out beside other heavy jobs and passed alone).
 
 ## Games and fun
 Those whose code is in this repo; the rest are private pages (`workshop/maps/domains/fun/`).
