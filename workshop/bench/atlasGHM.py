@@ -16,8 +16,9 @@ What it reads, and nothing else:
   result; lines that say "no receipt", "lead", "void" or "not run" are the page's "not proven" list.
 
 Standing, per kit piece (its colour on the page):
+- unearned ("run, no receipt"): its own arm has a comparison that is not above bare's, with a wrong run or no saving;
 - costs: its own arm (x+<piece>) has a comparison (3 runs a side, same sheet and model as bare) whose median is above bare's;
-- receipt: the same comparison is below bare's, or the piece is in a stack that STACKS.md's "Stacks proven and
+- receipt: the same comparison is below bare's with every run of the arm right, or the piece is in a stack that STACKS.md's "Stacks proven and
   measured" table marks as holding (the bench ran the stack);
 - never run: anything else. A piece whose arm has rows but no bare on the same sheet is a lead, and the page says so.
 Results: a comparison with 100% right runs, 3 runs or more a side, sorted by the median saving. Void sheets are out.
@@ -143,7 +144,7 @@ def together(repo: Path) -> dict:
 
 def together_svg(pairs: dict, colour: dict, top: int = 40) -> str:
     """A ring of the pieces in the `top` strongest edges; a line per edge, as thick as the stacks it shares;
-    each node coloured by its standing (`colour`: name -> receipt|costs|never; a piece not on the page: never)."""
+    each node coloured by its standing (`colour`: name -> receipt|costs|unearned|never; a piece not on the page: never)."""
     import math
     edges = sorted(pairs.items(), key=lambda kv: (-kv[1], kv[0]))[:top]
     nodes = sorted({x for (a, b), _ in edges for x in (a, b)})
@@ -230,11 +231,16 @@ def compare(rows: list[dict], void: set[str]) -> list[dict]:
 
 
 def standing(piece: dict, comps: list[dict], proven: set[str], lead: set[str]) -> tuple[str, str]:
-    """(colour, what the page says): costs, receipt or never, and a note when the piece has rows but no comparison."""
+    """(colour, what the page says): costs, receipt, unearned or never. The comparison with the most runs decides (of
+    those, the one with the fewest right): a saving counts only when every run of the arm was right."""
     own = [c for c in comps if c["arm"] == "x+" + piece["name"]]
     if own:
-        best = max(own, key=lambda c: c["runs"])
-        return ("costs", "") if best["pct"] > 0 else ("receipt", "")
+        best = max(own, key=lambda c: (c["runs"], -c["right"]))
+        if best["pct"] > 0:
+            return "costs", ""
+        if best["right"] < best["runs"]:
+            return "unearned", f"{best['runs'] - best['right']} of {best['runs']} runs wrong"
+        return ("receipt", "") if best["pct"] < 0 else ("unearned", "no saving against bare")
     if piece["name"] in proven or piece["name"].split("+")[0] in proven:
         return "receipt", "in a stack STACKS.md marks as holding"
     if piece["name"] in lead:
@@ -242,7 +248,7 @@ def standing(piece: dict, comps: list[dict], proven: set[str], lead: set[str]) -
     return "never", ""
 
 
-LABEL = {"receipt": "has a bench receipt", "costs": "costs", "never": "never run"}
+LABEL = {"receipt": "has a bench receipt", "costs": "costs", "unearned": "run, no receipt", "never": "never run"}
 
 
 def page(repo: Path, stamp: str) -> str:
@@ -261,7 +267,7 @@ def page(repo: Path, stamp: str) -> str:
 Generated {e(stamp)} by <code>workshop/bench/atlasGHM.py</code>. Every number below is read from the files named under each
 section; nothing is typed in.</p>
 <p class="legend"><span class="chip receipt"></span> has a bench receipt <span class="chip costs"></span> costs
-<span class="chip never"></span> never run</p></section>""")
+<span class="chip unearned"></span> run, no receipt <span class="chip never"></span> never run</p></section>""")
     for d in domains(repo):
         parts.append(f'<section id="domain-{e(d["id"])}"><h2>{e(d["title"])}</h2><p class="muted">{e(d["line"])} '
                      f'Source: workshop/maps/domains/{e(d["id"])}/.</p><ul>')
@@ -320,9 +326,10 @@ section; nothing is typed in.</p>
                  'drawn, line width = stacks shared, node colour = bench standing as above.</p>')
     parts.append(together_svg(pairs, colour))
     parts.append("</section>")
-    counts = {k: sum(1 for v, _ in stand.values() if v == k) for k in ("receipt", "costs", "never")}
+    counts = {k: sum(1 for v, _ in stand.values() if v == k) for k in LABEL}
     parts.append('<section id="not-proven"><h2>What is not proven</h2>'
                  f'<p>{counts["never"]} kit pieces never run. {counts["costs"]} measured as costing. '
+                 f'{counts["unearned"]} run without earning a receipt (a wrong run, or no saving). '
                  f'{len(void)} sheet labels are void (a copy that held the answer or a broken copy): their rows are never a result.</p>'
                  '<p class="muted">Source: workshop/vaults/wayfinder/first-whole-preset/TESTS.md, the lines that say so.</p><ul>')
     for line in not_proven(repo):
@@ -332,9 +339,9 @@ section; nothing is typed in.</p>
 
 
 CSS = """
-:root{--bg:#fbfaf7;--fg:#1c1b19;--muted:#67645c;--card:#ffffff;--line:#e2ded4;--receipt:#2f7d4f;--costs:#b4482f;--never:#8a8780;--bar:#2f6f9f}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#171614;--fg:#ece9e2;--muted:#a09c93;--card:#211f1c;--line:#37342e;--receipt:#6cc08f;--costs:#e88b6e;--never:#8f8b82;--bar:#7fb3da}}
-:root[data-theme="dark"]{--bg:#171614;--fg:#ece9e2;--muted:#a09c93;--card:#211f1c;--line:#37342e;--receipt:#6cc08f;--costs:#e88b6e;--never:#8f8b82;--bar:#7fb3da}
+:root{--bg:#fbfaf7;--fg:#1c1b19;--muted:#67645c;--card:#ffffff;--line:#e2ded4;--receipt:#2f7d4f;--costs:#b4482f;--unearned:#a5771c;--never:#8a8780;--bar:#2f6f9f}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#171614;--fg:#ece9e2;--muted:#a09c93;--card:#211f1c;--line:#37342e;--receipt:#6cc08f;--costs:#e88b6e;--unearned:#d9b35a;--never:#8f8b82;--bar:#7fb3da}}
+:root[data-theme="dark"]{--bg:#171614;--fg:#ece9e2;--muted:#a09c93;--card:#211f1c;--line:#37342e;--receipt:#6cc08f;--costs:#e88b6e;--unearned:#d9b35a;--never:#8f8b82;--bar:#7fb3da}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:860px;margin:0 auto;padding:16px}
@@ -347,7 +354,7 @@ code{font:13px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 .piece{padding:3px 0;border-bottom:1px dotted var(--line);font-size:15px}
 .piece:last-child{border-bottom:0}
 .chip{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
-.chip.receipt{background:var(--receipt)}.chip.costs{background:var(--costs)}.chip.never{background:var(--never)}
+.chip.receipt{background:var(--receipt)}.chip.costs{background:var(--costs)}.chip.unearned{background:var(--unearned)}.chip.never{background:var(--never)}
 .piece.costs{color:var(--costs)}
 .legend{font-size:14px}
 .preset,.result{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
@@ -355,7 +362,7 @@ code{font:13px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 .result{font-size:15px}
 svg{width:100%;height:auto;max-width:560px;display:block;margin:8px 0}
 .bar{fill:var(--bar)}.axis{fill:var(--fg);font-size:12px}
-.edge{stroke:var(--fg);opacity:.25}.node.receipt{fill:var(--receipt)}.node.costs{fill:var(--costs)}.node.never{fill:var(--never)}
+.edge{stroke:var(--fg);opacity:.25}.node.receipt{fill:var(--receipt)}.node.costs{fill:var(--costs)}.node.unearned{fill:var(--unearned)}.node.never{fill:var(--never)}
 ul{padding-left:20px}li{margin:4px 0;font-size:15px}
 """
 
@@ -368,7 +375,7 @@ def snapshot(repo: Path, out: Path, status: dict) -> Path:
     kits = [p for p in pieces(repo) if p["group"]]
     rows = usage(repo)
     comps, proven, lead = compare(rows, void_labels(repo)), holding_stacks(repo), lead_pieces(rows)
-    counts = {k: 0 for k in ("receipt", "costs", "never")}
+    counts = dict.fromkeys(LABEL, 0)
     for p in kits:
         counts[standing(p, comps, proven, lead)[0]] += 1
     used = round(100 * counts["receipt"] / len(kits)) if kits else 0
@@ -382,7 +389,7 @@ def snapshot(repo: Path, out: Path, status: dict) -> Path:
 <body><main><section id="status"><h1>GithubMaster status</h1>
 <p class="muted">Snapshot {e(stamp)} by workshop/bench/atlasGHM.py --snapshot. GithubMaster {e(str(status.get("version", "?")))} at
 <code>{e(str(status.get("home", "?")))}</code> on {e(str(status.get("platform", "?")))}.</p>
-<p>Kit pieces with a bench receipt: <b>{counts["receipt"]}</b> of {len(kits)} ({used}%); costing {counts["costs"]}; never run {counts["never"]}.</p>
+<p>Kit pieces with a bench receipt: <b>{counts["receipt"]}</b> of {len(kits)} ({used}%); costing {counts["costs"]}; run without a receipt {counts["unearned"]}; never run {counts["never"]}.</p>
 <table><tr><th>workspace</th><th>alive</th><th>faults</th><th>stack</th></tr>{trs}</table></section></main></body></html>
 """
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -497,6 +504,15 @@ def selftest() -> int:
         bad += ["the snapshot misses a workspace, its fault or the receipt count"] * (
             "/w/one" not in stext or "f1" not in stext or "<b>2</b> of 6" not in stext)
         bad += ["the snapshot loads a script"] * ("<script" in stext)
+        # a cheaper arm that answered wrong, or an arm that saved nothing, has no receipt
+        mk = lambda pct, right: [{"arm": "x+p", "runs": 3, "right": right, "pct": pct}]
+        for pct, right, want in ((-50.0, 0, "unearned"), (-50.0, 2, "unearned"), (0.0, 3, "unearned"), (-1.0, 3, "receipt"),
+                                 (1.0, 3, "costs"), (1.0, 0, "costs")):
+            got = standing({"name": "p"}, mk(pct, right), {"p"}, set())[0]
+            bad += [f"{right}/3 right at {pct:+.0f}% stands as {got}, not {want}"] * (got != want)
+        tie = [dict(mk(-50.0, 3)[0]), dict(mk(-50.0, 1)[0])]
+        bad += ["of two comparisons with as many runs, the wrong one was passed over"] * (
+            standing({"name": "p"}, tie, set(), set())[0] != "unearned")
         bad += ["the dark-mode rule is missing"] * ("prefers-color-scheme: dark" not in doc)
         bad += ["the phone viewport is missing"] * ('name="viewport"' not in doc)
     for item in bad:

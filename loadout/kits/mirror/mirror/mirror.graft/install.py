@@ -10,7 +10,8 @@ settings; what was there stays, and a settings file that is not plain JSON is re
 what it added and nothing else. Codex asks once, by `/hooks`, whether you trust the hook. Nothing is wired for Claude Code:
 the guards' own installers do that. Aider has no hook before a tool and skips git's own (--no-verify); for it, .aider.conf.yml
 gets `git-commit-verify: true` when it does not speak of it, so that secrets.githook and the gate see its commits.
-Stacks on anything. Safe to run again.
+Then graft.mirrorcheck replays a bad call through each wired hook and prints, per host, IN FORCE, NOT IN FORCE or why it
+cannot tell. Stacks on anything. Safe to run again.
 """
 
 import json
@@ -24,31 +25,33 @@ sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
 sys.path.insert(1, str(HERE))
 import settings_merge  # noqa: E402
 
+CHECK = settings_merge.LOADOUT / "checks" / "graft" / "graft.mirrorcheck" / "mirrorcheck.py"
 PY, MARK, VERIFY = "python" if os.name == "nt" else "python3", "mirror_graft.py", "git-commit-verify: true    # mirror.graft: git's hooks see Aider's commits"
 # agent: (its settings file, the event, the tools, how its command finds the project)
 AGENTS = {
-    "gemini": (".gemini/settings.json", "BeforeTool", "run_shell_command|write_file|replace", '"$GEMINI_PROJECT_DIR/.ghm/graft/mirror_graft.py"'),
-    "qwen": (".qwen/settings.json", "PreToolUse", "run_shell_command|write_file|edit|Bash|Write|Edit", '"$QWEN_PROJECT_DIR/.ghm/graft/mirror_graft.py"'),
+    "gemini": (".gemini/settings.json", "BeforeTool", "run_shell_command|write_file|replace|read_file|read_many_files|grep_search", '"$GEMINI_PROJECT_DIR/.ghm/graft/mirror_graft.py"'),
+    "qwen": (".qwen/settings.json", "PreToolUse", "run_shell_command|write_file|edit|notebook_edit|read_file|read_many_files|grep_search|Bash|Write|Edit", '"$QWEN_PROJECT_DIR/.ghm/graft/mirror_graft.py"'),
     "codex": (".codex/hooks.json", "PreToolUse", "", '"$(git rev-parse --show-toplevel)/.ghm/graft/mirror_graft.py"'),
-    "continue": (".continue/settings.json", "PreToolUse", "Bash|Write|Edit|MultiEdit", '".ghm/graft/mirror_graft.py"'),
+    "continue": (".continue/settings.json", "PreToolUse", "Bash|Write|Edit|MultiEdit|Read", '".ghm/graft/mirror_graft.py"'),
     "goose": (".agents/plugins/ghm/hooks/hooks.json", "PreToolUse", "", '"${PLUGIN_ROOT}/../../../.ghm/graft/mirror_graft.py"'),
 }
+STOPS = ("goose", "codex", "qwen")                  # the ones whose Stop hook can send the agent back: mirror_stop.py
 HOMES = {"gemini": ".gemini", "qwen": ".qwen", "codex": ".codex", "continue": ".continue", "goose": ".goosehints", "opencode": ".opencode", "aider": ".aider.conf.yml"}
 PROGRAMS = {"continue": "cn"}
 PLUGIN = """// Written by GithubMaster's mirror.graft: its guards see every command before OpenCode runs it.
 import { spawnSync } from "node:child_process"
 import { join } from "node:path"
 
-export const GhmGraft = async ({ directory, worktree }) => ({
-  "tool.execute.before": async (input, output) => {
-    const root = worktree && worktree !== "/" ? worktree : directory
-    const event = JSON.stringify({ tool_name: input.tool, tool_input: output.args, session_id: input.sessionID, cwd: directory })
-    const run = spawnSync("%s", [join(root, ".ghm/graft/mirror_graft.py"), "opencode"], { input: event, encoding: "utf8", timeout: 20000 })
-    if (run.error) console.error("ghm graft: " + run.error.message)
-    const said = run.stdout && run.stdout.trim() ? JSON.parse(run.stdout) : {}
+export default { id: "ghm", setup: async (ctx) => {
+  await ctx.tool.hook("execute.before", (event) => {
+    const directory = ctx.location.directory
+    const call = JSON.stringify({ tool_name: event.tool, tool_input: event.input, session_id: event.sessionID, cwd: directory })
+    const run = spawnSync("%s", [join(directory, ".ghm/graft/mirror_graft.py"), "opencode"], { input: call, encoding: "utf8", timeout: 20000 })
+    if (run.error || run.status !== 0) throw new Error("ghm graft did not run, so nothing checked this call: " + (run.error?.message ?? run.stderr))
+    const said = run.stdout.trim() ? JSON.parse(run.stdout) : {}
     if (said.deny) throw new Error(said.deny)
-  },
-})
+  })
+} }
 """ % PY
 
 
@@ -68,10 +71,10 @@ def read(path: Path) -> dict:
     return have
 
 
-def without(have: dict, event: str) -> dict:
+def without(have: dict, event: str, mark: str = MARK) -> dict:
     """The settings with our hook taken out; an entry of somebody else's is not touched."""
     hooks = have.get("hooks", {})
-    left = [g for g in hooks.get(event, []) if MARK not in json.dumps(g)]
+    left = [g for g in hooks.get(event, []) if mark not in json.dumps(g)]
     hooks.pop(event, None)
     if left:
         hooks[event] = left
@@ -90,7 +93,8 @@ def install(repo: Path, agents: list) -> list:
     wanted = {a: read(repo / AGENTS[a][0]) for a in agents if a in AGENTS}            # every file is read before one is written
     home = repo / ".ghm" / "graft"
     home.mkdir(parents=True, exist_ok=True)
-    for file in (HERE / MARK, settings_merge.LOADOUT / "kits" / "hookkit.py", *map(mirror_graft.find, mirror_graft.GUARDS)):
+    ender = settings_merge.LOADOUT / "checks" / "gate" / "gate.base" / "check_gate.py"    # mirror_stop runs its list
+    for file in (HERE / MARK, HERE / "mirror_stop.py", ender, CHECK, settings_merge.LOADOUT / "kits" / "hookkit.py", *map(mirror_graft.find, mirror_graft.GUARDS)):
         shutil.copyfile(file, home / file.name)
     done = []
     for agent in agents:
@@ -104,8 +108,12 @@ def install(repo: Path, agents: list) -> list:
         else:
             file, event, match, script = AGENTS[agent]
             have = without(wanted[agent], event)
-            run = {"type": "command", "command": f"{PY} -B {script} {agent}", **({"on_failure": "block"} if agent == "goose" else {})}
+            closed = {"goose": {"on_failure": "block"}, "qwen": {"onFailure": "block"}, "codex": {"onFailure": "block"}}     # a hook that dies refuses
+            run = {"type": "command", "command": f"{PY} -B {script} {agent}", **closed.get(agent, {})}
             have.setdefault("hooks", {}).setdefault(event, []).append({**({"matcher": match} if match else {}), "hooks": [run]})
+            if agent in STOPS:
+                end = {"type": "command", "command": f"{PY} -B {script.replace(MARK, 'mirror_stop.py')} {agent}", "timeout": settings_merge.LIMIT}
+                without(have, "Stop", "mirror_stop.py").setdefault("hooks", {}).setdefault("Stop", []).append({"hooks": [end]})
             write(repo / file, json.dumps(have, indent=2, ensure_ascii=False) + "\n")
             if agent == "goose":
                 write(repo / ".agents/plugins/ghm/plugin.json", json.dumps({"name": "ghm", "version": "1.0.0", "description": "GithubMaster's guards before every tool"}, indent=2) + "\n")
@@ -118,7 +126,7 @@ def undo(repo: Path) -> list:
     for agent, (file, event, *_) in AGENTS.items():
         path = repo / file
         if path.is_file() and MARK in path.read_text(encoding="utf-8"):
-            have = without(read(path), event)
+            have = without(without(read(path), event), "Stop", "mirror_stop.py")
             write(path, json.dumps(have, indent=2, ensure_ascii=False) + "\n") if have else path.unlink()
             gone.append(agent)
     (repo / ".agents/plugins/ghm/plugin.json").unlink(missing_ok=True)
@@ -152,6 +160,16 @@ def selftest() -> int:
         event = json.dumps({"tool_name": "run_shell_command", "tool_input": {"command": "git push --force origin main"}, "cwd": str(repo)})
         ran = subprocess.run([sys.executable, "-B", str(repo / ".ghm/graft" / MARK), "gemini"], input=event, capture_output=True, text=True, cwd=t)
         assert json.loads(ran.stdout)["decision"] == "deny", (ran.stdout, ran.stderr)
+        goose = json.loads((repo / AGENTS["goose"][0]).read_text())
+        assert "mirror_stop.py" in json.dumps(goose["hooks"]["Stop"]), goose
+        assert (repo / ".ghm/graft/mirror_stop.py").is_file() and (repo / ".ghm/graft/check_gate.py").is_file()
+        write(repo / "config/checks.txt", f'"{sys.executable}" -c "raise SystemExit(3)"\n')
+        (repo / ".git").mkdir()
+        stop = subprocess.run([sys.executable, "-B", str(repo / ".ghm/graft/mirror_stop.py"), "goose"], input=json.dumps({"working_dir": str(repo)}),
+                              capture_output=True, text=True, cwd=t)
+        assert json.loads(stop.stdout)["decision"] == "block", (stop.stdout, stop.stderr)
+        shutil.rmtree(repo / ".git")
+        shutil.rmtree(repo / "config")
         assert sorted(undo(repo)) == sorted(every)
         assert {p: p.read_bytes() for p in repo.rglob("*") if p.is_file() and p.suffix != ".json"} == {p: b for p, b in first.items() if p.suffix != ".json"}, "undo left something"
         assert json.loads((repo / ".gemini/settings.json").read_text()) == json.loads(first[repo / ".gemini/settings.json"])
@@ -179,5 +197,10 @@ if __name__ == "__main__":
     if unknown:
         raise SystemExit(f"REFUSED: no such agent: {', '.join(unknown)}. Known: {', '.join(HOMES)}")
     chosen = args[1:] or here(repo)
-    print(f"mirror.graft installed for: {', '.join(install(repo, chosen))}" if chosen else
-          f"mirror.graft installed for no agent: none found here. Name one: {', '.join(HOMES)}")
+    done = install(repo, chosen) if chosen else []
+    print(f"mirror.graft installed for: {', '.join(done)}" if done else
+          f"mirror.graft not installed: no other agent found here. Name one: {', '.join(HOMES)}")
+    if done:                                                 # written is not the same as run: replay a bad call through each
+        sys.path.insert(2, str(CHECK.parent))
+        import mirrorcheck
+        print(mirrorcheck.report(repo))

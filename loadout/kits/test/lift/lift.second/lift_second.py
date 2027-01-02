@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -48,17 +49,29 @@ def work(top: Path, stamp: str) -> str:
     parts, began = [kit.git(top, "diff", base or "HEAD")], datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp() if stamp else 0
     for name in filter(None, kit.git(top, "ls-files", "-z", "-o", "--exclude-standard").split("\0")):
         if (top / name).is_file() and (top / name).stat().st_mtime >= began:
-            parts.append(kit.git(top, "diff", "--no-index", "--", os.devnull, name)[:CAP])
+            parts.append(kit.git(top, "diff", "--no-index", "--", os.devnull, name))
     return "".join(parts)
+
+
+def cut_note(diff: str) -> str:
+    """What the packet's CAP leaves out, by file; empty when the whole diff fits."""
+    if len(diff) <= CAP:
+        return ""
+    starts = [(m.start(), m.group(1)) for m in re.finditer(r"^diff --git .*? b/(.*)$", diff, re.M)]
+    left = [name for (_, name), (end, _) in zip(starts, starts[1:] + [(len(diff), "")]) if end > CAP]
+    more = f" and {len(left) - 12} more" * (len(left) > 12)
+    return (f"CUT: the packet holds {CAP} of the diff's {len(diff)} characters; not whole in it: "
+            f"{', '.join(left[:12])}{more}. Read those with git diff.")
 
 
 def packed(top: Path, diff: str, moved: int, ask: str) -> str:
     """Writes the packet; the words that hand it to a second reader."""
     packet = kit.home(top) / "second-read.md"
-    packet.write_text(f"# The ask\n{ask}\n\n# The diff\n{diff[:CAP]}\n", encoding="utf-8")
+    cut = cut_note(diff)
+    packet.write_text(f"# The ask\n{ask}\n\n# The diff\n{cut}\n{diff[:CAP]}\n", encoding="utf-8")
     return (f"lift.second: {moved} changed lines. Before stopping, start ONE haiku subagent that reads only "
             f"{packet} (the ask and the diff) and returns at most five lines of faults. Fix those you confirm, "
-            "note its token cost, then stop.")
+            "note its token cost, then stop." + (" " + cut if cut else ""))
 
 
 def moved_lines(diff: str) -> int:
@@ -116,6 +129,13 @@ def selftest() -> int:
     bad += ["work in a new file was not read"] * (not got or "+w29 = 29" not in packet.read_text(encoding="utf-8"))
     by_hand = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "--packet", "add a parser"], cwd=top, stdin=subprocess.DEVNULL, capture_output=True, text=True)
     bad += [f"--packet by hand: {by_hand.stdout[:200]!r}"] * (by_hand.returncode != 0 or "30 changed lines" not in by_hand.stdout)
+    # a diff past CAP was cut with no word, and the second reader passed work it never saw
+    (top / "new" / "big.py").write_text("".join(f"b{i} = {i}\n" for i in range(2000)), encoding="utf-8")
+    (top / "new" / "last.py").write_text("unseen = 1\n" * 30, encoding="utf-8")
+    got = reply({**ev, "session_id": "w"}, {})
+    text = packet.read_text(encoding="utf-8")
+    bad += ["a cut diff was not said in the words"] * (not got or "not whole" not in got["reason"] or "new/last.py" not in got["reason"])
+    bad += ["a cut diff was not said in the packet"] * ("CUT:" not in text)
     return kit.report("lift.second", bad)
 
 

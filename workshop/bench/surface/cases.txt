@@ -131,3 +131,4 @@
 96-baton-waiting | baton waiting --ws {ws}
 97-compare-fresh | compare {ws} --fresh
 98-programs-none   | programs run nosuch
+99-borrow-nosuch   | borrow nosuch README.md

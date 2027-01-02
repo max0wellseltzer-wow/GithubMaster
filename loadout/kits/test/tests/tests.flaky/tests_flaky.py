@@ -8,7 +8,7 @@ A failed test sends a session to change code. When the same command passes a mom
 the code was not the cause: a clock, a date, test order or a shared temp file was (a selftest that failed only on
 Mondays at 09:xx, 2026-11-30). Only commands that look like a test run are re-run (pytest, `python -m pytest` or
 `unittest`, `--selftest`, npm/yarn test, go/cargo/mvn/gradle/make test, rspec, jest, vitest, ctest), and never one
-holding `>`, `rm ` or `git push`/`git commit`. The re-run happens in the event's folder, its output is discarded,
+holding a `>` that writes a file (`2>&1` and `>/dev/null` do not), `rm ` or `git push`/`git commit`. The re-run happens in the event's folder, its output is discarded,
 with a time limit of GHM_FLAKY_SECONDS (at most 120, default 120). One re-run per command per 10 minutes. Still
 failing: silent. State: tests-flaky.json in the git folder. Standard library only.
 A command that failed then passed is also appended to flaky.txt in the git folder (never tracked); lift.triage --fails
@@ -39,6 +39,8 @@ TEST = re.compile(r"(?<![\w-])(?:pytest|python3?\s+(?:-\w+\s+)*-m\s+(?:pytest|un
                   r"|yarn\s+test|go\s+test|cargo\s+test|mvn\s+test|gradle\s+test|make\s+test|rspec|jest|vitest|ctest)"
                   r"(?![\w-])")
 UNSAFE = re.compile(r">|\brm\s|\bgit\s+(?:-C\s+\S+\s+)?(?:push|commit)\b")
+# redirects that write no file (`2>&1`, `>/dev/null`): the commonest way a session runs its tests
+HARMLESS = re.compile(r"(?:(?:\d|&)?>>?\s*/dev/null|\d?>&\d)(?![\w./-])")
 
 
 def limit() -> float:
@@ -52,7 +54,7 @@ def reply(ev: dict, now: float | None = None) -> dict | None:
     if ev.get("hook_event_name") != "PostToolUseFailure" or ev.get("tool_name") != "Bash" or ev.get("is_interrupt"):
         return None
     command = kit.command(ev).strip()
-    if not command or not TEST.search(command) or UNSAFE.search(command):
+    if not command or not TEST.search(command) or UNSAFE.search(HARMLESS.sub("", command)):
         return None
     now, top = now or time.time(), kit.root(ev)
     state, sign = kit.load(top, STATE), hashlib.sha1(command.encode("utf-8")).hexdigest()[:12]
@@ -130,6 +132,14 @@ def selftest() -> int:
     bad += ["`pytestx` was taken for a test run"] * bool(TEST.search("pytestx -q"))
     bad += ["`python -m pytest` was not taken for a test run"] * (not TEST.search("python3 -B -m pytest -q"))
     bad += [f"state kept {len(kit.load(top, STATE))} entries, not the ones from the last {EVERY} seconds"] * (len(kit.load(top, STATE)) != 2)
+    for safe in ("pytest -q 2>&1", "x.py --selftest 2>/dev/null", "pytest >/dev/null 2>&1", "pytest &> /dev/null"):
+        bad += [f"a harmless redirect stopped the re-run: {safe}"] * bool(UNSAFE.search(HARMLESS.sub("", safe)))
+    for risky in ("pytest > out.txt", "pytest 2> err.log", "pytest >>log", "pytest >/dev/nullx", "pytest >&out.txt",
+                  "pytest 2>&1 > out.txt"):
+        bad += [f"a redirect to a file was let through: {risky}"] * (not UNSAFE.search(HARMLESS.sub("", risky)))
+    (top / "marker").unlink(missing_ok=True)
+    subprocess.run(flaky, shell=True, cwd=str(top), capture_output=True)
+    bad += ["a flaky test run with 2>&1 was not re-run"] * (fail(flaky + " 2>&1", 8000.0) is None)
     was = os.environ.get("GHM_FLAKY_SECONDS")
     try:
         for given, want in ((None, 120.0), ("30", 30.0), ("1000", 120.0), ("0.2", 1.0), ("abc", 120.0), ("", 120.0)):

@@ -38,7 +38,9 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]   # any kind: kits, guards, checks
 import hookkit as kit  # noqa: E402
 
-SECRET = re.compile(r"(^|/)(\.env(\..*)?|.*\.(pem|key|p12|pfx)|id_[a-z0-9]+|credentials.*|.*secret.*)$", re.I)
+SECRET = re.compile(r"(^|/)(\.env(\..*)?|.*\.(pem|key|p12|pfx)|id_[a-z0-9]+|credentials.*|.*secret(?!ar[iy]).*)$", re.I)     # not secretary.py
+HOLDS = re.compile(rb"(ghp|gho|ghs|ghu)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-[A-Za-z0-9_-]{32,}"
+                   rb"|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{20,}|-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----")   # unsaved_push's
 BUSY = ("MERGE_HEAD", "REBASE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
 TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 BURST = 2           # seconds a push waits, so a burst of edits goes up in one (the selftest waits less)
@@ -165,6 +167,12 @@ def save(path: str, push: bool = True) -> str:
         return "kept"
     if ok(top, "check-ignore", "-q", "--", rel):                               # 2
         return "ignored"
+    try:                                       # the commit runs no hook and is pushed: the text is read here
+        with open(path, "rb") as handle:
+            if HOLDS.search(handle.read(2_000_000)):
+                return "refused"
+    except OSError:
+        return "no-file"
     if not ok(top, "add", "--", rel):                                          # 3
         return "add-failed"
     if not ok(top, "commit", "-q", "--no-verify", "-m", f"wip(autosave): {rel}{TRAILER}", "--", rel):   # 4
@@ -215,6 +223,13 @@ def selftest() -> int:
     kit.git(top, "checkout", "-q", "-B", "master")
     bad += ["saved on master"] * (save(str(f), push=False) != "not-claude-branch")
     kit.git(top, "checkout", "-q", "-b", "claude/x")
+    keyed = top / "config.py"
+    keyed.write_text('T = "' + "gh" + "p_" + "a" * 36 + '"\n', encoding="utf-8")
+    bad += ["a file holding a token was committed"] * (save(str(keyed), push=False) != "refused")
+    keyed.unlink()
+    plain = top / "secretary.py"
+    plain.write_text("x = 1\n", encoding="utf-8")
+    bad += ["secretary.py was refused as a secret"] * (save(str(plain), push=False) != "saved")
     (top / "other.txt").write_text("not mine", encoding="utf-8")
     bad += ["an edit on a claude/* branch was not saved"] * (save(str(f), push=False) != "saved")
     bad += ["more than the edited path was committed"] * ("other.txt" not in kit.git(top, "status", "--porcelain"))

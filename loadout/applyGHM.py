@@ -4,6 +4,7 @@
     python <GithubMaster>/loadout/applyGHM.py <repo> <stack> --plan   # what would be installed; installs nothing
     python <GithubMaster>/loadout/applyGHM.py <repo> <stack> [--with "<piece> <arguments>" ...] [--without <piece> ...]
     python <GithubMaster>/loadout/applyGHM.py <repo>                  # what it recorded, again: the update
+    python <GithubMaster>/loadout/applyGHM.py <repo> --remove [--plan]   # takes GithubMaster's unedited hooks out
     python <GithubMaster>/loadout/applyGHM.py <repo> [<stack>] --install-tools   # first installs the programs its pieces run
     python <GithubMaster>/loadout/applyGHM.py --owner <name>          # what this PC's owner is called
 
@@ -13,6 +14,12 @@ pieces first. Each piece is installed by its own install.py, so a stack holds no
 (briefs.base, gone 2026-12-24, alone moved other pieces' start hooks under its runner, and --undo puts them back),
 so applying a stack twice changes nothing, and applying it again from a newer GithubMaster is how a workspace
 is updated.
+
+An apply writes down what it left in .claude/hooks (.claude/ghm-installed.json, after spec-kit's install manifest,
+MIT). A hook script edited since then, and like no version GithubMaster has had, is put back and said (`EDITED`):
+delete it and apply again to take GithubMaster's. One edited before there was a record is copied to .claude/ghm-was/
+and updated. `--remove` deletes only the copies still as recorded, and the hook lines that run them; deny rules,
+config/ files, skills and the git folder's hooks stay.
 
 A workspace's own choices need no new stack file:
     --with "<piece> <arguments>"   gives a piece more arguments (a project's own test command, --no-graph), or
@@ -46,6 +53,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import difflib
 import hashlib
 import json
@@ -267,6 +275,148 @@ def run_installer(command: list[str], timeout: float | None = None) -> int:
                                 timeout=INSTALL_TIMEOUT if timeout is None else timeout).returncode
 
 
+LEDGER = ".claude/ghm-installed.json"      # hook script name -> fingerprint of the copy an apply left
+BACKUP = ".claude/ghm-was"                 # an edit there was no record of, as it was before an update wrote over it
+SCRIPTS = (".py", ".sh", ".cmd", ".ps1", ".js")     # lists beside them (kept-local.txt, logs) are not GithubMaster's
+
+
+def scripts(repo: Path) -> dict[str, bytes]:
+    return {path.name: path.read_bytes() for path in (repo / ".claude" / "hooks").glob("*")
+            if path.suffix in SCRIPTS and path.is_file() and not path.is_symlink()}
+
+
+def ledger(repo: Path) -> dict:
+    try:
+        held = json.loads((repo / LEDGER).read_text(encoding="utf-8"))
+        return held if isinstance(held, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def fingerprint(data: bytes) -> str:
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def ghm_had(path: Path, data: bytes, history: bool = True) -> bool:
+    """`data` is GithubMaster's copy of `path`, now or (with `history`, in a clone) at some commit: upstreamGHM's own
+    test for "no local edit can be lost"."""
+    import upstreamGHM as up          # here: it imports doctorGHM, which imports this file
+    source = up.shipped(path)
+    if not source or not source.is_file():
+        return False
+    return up.lf(data) == up.lf(source.read_bytes()) or history and up.lf(data) in map(
+        up.lf, up.versions(up.GM, source.relative_to(up.GM).as_posix()))
+
+
+def works(name: str, data: bytes) -> bool:
+    """An edit worth keeping: not emptied, and a Python one still parses. `ghm fix` mends a broken hook by applying."""
+    try:
+        return bool(data.strip()) and (not name.endswith(".py") or bool(compile(data, name, "exec")))
+    except (SyntaxError, ValueError):
+        return False
+
+
+@contextlib.contextmanager
+def holding(repo: Path):
+    """Around the installers: a hook script edited since an apply left it is put back, and what they left is recorded."""
+    hooks, before, record = repo / ".claude" / "hooks", scripts(repo), ledger(repo)
+    try:
+        yield
+    finally:
+        after, edited, saved = scripts(repo), [], []
+        for name, data in after.items():
+            old = before.get(name)
+            if old == data:                    # no installer rewrote it: recorded only if it is GithubMaster's own
+                if name not in record and ghm_had(hooks / name, data, history=False):
+                    record[name] = fingerprint(data)
+                continue
+            if old is not None and record.get(name) != fingerprint(old) and not ghm_had(hooks / name, old):
+                if name in record and works(name, old):
+                    settings_merge.swap_in(hooks / name, old)
+                    edited.append(name)
+                    continue
+                settings_merge.swap_in(repo / BACKUP / name, old)
+                saved.append(name)
+            record[name] = fingerprint(data)
+        if record:
+            settings_merge.swap_in(repo / LEDGER, json.dumps(record, indent=1, sort_keys=True) + "\n")
+        if edited:
+            print(f"EDITED {', '.join(edited)}: changed since it was installed, so it was kept. GithubMaster's copy: delete "
+                  "the file and apply again. Keep it for good: a line in .claude/hooks/kept-local.txt")
+        if saved:
+            print(f"UPDATED over a local change to {', '.join(saved)}: the old copy is in {BACKUP}/")
+
+
+def remove(repo: Path, plan_only: bool) -> int:
+    record = ledger(repo)
+    if not record:
+        raise SystemExit(f"REFUSED: {repo.as_posix()} has no {LEDGER}, so which files are GithubMaster's unedited copies "
+                         "is not known. Apply once (`ghm apply`), then remove. Nothing was removed.")
+    if (repo / ".claude" / "switchboard.json").is_file():
+        raise SystemExit("REFUSED: this workspace runs its hooks through .claude/switchboard.json, which --remove does "
+                         "not unwire. Nothing was removed.")
+    here = scripts(repo)
+    gone = {name for name, data in here.items() if record.get(name) == fingerprint(data)}
+    edited = sorted(name for name in record if name in here and name not in gone)
+    while True:                       # what stays keeps what it imports (an edited guard and hookkit.py)
+        staying = b"\n".join(data for name, data in here.items() if name not in gone).decode("utf-8", "replace")
+        needed_still = {name for name in gone if re.search(rf"^\s*(?:from|import)\s+{re.escape(name[:-3])}\b", staying, re.M)}
+        if not needed_still:
+            break
+        gone -= needed_still
+    names = "|".join([r"\w+GHM\.py(?=\\?\"? --start)", *map(re.escape, sorted(gone))])    # and GithubMaster's start tools
+    runs = re.compile(rf"(?<![\w.+-])(?:{names})(?![\w.+-])")
+    writes = {}
+    for file in ("settings.json", "settings.local.json"):       # read all before anything is deleted
+        path = repo / ".claude" / file
+        if not path.is_file():
+            continue
+        try:
+            settings = json.loads(path.read_text(encoding="utf-8-sig"))
+            events = settings.get("hooks", {})
+            for event, groups in list(events.items()):
+                for group in groups:
+                    group["hooks"] = [hook for hook in group.get("hooks", []) if not runs.search(str(hook.get("command", "")))]
+                events[event] = [group for group in groups if group["hooks"]]
+                if not events[event]:
+                    del events[event]
+        except (ValueError, AttributeError, TypeError, KeyError) as error:
+            raise SystemExit(f"REFUSED: {path} cannot be read ({error}). Nothing was removed.")
+        writes[path] = json.dumps(settings, indent=2) + "\n"
+    listed = repo / ".claude" / "startpack.txt"
+    if listed.is_file():
+        writes[listed] = "".join(line for line in listed.read_text(encoding="utf-8").splitlines(True) if not runs.search(line))
+    print(f"{'WOULD REMOVE' if plan_only else 'REMOVED'} {len(gone)} hook script(s): {', '.join(sorted(gone)) or 'none'}")
+    if edited:
+        print(f"KEPT, edited since install: {', '.join(edited)}")
+    if plan_only:
+        return 0
+    for path, text in writes.items():       # unwired first: a hook line with no file fails at every event
+        settings_merge.swap_in(path, text)
+    for name in gone:
+        (repo / ".claude" / "hooks" / name).unlink()
+    (repo / LEDGER).unlink()
+    print("Left in place: deny rules, config/ files, .claude/skills and the git folder's hooks.")
+    return 0
+
+
+def held_lock(repo: Path):
+    return open(Path(tempfile.gettempdir()) / ("ghm-apply-" + hashlib.sha1(str(repo).encode()).hexdigest()), "a")
+
+
+def windows_lock(lock, msvcrt=None, tries: int = 60) -> None:
+    """msvcrt.locking gives up with OSError after ten seconds: ask again, then say who is in the way."""
+    if msvcrt is None:
+        import msvcrt
+    for _ in range(tries):
+        lock.seek(0)
+        try:
+            return msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        except OSError:
+            pass
+    raise SystemExit("REFUSED: another `ghm apply` has held this folder for 10 minutes; nothing was changed")
+
+
 def main(argv: list | None = None, ask=None) -> int:
     """`ask` is how a person is asked (input, at a terminal). False: nobody is there to answer."""
     ap = argparse.ArgumentParser(description="Apply a stack to a workspace. With no folder: the guide.")
@@ -276,6 +426,7 @@ def main(argv: list | None = None, ask=None) -> int:
     ap.add_argument("--without", action="append", default=[], metavar="<piece>")
     ap.add_argument("--plan", action="store_true", help="print what would be installed, and install nothing")
     ap.add_argument("--install-tools", action="store_true", help="first install the programs the pieces run (readyGHM.py)")
+    ap.add_argument("--remove", action="store_true", help="take GithubMaster's unedited hook copies out again")
     ap.add_argument("--owner", metavar="<name>", help="what this PC's owner is called in messages and notes")
     a = ap.parse_args(argv)
     if a.owner:
@@ -291,10 +442,13 @@ def main(argv: list | None = None, ask=None) -> int:
                          "A new one: ghm new seed <folder> --purpose \"<one sentence>\"")
     try:       # two applies at once on one repo would each write the record from what they read: one stack lost
         import fcntl
-        lock = open(Path(tempfile.gettempdir()) / ("ghm-apply-" + hashlib.sha1(str(repo).encode()).hexdigest()), "w")
+        lock = held_lock(repo)
         fcntl.flock(lock, fcntl.LOCK_EX)
-    except ImportError:
-        pass
+    except ImportError:         # Windows has no fcntl: one byte of the same file, locked with msvcrt
+        lock = held_lock(repo)
+        windows_lock(lock)
+    if a.remove:
+        return remove(repo, a.plan)
     for name in ("settings.json", "settings.local.json"):       # one that does not parse is refused here, not by a traceback mid-install
         try:
             held = json.loads((repo / ".claude" / name).read_text(encoding="utf-8-sig")) if (repo / ".claude" / name).is_file() else {}
@@ -338,7 +492,7 @@ def main(argv: list | None = None, ask=None) -> int:
     waits = {}              # piece -> the program it cannot be installed without: said at the end, and the rest goes on
     if (repo / RECORD).is_file():
         remember(repo, recorded, had_extra, had_without)    # one note, and a true one, even if a piece stops below
-    with settings_merge.keeping(repo):
+    with holding(repo), settings_merge.keeping(repo):      # keeping is the inner one: it restores its names first
         for at, (piece, arguments, _) in enumerate(rows):
             sys.stdout.flush()            # the plan above prints before the installer's own lines, piped or not (Windows)
             try:                          # no installer asks anything: one that reads stdin, or never ends, stops here
@@ -380,6 +534,22 @@ def selftest() -> int:
         repo.mkdir()
         settings_merge.OWNER_FILE = Path(tmp) / "home" / "owner.txt"      # this PC's own name stays out of the test
         os.environ.pop("GHM_OWNER", None)
+        from types import SimpleNamespace
+        asked = []                                          # Windows' lock, with a stand-in that gives up twice
+        def locking(*args) -> None:
+            asked.append(args)
+            if len(asked) < 3:
+                raise OSError("held")
+        stand_in = SimpleNamespace(locking=locking, LK_LOCK=1)
+        with held_lock(repo) as lock:
+            windows_lock(lock, stand_in)
+            try:
+                windows_lock(lock, stand_in, tries=0)
+                problems.append("a lock never got was taken as held")
+            except SystemExit:
+                pass
+        if len(asked) != 3:
+            problems.append(f"the Windows lock was not asked again until got: {len(asked)}")
         main(["--owner", "Zed"])
         if settings_merge.owner() != "Zed" or "Zed" not in "\n".join(guide()):
             problems.append("--owner did not set the name, or the guide does not say it")
@@ -484,8 +654,39 @@ def selftest() -> int:
         (hooks / "kept-local.txt").write_text(f"# mine\n{mine.name} 000000000000 plain words\n", encoding="utf-8")
         said.seek(0), said.truncate()
         main([str(bad)])
-        if mine.read_text(encoding="utf-8") != "# the owner's\n" or f"KEPT {mine.name}: " not in said.getvalue() or theirs.stat().st_size < 99:
-            problems.append("a hook copy kept-local.txt names was written over or kept without a word, or one it does not name was left")
+        if mine.read_text(encoding="utf-8") != "# the owner's\n" or f"KEPT {mine.name}: " not in said.getvalue():
+            problems.append("a hook copy kept-local.txt names was written over, or kept without a word")
+        if theirs.read_text(encoding="utf-8") != "# the owner's\n" or theirs.name not in said.getvalue().partition("EDITED ")[2]:
+            problems.append("a hook copy edited since its install was written over, or kept without a word")
+        theirs.unlink()
+        main([str(bad)])
+        if theirs.stat().st_size < 99:
+            problems.append("an edited copy that was deleted was not installed again")
+        for broken in ("", "def (\n"):                # `ghm fix` mends a broken hook by applying: never held back
+            theirs.write_text(broken, encoding="utf-8")
+            main([str(bad)])
+            if theirs.stat().st_size < 99:
+                problems.append(f"a hook script holding {broken!r} was kept as if it were an edit")
+        (bad / LEDGER).unlink()                       # a workspace installed before the record: back up, then update
+        theirs.write_text("# older edit\n", encoding="utf-8")
+        said.seek(0), said.truncate()
+        main([str(bad)])
+        if theirs.stat().st_size < 99 or (bad / BACKUP / theirs.name).read_text(encoding="utf-8") != "# older edit\n":
+            problems.append("an edit with no record of it was lost, or held back the update")
+        theirs.write_text("import hookkit  # kept through remove\n", encoding="utf-8")
+        own = hooks / "the_workspaces_own.py"
+        own.write_text("pass\n", encoding="utf-8")
+        ran = (bad / ".claude" / "settings.json").read_text(encoding="utf-8")
+        main([str(bad), "--remove", "--plan"])
+        if (bad / ".claude" / "settings.json").read_text(encoding="utf-8") != ran or not mine.is_file():
+            problems.append("--remove --plan changed something")
+        main([str(bad), "--remove"])
+        after = (bad / ".claude" / "settings.json").read_text(encoding="utf-8")
+        left = sorted(path.name for path in hooks.glob("*.py"))
+        gone = [name for name in re.findall(r"([\w.+-]+\.py)", after) if not (hooks / name).is_file()]
+        if not {mine.name, theirs.name, own.name, "hookkit.py"} <= set(left) or len(left) > 8 or gone:
+            problems.append(f"--remove took an edited or the workspace's own file, left GithubMaster's, or left a hook "
+                            f"that runs a removed file: {left} {gone}")
         out.mkdir(), (Path(tmp) / "link").mkdir()
         try:
             (Path(tmp) / "link" / ".claude").symlink_to(out)

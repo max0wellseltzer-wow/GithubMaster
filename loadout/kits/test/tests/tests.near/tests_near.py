@@ -33,25 +33,34 @@ def is_test(name: str) -> bool:
     return name.startswith("test_") or name.endswith("_test.py")
 
 
-def tests_of(top: Path, path: Path) -> list:
-    """The tracked test files that cover `path`, nearest first (fewest folders apart)."""
-    mod = path.stem
-    uses = re.compile(rf"^\s*(?:import\s+[\w., ]*?\b(?:[\w.]+\.)?{mod}\b|from\s+[\w.]*\.?{mod}\s+import\b"
-                      rf"|from\s+[\w.]+\s+import\s+[\w, ()]*\b{mod}\b)", re.M)
-    found = []
+def test_texts(top: Path) -> list:
+    """[(file, its text)] of every test file, tracked or new."""
     # Tracked and new (untracked, not ignored) files: a session's new test file is not committed yet. A live trial
     # (2026-11-30) wrote its tests to a new file; read tracked-only, deep.check called the logic untested.
     listed = kit.git(top, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "*.py").split("\0")
+    found = []
     for rel in sorted(set(filter(None, listed))):
+        if is_test(Path(rel).name):
+            try:
+                found.append((rel, (top / rel).read_text(encoding="utf-8", errors="replace")))
+            except OSError:
+                pass
+    return found
+
+
+def tests_of(top: Path, path: Path, texts: list | None = None) -> list:
+    """The tracked test files that cover `path`, nearest first (fewest folders apart). `texts`: test_texts(top), given
+    by a caller that asks about many files, so the tests are read once."""
+    mod = path.parent.name if path.name == "__init__.py" else path.stem      # a package is imported by its folder's name
+    uses = re.compile(rf"^\s*(?:import\s+[\w., ]*?\b(?:[\w.]+\.)?{mod}\b|from\s+[\w.]*\.?{mod}\s+import\b"
+                      rf"|from\s+[\w.]+\s+import\s+[\w, ()]*\b{mod}\b)", re.M)
+    found, here = [], path.resolve()
+    for rel, text in test_texts(top) if texts is None else texts:
         name = Path(rel).name
-        if not is_test(name) or (top / rel).resolve() == path.resolve():
-            continue
-        try:
-            text = (top / rel).read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        if name in (f"test_{mod}.py", f"{mod}_test.py") or uses.search(text):
-            apart = len(set(Path(rel).parent.parts) ^ set(path.resolve().relative_to(top.resolve()).parent.parts))
+        named = name in (f"test_{mod}.py", f"{mod}_test.py")
+        # `mod in text` first: one substring look spares the pattern, and only a match pays for resolving paths
+        if (named or mod in text and uses.search(text)) and (top / rel).resolve() != here:
+            apart = len(set(Path(rel).parent.parts) ^ set(here.relative_to(top.resolve()).parent.parts))
             found.append((apart, rel))
     return [rel for _, rel in sorted(found)][:MAX_SHOWN]
 
@@ -124,6 +133,10 @@ def selftest() -> int:
     (top / "pkg/fresh.py").write_text("F = 1\n", encoding="utf-8")
     (top / "tests/test_fresh.py").write_text("from pkg import fresh\n", encoding="utf-8")   # neither is added to git
     bad += ["an uncommitted test file was not named"] * ("test_fresh" not in str(reply(ev("pkg/fresh.py", "s6"))))
+    (top / "boxed").mkdir()
+    (top / "boxed/__init__.py").write_text("B = 1\n", encoding="utf-8")
+    (top / "tests/test_box.py").write_text("import boxed\n", encoding="utf-8")
+    bad += ["a package's __init__.py had no tests"] * ("tests/test_box.py" not in tests_of(top, top / "boxed/__init__.py"))
     return kit.report("TESTS.NEAR", bad)
 
 

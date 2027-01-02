@@ -137,13 +137,16 @@ class Shown:
     lines (all, by first and by last word) and the totals of its columns."""
 
     def __init__(self):
-        self.keys, self.numbers, self.totals, self.runs = set(), [], [], 0
+        self.keys, self.raws, self.numbers, self.totals, self.runs = set(), set(), [], [], 0
 
     def add(self, text: str, work: bool = True) -> None:
         """`work` False: known, not a base for sums and shares (rule files, git status, hook notices)."""
         text = HASH.sub(" ", text.replace("\\n", "\n"))
-        self.keys.update(key(m.group(2)) for m in NUMBER.finditer(text))
-        self.keys.update(key(m) for m in re.findall(r"\d[\d,]*(?:\.\d+)?", text))    # numbers inside words count as shown
+        raws = {m.group(2) for m in NUMBER.finditer(text)}
+        raws.update(re.findall(r"\d[\d,]*(?:\.\d+)?", text))    # numbers inside words count as shown
+        raws -= self.raws           # a long session prints the same figures over and over: each is read once
+        self.raws |= raws
+        self.keys.update(map(key, raws))
         if not work:
             return
         plain = DATES.sub(" ", text)
@@ -198,8 +201,31 @@ def read(lines: list) -> tuple[str, Shown, bool]:
     return last, seen, ran
 
 
+def last_said(lines: list) -> str:
+    """The last assistant text, as `read` finds it, looked for from the end."""
+    for line in reversed(lines):
+        if '"assistant"' not in line:
+            continue
+        try:
+            rec = json.loads(line)
+            msg = rec.get("message") or {}
+        except (ValueError, AttributeError):
+            continue
+        if rec.get("type") not in (None, "user", "assistant") or (msg.get("role") or rec.get("type")) != "assistant":
+            continue
+        content = msg.get("content")
+        parts = [p for p in content if isinstance(p, dict)] if isinstance(content, list) else []
+        said = [p.get("text") for p in parts if p.get("type") == "text"] or ([content] if isinstance(content, str) else [])
+        said = [str(s) for s in said if s and str(s).strip()]
+        if said:
+            return said[-1]
+    return ""
+
+
 def judged(lines: list) -> list[tuple[str, bool]]:
     """Each figure the last reply reports as a result, and whether something backs it."""
+    if not claims(last_said(lines)):    # most replies report no figure: the session's outputs need no reading then
+        return []
     last, seen, ran = read(lines)
     found = claims(last) if ran else []
     near = tuple(float(key(m)) for m in re.findall(r"\d+(?:,\d{3})*(?:\.\d+)?", DATES.sub(" ", last)) if key(m) in seen.keys)

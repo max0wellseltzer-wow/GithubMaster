@@ -74,6 +74,17 @@ def cut(text: str) -> str:
     return text if len(text) <= CAP else text[:CAP] + f"\n[cut: {len(text) - CAP} more characters; narrow the ask]"
 
 
+FOUND = ("doctor", "clinic", "compare", "fleet", "bisect", "surface")   # these end 1 when they found something
+
+
+def failed(command: str, code: int, out: str, err: str) -> bool:
+    """Is this exit a fault of the call, not an answer? A refusal or a crash reads as one whatever the command."""
+    if not code:
+        return False
+    stopped = any(line.startswith(("REFUSED", "COULD NOT RUN", "Traceback")) for line in (out + "\n" + err).splitlines())
+    return stopped or code != 1 or command not in FOUND
+
+
 def run(argv: list) -> tuple[str, bool]:
     """`ghm <argv>`; argv "@<file>" runs that file beside this one instead (sync: apps/mcp/ghm_sync.py)."""
     program = [str(Path(__file__).resolve().with_name(argv[0][1:]))] + argv[1:] if argv[0].startswith("@") else [str(GHM), *argv]
@@ -83,7 +94,7 @@ def run(argv: list) -> tuple[str, bool]:
     except (OSError, subprocess.TimeoutExpired) as error:
         return f"ghm {' '.join(argv)}: {error}", True
     text = (done.stdout.strip() or done.stderr.strip() or "ok")
-    return cut(text), done.returncode not in (0,) and not argv[0] in ("doctor", "clinic", "compare", "fleet", "bisect", "surface")   # exit 1 = found
+    return cut(text), failed(argv[0], done.returncode, done.stdout, done.stderr)
 
 
 def search_pieces(words: str, limit: int = 8) -> str:
@@ -190,6 +201,8 @@ def selftest() -> int:
             {"jsonrpc": "2.0", "id": 8, "method": "tools/call",
              "params": {"name": "ghm_tool", "arguments": {"name": "apply"}}},
             {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "ghm_tool", "arguments": {"name": "sync"}}},
+            {"jsonrpc": "2.0", "id": 10, "method": "tools/call",
+             "params": {"name": "ghm_tool", "arguments": {"name": "clinic", "args": {"ws": "/no/such/folder"}}}},
             "{not json"]
     feed = "\n".join(a if isinstance(a, str) else json.dumps(a) for a in asks) + "\n"
     done = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve())], input=feed, capture_output=True,
@@ -204,7 +217,7 @@ def selftest() -> int:
     names = [t["name"] for t in got.get(2, {}).get("result", {}).get("tools", [])]
     checks = {
         "initialize names the server": got.get(1, {}).get("result", {}).get("serverInfo", {}).get("name") == "ghm",
-        "a notification gets no reply": len(got) == 10,
+        "a notification gets no reply": len(got) == 11,
         "the door runs ghm_sync": any(w in text(9) for w in ("SYNC:", "clones disagree on version", "no GithubMaster or Deck clone")),
         "eight tools listed, ghm_here first": names == list(TOOLS) + ["ghm_tool"] and names[0] == "ghm_here",
         "the door reaches what fix would do, and writes nothing": "fix_plan" in text(5) and "go_plan" in text(5),
@@ -216,6 +229,11 @@ def selftest() -> int:
         "the door runs version": text(6).startswith("githubmaster"),
         "a missing argument is a tool error": error(7) and "missing stack" in text(7),
         "a write is not behind the door": error(8) and "no command" in text(8),
+        "a refusal is a tool error": error(10) and "REFUSED" in text(10),
+        "exit 1 with findings is an answer; a refusal, a crash or a usage fault is not":
+            not failed("doctor", 1, "NOT ALIVE: 1 faults", "") and failed("clinic", 1, "", "REFUSED: no folder")
+            and failed("compare", 2, "REFUSED: no baseline yet", "") and failed("doctor", 1, "", "Traceback (most recent call last):")
+            and failed("bisect", 1, "fault: nothing\nCOULD NOT RUN: not a git repo", ""),
         "bad JSON is a parse error": got.get(None, {}).get("error", {}).get("code") == -32700,
         "cut says it cut": "[cut:" in cut("x" * (CAP + 5)),
     }

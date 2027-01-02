@@ -81,9 +81,20 @@ NEVER = re.compile(r"\b(?:never|don'?t ever|do not ever) (?:run|call|type|execut
                    r"|\bthat command (?:wiped|deleted|broke|destroyed|killed|ruined)\b", re.I)
 
 
+RM = re.compile(r"\brm((?:\s+(?:-[rfv]+|--recursive|--force|--verbose)\b)+)", re.I)
+
+
+def flags(text: str) -> str:
+    """rm's flags in one spelling: -fr, -r -f and --recursive --force are the -rf a lesson was taught with."""
+    def one(m):
+        have = "".join(w[2] if w.startswith("--") else w[1:] for w in m.group(1).lower().split())
+        return "rm -" + "".join(c for c in "rfv" if c in have)
+    return RM.sub(one, text)
+
+
 def norm(command: str) -> str:
     """The text a shell would run: heredoc bodies out, lower case, one space between words."""
-    return " ".join(HEREDOC.sub(" ", command).lower().split())
+    return flags(" ".join(HEREDOC.sub(" ", command).lower().split()))
 
 
 def grams(text: str) -> set[str]:
@@ -93,7 +104,7 @@ def grams(text: str) -> set[str]:
 def simple(command: str) -> list[str]:
     """The simple commands of a line: the parts between && || ; | ) backticks and $(, heredoc bodies out."""
     text = HEREDOC.sub(" ", command).lower()
-    return [p for p in (" ".join(s.split()) for s in SPLIT.split(text)) if len(p) >= 3]
+    return [flags(p) for p in (" ".join(s.split()) for s in SPLIT.split(text)) if len(p) >= 3]
 
 
 def pieces(command: str) -> set[str]:
@@ -392,6 +403,11 @@ EDGE_SILENT = ("git add -A",                        # 0.360 (uniform 0.500): onl
 
 def selftest() -> int:
     import tempfile
+    taught = norm("rm -rf build")
+    unseen = [c for c in ("rm -fr build", "rm -r -f build", "rm --recursive --force build") if norm(c) != taught]
+    if unseen:
+        print(f"antigram selftest: rm spelled another way is not the taught command: {unseen}")
+        return 1
 
     def hook_selftest(root: Path, signatures: Path, mistake: str) -> list[str]:
         """The hook as its own process, beside its antigram.json: a match prints the lesson; a broken call exits 0,

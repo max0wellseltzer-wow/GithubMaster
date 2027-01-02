@@ -31,9 +31,11 @@ the session itself. Cost: one Python start per Edit/Write/Bash call, no text unl
 """
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -42,11 +44,20 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)]
 if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
     sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
-import hookkit as kit  # noqa: E402
+
+
+def hookkit_module():
+    """kits/hookkit.py, loaded only when a call needs it: it is long, and compiling it was most of this hook's time on
+    every call that writes no script and no prefix file."""
+    import hookkit
+    return hookkit
+
 
 GRACE = 3
 STATE = Path(".claude") / "cache-freeze.json"
 WRITE = re.compile(r"(?<![<>=&\d])>>?(?!&)|\btee\b|\bsed\b[^|;&]*\s-i|\b(cp|mv|rm|truncate|install)\b")
+WRITES_CODE = re.compile(r"""open\([^)]*,\s*(mode=)?["'][wax]|\.write_(text|bytes)\(|writeFile(Sync)?\(""")
+SCRIPT = re.compile(r"\.(py|sh|ps1|js|mjs|cjs|ts|rb)$")
 LIVE = re.compile(r"^(\.claude/settings(\.local)?\.json|\.mcp\.json|\.claude/(skills|agents|output-styles|rules)/.+"
                   r"|(\.claude/)?CLAUDE(\.local)?\.md)$")
 
@@ -56,13 +67,13 @@ def start_scripts(repo: Path) -> set:
     found = set()
     # the settings files, switchboard slots and startpack.txt lines: a start hook only a slot or the list names
     # was not frozen (2026-12-18). The line that runs them stays: its script shapes the start too
-    for command in [row["command"] for row in kit.hooks_in_force(repo) if row["event"] == "SessionStart"]:
+    for command in [row["command"] for row in hookkit_module().hooks_in_force(repo) if row["event"] == "SessionStart"]:
         # a quoted word is one path when that file is there (the repo's path may hold spaces), else its own
         # words (`bash -c "python a.py"` names a.py); the variable is filled in after the split (2026-12-04)
         fill = lambda text: text.replace("$CLAUDE_PROJECT_DIR", str(repo))   # noqa: E731
         quoted = [w.strip("\"'") for w in re.findall(r"\"[^\"]*\"|'[^']*'|\S+", command)]
         for word in dict.fromkeys(fill(part) for w in quoted for part in ([w] if (repo / fill(w)).is_file() else w.split())):
-            if re.search(r"\.(py|sh|ps1|js|mjs|cjs|ts|rb)$", word):
+            if SCRIPT.search(word):
                 path = Path(word) if Path(word).is_absolute() else repo / word
                 try:
                     found.add(path.resolve().relative_to(repo.resolve()).as_posix())
@@ -71,14 +82,66 @@ def start_scripts(repo: Path) -> set:
     return found
 
 
-def prefix_file(path: str, repo: Path) -> str | None:
+def prefix_file(path: str, repo: Path, starts) -> str | None:
     """`path` relative to the repo when it is a file the prompt prefix is made of, else None."""
     try:
         full = (repo / path).resolve() if not Path(path).is_absolute() else Path(path).resolve()
         rel = full.relative_to(repo.resolve()).as_posix()
     except (ValueError, OSError):
         return None
-    return rel if LIVE.match(rel) or rel in start_scripts(repo) else None
+    return rel if LIVE.match(rel) or SCRIPT.search(rel) and rel in starts() else None
+
+
+def written(command: str, depth: int = 0) -> list:
+    """The words of a shell line that name something it writes: redirect targets and the operands of writers."""
+    if os.name == "nt":
+        command = command.replace("\\", "/")             # shlex would drop a Windows path's backslashes
+    lex = shlex.shlex(command.replace("\\\n", " ").replace("\n", " ; "), posix=True, punctuation_chars=True)
+    lex.whitespace_split, lex.commenters = True, ""
+    try:
+        words = list(lex)
+    except ValueError:                                     # unreadable: any word may be the target
+        return re.split(r"[\s>'\"();|&]+", command) if WRITE.search(command) else []
+    found, argv, redirect = [], [], False
+    for word in [*words, ";"]:
+        if set(word) <= set("();<>|&"):
+            redirect = ">" in word
+            if not redirect and "<" not in word:
+                found += operands(argv, depth)
+                argv = []
+        elif redirect:
+            found.append(word)
+            redirect = False
+        else:
+            argv.append(word)
+    return found
+
+
+def operands(argv: list, depth: int) -> list:
+    """What one command (its words, redirects taken out) writes, removes or replaces."""
+    while argv and (re.match(r"\w+=|-|\d+$", argv[0]) or argv[0] in
+                    ("sudo", "env", "nohup", "time", "timeout", "nice", "command", "then", "do", "else", "if", "{", "!")):
+        argv = argv[1:]
+    if not argv:
+        return []
+    name, rest = argv[0].rsplit("/", 1)[-1], argv[1:]
+    plain = [word for word in rest if not word.startswith("-")]
+    if name in ("tee", "rm", "mv", "truncate", "set-content", "Set-Content", "Out-File", "Remove-Item"):
+        return plain
+    if name in ("cp", "install", "ln"):
+        return plain[-1:]
+    if name in ("sed", "perl") and any(re.match(r"-\w*i|--in-place", word) for word in rest):
+        return plain
+    if name == "git" and plain[:1] and plain[0] in ("checkout", "restore", "rm", "mv"):
+        return plain[1:]
+    if name in ("find", "xargs") and re.search(r"-delete\b|\b(rm|mv|truncate|tee)\b", " ".join(rest)):
+        return rest
+    if depth < 3 and name in ("bash", "sh", "zsh") and "-c" in rest[:-1]:
+        return written(rest[rest.index("-c") + 1], depth + 1)
+    code = " ".join(rest)
+    if re.match(r"(python[\d.]*|py|node)$", name) and WRITES_CODE.search(code):
+        return re.findall(r"[\"']([^\"'\n]+)[\"']", code)
+    return []
 
 
 def targets(told: dict, repo: Path) -> list:
@@ -86,15 +149,15 @@ def targets(told: dict, repo: Path) -> list:
     if not isinstance(given, dict):
         return []
     if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
-        hit = prefix_file(str(given.get("file_path") or given.get("notebook_path") or ""), repo)
-        return [hit] if hit else []
-    if tool in ("Bash", "PowerShell"):
-        command = str(given.get("command") or "")
-        if not WRITE.search(command):
-            return []
-        words = {w.strip("'\"();|&") for w in re.split(r"[\s>]+", command)}
-        return sorted({hit for w in words if w for hit in [prefix_file(w, repo)] if hit})
-    return []
+        words = [str(given.get("file_path") or given.get("notebook_path") or "")]
+    elif tool in ("Bash", "PowerShell"):
+        words = written(str(given.get("command") or ""))
+    else:
+        return []
+    if not words:
+        return []
+    starts = functools.lru_cache(maxsize=None)(lambda: start_scripts(repo))   # read once, and only for a script
+    return sorted({hit for w in words if w for hit in [prefix_file(w, repo, starts)] if hit})
 
 
 def prompts(transcript: str) -> int:
@@ -133,7 +196,7 @@ def reply(told: dict, repo: Path) -> dict | None:
     state = {session: sorted(asked | set(new))} | {k: v for k, v in state.items() if k != session}
     try:
         if not state_file.exists():
-            kit.exclude(repo, STATE.as_posix())
+            hookkit_module().exclude(repo, STATE.as_posix())
         state_file.parent.mkdir(parents=True, exist_ok=True)
         state_file.write_text(json.dumps(dict(list(state.items())[:20]), indent=1), encoding="utf-8")
     except OSError:
@@ -177,6 +240,16 @@ def selftest() -> int:
     bad += ["a sed -i of CLAUDE.md was not asked"] * (ask("Bash", {"command": "sed -i 's/a/b/' CLAUDE.md"}, session="s6") is None)
     bad += ["a Bash read of CLAUDE.md was asked"] * (ask("Bash", {"command": "cat CLAUDE.md | head"}, session="s7") is not None)
     bad += ["2>&1 was taken for a write"] * (ask("Bash", {"command": "grep x CLAUDE.md 2>&1"}, session="s8") is not None)
+    py = """python3 -c "open('CLAUDE.md','w').write('x')" """
+    for n, command in enumerate(("echo x 1> CLAUDE.md", "echo x 2>CLAUDE.md", "git checkout HEAD~1 -- CLAUDE.md",
+                                 "git restore .mcp.json", py, "cd . && rm -f CLAUDE.md", "bash -c 'echo x > CLAUDE.md'",
+                                 "cat x | tee -a CLAUDE.md", "cp new.md CLAUDE.md", "find . -name CLAUDE.md -exec rm {} +",
+                                 "sudo mv CLAUDE.md old.md", "if true; then truncate -s0 CLAUDE.md; fi")):
+        bad += [f"a write was not asked about: {command}"] * (ask("Bash", {"command": command}, session=f"w{n}") is None)
+    for n, command in enumerate(("cat CLAUDE.md > /tmp/x", "npm install && cat CLAUDE.md", "cp CLAUDE.md /tmp/x",
+                                 "echo 'run rm CLAUDE.md' ", "grep x CLAUDE.md > out.txt; rm out.txt",
+                                 "git diff CLAUDE.md > d.patch", """python3 -c "print(open('CLAUDE.md').read())" """)):
+        bad += [f"a read was asked about: {command}"] * (ask("Bash", {"command": command}, session=f"r{n}") is not None)
     bad += ["a Read was asked about"] * (ask("Read", {"file_path": "CLAUDE.md"}, session="s9") is not None)
     os.environ["CACHE_FREEZE"] = "off"
     bad += ["CACHE_FREEZE=off was not heeded"] * (ask("Edit", {"file_path": ".mcp.json"}, session="s10") is not None)

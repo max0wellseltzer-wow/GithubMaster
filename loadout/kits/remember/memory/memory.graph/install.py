@@ -58,7 +58,7 @@ def selftest() -> int:
         rule_text = rule.read_text(encoding="utf-8")
         assert '"src/core.py"' in rule_text and "pick-core" in rule_text, rule_text
         hooks = repo / ".claude" / "hooks"
-        assert sorted(p.name for p in hooks.iterdir()) == ['memory.py', 'memory_links.py'], list(hooks.iterdir())
+        assert sorted(p.name for p in hooks.iterdir()) == ['hookkit.py', 'memory.py', 'memory_links.py', 'secrets_write.py'], list(hooks.iterdir())
         assert (hooks / "memory_links.py").read_bytes() == (HERE / "memory_links.py").read_bytes()
         cfg = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
         assert sorted(cfg["hooks"]) == ['PreToolUse', 'SessionStart'], cfg["hooks"]

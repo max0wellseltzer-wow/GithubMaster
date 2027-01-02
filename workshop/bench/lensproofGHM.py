@@ -32,13 +32,19 @@ sys.path.insert(0, str(HERE))
 import dietGHM as diet  # noqa: E402
 import lensGHM as lens  # noqa: E402
 
-MOVING = (re.compile(r"\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d)?(\.\d+)?(Z|[+-]\d\d:?\d\d)?"), re.compile(r"\b\d+(\.\d+)? ?m?s\b"), re.compile(r"\b1[789]\d{8}(\.\d+)?\b"),
+MOVING = (re.compile(r"\d{4}-\d\d-\d\d_\d{6}"), re.compile(r"\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d)?(\.\d+)?(Z|[+-]\d\d:?\d\d)?"), re.compile(r"\b\d+(\.\d+)? ?m?s\b"), re.compile(r"\b1[789]\d{8}(\.\d+)?\b"),
+          re.compile(r'(?<=_TOKEN": ")[\w-]{20,}(?=")'),       # Deck makes one at each install
           re.compile(r"\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b"))    # a commit's name: the settings it holds name GithubMaster's folder
+
+
+# a git worktree's pieces write the main checkout's folder into the settings; anywhere else this is the folder itself
+MAIN = next((Path(line[9:]) for line in diet.settings_merge.subprocess.run(["git", "worktree", "list", "--porcelain"], cwd=diet.ROOT, capture_output=True,
+             text=True, encoding="utf-8").stdout.splitlines() if line.startswith("worktree ")), diet.ROOT)
 
 
 def plain(text: str, repo: Path, root: Path) -> str:
     """The text with the two folders named the same in both runs, and the clock taken out."""
-    forms = {form: word for given, word in ((root, "<ghm>"), (repo.parent, "<tmp>")) for path in (given, given.resolve())
+    forms = {form: word for given, word in ((root, "<ghm>"), (MAIN, "<ghm>"), (repo.parent, "<tmp>")) for path in (given, given.resolve())
              for form in (str(path), path.as_posix(), json.dumps(str(path))[1:-1])}
     for form in sorted(forms, key=len, reverse=True):          # a folder inside another first
         text = text.replace(form, forms[form])

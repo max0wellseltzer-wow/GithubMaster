@@ -31,6 +31,7 @@ function must(what, ok) {
 
 async function main() {
   const server = spawn(python, ["-B", GHM, "serve", "--port", "8793"], { env: env });
+  process.on("exit", function () { server.kill(); });   // a crash outside `try` left it holding the port
   const link = await new Promise(function (resolve, reject) {
     let said = "";
     server.stdout.on("data", function (chunk) {
@@ -57,7 +58,7 @@ async function main() {
       if (!wide) { await context.close(); continue; }
 
       // no workspace tracked yet: a button that needs one says so and runs nothing
-      must("the three starters are there, starters first", (await page.locator(".button-card .btn.big").allInnerTexts()).join("|") === "Morning check|Fix what is missing|Update everything");
+      must("the three first starters lead the page", (await page.locator(".button-card .btn.big").allInnerTexts()).slice(0, 3).join("|") === "Morning check|Fix what is missing|Update everything");
       await card("Morning check").locator(".btn.big").click();
       must("with no workspace, a button asks for one", /Choose a workspace first/.test(await card("Morning check").locator(".notice.bad").innerText()));
 
@@ -165,6 +166,19 @@ async function main() {
       await page.locator("article.card").first().locator("text=Morning check").click();
       await page.locator("article.card").first().locator(".result .steps li").nth(2).waitFor({ timeout: 240000 });
       passed += 1;
+      // what the clinic found, which `ghm api status` counts for each workspace, is on its card
+      await page.route("**/api/status**", function (route) {
+        const one = { path: ws.split(path.sep).join("/"), name: "ws", exists: true, alive: true, faults: [], missing: {}, stacks: ["lean"], clinic_findings: 2 };
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ workspaces: [one] }) });
+      });
+      await page.goto(link.split("?")[0] + "#usage");
+      await page.goto(link.split("?")[0] + "#workspaces");
+      await page.locator("article.card").first().locator(".clinic").waitFor({ timeout: 60000 });
+      must("a card says how many things the clinic found", /2 things/.test(await page.locator("article.card").first().locator(".clinic").innerText()));
+      await page.locator("article.card").first().locator("text=Show them").click();
+      await page.locator("article.card").first().locator(".out .result").waitFor({ timeout: 180000 });
+      must("and shows them on one click", /CLINIC/.test(await page.locator("article.card").first().locator(".out .output").innerText()));
+      await page.unroute("**/api/status**");
       await page.goto(link.split("?")[0] + "#buttons");
       await page.waitForSelector("#command");
 

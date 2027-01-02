@@ -62,7 +62,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]   # any kind: kits, guards, checks
+kept, sys.dont_write_bytecode = sys.dont_write_bytecode, False     # hookkit is long: compiled once, not at every event
 import hookkit as kit  # noqa: E402
+sys.dont_write_bytecode = kept
 
 FOLDER = Path(".flow")
 PLAN = FOLDER / "plan.md"
@@ -79,6 +81,9 @@ WORK = re.compile(r"(?:please |then |also |and )?(?:add|allow|automate|build|cha
                   r"extend|extract|fix|generate|give|implement|improve|integrate|introduce|let|make|merge|migrate|move|optimi[sz]e|port|"
                   r"prepare|publish|redesign|refactor|remove|rename|replace|research|rework|rewrite|set up|ship|show|speed|split|store|"
                   r"support|switch|teach|test|turn|update|upgrade|wire|write)\b", re.I)
+# "Build these four parts:" and then a list of named parts: the make-verb is said once, above the items
+LEAD = re.compile(r"\b(?:add|build|create|implement|make|ship|write)\b[^.?!\n]{0,40}\b(?:these|the following)\b[^\n]*:[ \t]*\n"
+                  r"(?=[ \t]*(?:\d+[.)]|[-*•])\s)", re.I)
 FENCE = re.compile(r"```.*?(?:```|\Z)", re.S)
 ONE_TASK = re.compile(r"^\s*ONE TASK:\s*\S", re.M)
 HEAD = re.compile(r"^##\s+B(\d+)\b[ \t:.-]*(.*)$", re.M)
@@ -143,7 +148,9 @@ def words(text: str) -> int:
 def big(text: str) -> bool:
     """Several tasks, as the owner listed them; not a long story about one."""
     text = FENCE.sub(" ", text)
-    tasks = [item for item in ITEM.findall(text) if WORK.match(item) and words(item) >= ITEM_WORDS]
+    led = LEAD.search(text)
+    tasks = [item.group(1) for item in ITEM.finditer(text)
+             if words(item.group(1)) >= ITEM_WORDS and (WORK.match(item.group(1)) or led and item.start() >= led.start())]
     return len(tasks) >= LIST_ITEMS and words(text) >= LIST_WORDS
 
 
@@ -521,6 +528,14 @@ def selftest() -> int:
     bad = ["spoke on a plain prompt"] * (reply(ev("UserPromptSubmit", prompt="fix the typo in README")) is not None)
     bad += ["refused with no split open"] * (reply(write("a.py")) is not None)
     bad += ["a short list opened a split"] * (reply(ev("UserPromptSubmit", prompt="1. a\n2. b\n3. c")) is not None)
+    named = ("Please build these four parts for the shop, each one matters to the people who use it every single day:\n"
+             "- dashboard: shows every open order with its state and owner\n- webhooks: send events to the customer server on each change\n"
+             "- exports: a file of all orders for the accounting team each month\n- search: orders by number, name, date or the item bought")
+    seen = ("The build broke again last night and I need you to look. These are the things that I saw in the output:\n"
+            "- compiler: complains that the header of the parser is missing\n- linker: cannot find the symbol for the new reader\n"
+            "- tests: three of them time out after a minute and a half\n- docs: the page for the install step renders empty")
+    bad += ["a list of named parts to build did not open a split"] * (not big(named))
+    bad += ["a list of things seen opened a split"] * big(seen)
     for name, text in (("a long report of one bug", report), ("a pasted log", log), ("a log in a code block", pasted), ("a list of typos", typos)):
         bad += [f"{name} opened a split"] * (reply(ev("UserPromptSubmit", prompt=text)) is not None)
         kit.save(top, STATE, {})

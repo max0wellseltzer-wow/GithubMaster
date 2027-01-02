@@ -43,9 +43,29 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 DAYS = 7
 QUICK = 10                                             # seconds: --quick leaves a longer test for the full run
-FORMAT = 4
+FORMAT = 5
 PASSING = ("/proc", "/dev", "/sys", "/run")            # the machine's moving parts, not inputs of a test
 EPOCH = json.dumps([FORMAT, sys.version, os.uname().release if hasattr(os, "uname") else ""])
+
+
+READS = re.compile(r"""(?:environ(?:\.get|\.pop)?\s*[\[(]|getenv\()\s*["'](\w+)|["'](\w+)["']\s+(?:not\s+)?in\s+os\.environ|\$\{?([A-Z][A-Z0-9_]+)""")
+
+
+def asked(paths) -> set:
+    """The environment variables the code among these files names. One built from parts, or read by a program outside
+    the repo, is not seen: the DAYS limit is for those."""
+    names = set()
+    for path in paths:
+        if path.endswith((".py", ".sh")):
+            try: names |= {n for found in READS.findall(Path(path).read_text(encoding="utf-8", errors="replace")) for n in found if n}
+            except OSError: pass
+    return names
+
+
+def settings(names, env: dict | None) -> dict:
+    """{name: a hash of its value, "" when unset}: a value can be a secret, so it is never written down."""
+    env = os.environ if env is None else env
+    return {n: hashlib.sha1(env[n].encode("utf-8", "surrogateescape")).hexdigest()[:12] if n in env else "" for n in sorted(names)}
 
 
 class Prints:
@@ -152,23 +172,23 @@ class Memory:
         if time.time() - rec["when"] > DAYS * 86400: return [f"(older than {DAYS} days)"]
         return [p for p, (how, was) in rec["inputs"].items() if self.prints.of(p, how) != was]
 
-    def still(self, name: str, argv_key: str) -> dict | None:
+    def still(self, name: str, argv_key: str, env: dict | None = None) -> dict | None:
         if self.fresh: return None
         rec = self.load(name)
-        if not rec or rec["argv"] != argv_key: return None
+        if not rec or rec["argv"] != argv_key or rec["env"] != settings(rec["env"], env): return None
         for p, (how, was) in rec["inputs"].items():
             if self.prints.of(p, how) != was: return None
         return rec if time.time() - rec["when"] <= DAYS * 86400 else None
 
-    def waits(self, name: str, argv_key: str) -> dict | None:
+    def waits(self, name: str, argv_key: str, env: dict | None = None) -> dict | None:
         """Under --quick: a long test that something reached, but not something of its own folder. It is left, and said to be."""
         rec = self.load(name)
-        if not rec or rec["argv"] != argv_key or rec["took"] <= QUICK: return None
+        if not rec or rec["argv"] != argv_key or rec["took"] <= QUICK or rec["env"] != settings(rec["env"], env): return None
         script = next((w for w in name.split() if w.endswith(".py")), "workshop/bench/benchGHM.py")
         own = str(self.repo / (os.path.dirname(script) if script in name else script))
         return None if any(p == own or os.path.dirname(p) == own for p in self.changed(rec)) else rec
 
-    def keep(self, name: str, argv_key: str, done, seen: dict, broken: str, scratch: tuple, began: float, took: float) -> None:
+    def keep(self, name: str, argv_key: str, done, seen: dict, broken: str, scratch: tuple, began: float, took: float, env: dict | None = None) -> None:
         got, why = inputs(seen, str(self.repo), scratch, self.prints.git_index, self.prints.git_home); why = broken or why
         rec = {p: [how, self.prints.now(p, how)] for p, how in got.items()} if not done.returncode and not why else {}     # as it is now: an edit during the test must show
         index = self.prints.git_index
@@ -180,7 +200,8 @@ class Memory:
         if done.returncode or why:
             if not done.returncode: self.unsure[name] = why
             self.file(name).unlink(missing_ok=True); return
-        body = json.dumps({"epoch": EPOCH, "name": name, "argv": argv_key, "when": time.time(), "took": round(took, 2), "out": done.stdout[-4000:], "err": done.stderr[-4000:], "inputs": rec})
+        body = json.dumps({"epoch": EPOCH, "name": name, "argv": argv_key, "when": time.time(), "took": round(took, 2), "out": done.stdout[-4000:], "err": done.stderr[-4000:], "inputs": rec,
+                           "env": settings(asked(p for p in rec if p.startswith(str(self.repo) + "/")), env)})
         tmp = self.file(name).with_suffix(".new" + str(threading.get_ident()))
         tmp.write_text(body, encoding="utf-8", errors="surrogateescape"); os.replace(tmp, self.file(name))
 
@@ -212,15 +233,15 @@ class Subprocess:
     def proven(self, name, cmd, cwd, env, timeout):
         m = self.memory
         key = json.dumps([cmd[1:], str(cwd or "")])
-        rec = m.still(name, key)
+        rec = m.still(name, key, env)
         if rec:
             m.kept.append((name, rec["took"])); return self.real.CompletedProcess(cmd, 0, rec["out"], rec["err"])
-        if m.quick and (rec := m.waits(name, key)):
+        if m.quick and (rec := m.waits(name, key, env)):
             m.left.append((name, rec["took"])); return self.real.CompletedProcess(cmd, 0, "", "")
         if m.prints.git_index: m.prints.of(m.prints.git_index, "open")       # what is staged before it starts
         began = time.time()
         done, seen, broken = traced(cmd, str(cwd or os.getcwd()), dict(env) if env is not None else None, timeout)
-        took = time.time() - began; m.ran.append((name, took)); m.keep(name, key, done, seen, broken, self.scratch(), began, took)
+        took = time.time() - began; m.ran.append((name, took)); m.keep(name, key, done, seen, broken, self.scratch(), began, took, env)
         return done
 
 
@@ -386,6 +407,11 @@ class Notices(unittest.TestCase):
 
     def test_an_edited_file_it_read(self):
         c = "open('lib/a.txt').read()"; self.learned(c); self.put("other.txt", "changed"); self.assertFalse(self.go(c)); self.put("lib/a.txt", "z"); self.assertTrue(self.go(c))
+    def test_a_variable_it_reads_is_an_input(self):
+        c = "import os; assert not os.environ.get('GHM_TEST_BROKE')"; os.environ.pop("GHM_TEST_BROKE", None); self.learned(c)
+        os.environ["GHM_TEST_BROKE"] = "1"
+        try: self.assertTrue(self.go(c)); self.assertEqual(self.last.returncode, 1)
+        finally: del os.environ["GHM_TEST_BROKE"]
     def test_the_same_size_and_time_is_not_enough(self):
         c = "open('lib/a.txt').read()"; self.learned(c); self.put("lib/a.txt", "b"); self.assertTrue(self.go(c))
     def test_a_file_put_back_as_it_was_is_proven_again(self):

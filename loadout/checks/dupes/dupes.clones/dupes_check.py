@@ -61,7 +61,11 @@ def bodies(text: str) -> dict[str, str]:
             body = node.body[1:] if ast.get_docstring(node) is not None else node.body
             shape(body, seen)
             if 1 + sum(seen[part][0] for part in body) >= MIN_NODES:
-                out[node.name] = hashlib.sha1(("Module([" + ",".join(seen[part][1] for part in body) + "],[])").encode()).hexdigest()
+                name, n = node.name, 1
+                while name in out:      # a second `run` in one file is its own function, not the first one's new value
+                    n += 1
+                    name = f"{node.name}#{n}"
+                out[name] = hashlib.sha1(("Module([" + ",".join(seen[part][1] for part in body) + "],[])").encode()).hexdigest()
     return out
 
 
@@ -241,7 +245,7 @@ def pairs() -> list[tuple]:
         for name, mark in found.items():
             marks[mark].add((rel, name))
     for places in marks.values():
-        if len(places) > 1 and not allowed(*(name for _, name in places)):
+        if len(places) > 1 and not allowed(*(name.partition("#")[0] for _, name in places)):
             out.append(("same body   " + " = ".join(f"{name} ({rel})" for rel, name in sorted(places)), places))
     return out
 
@@ -289,6 +293,14 @@ def selftest() -> int:
         cases.append(("a copied body under another name", quiet(False), 1))
         (root / "b/other.py").write_text("def pick_rows(things):\n    return things\n", encoding="utf-8")
         cases.append(("the copy removed", quiet(False), 0))
+        own = body.replace("item.size > 3", "item.size > 71").replace("* 2", "* 17")      # a body nothing else has
+        methods = "class A:\n    def run(self, items):\n" + "".join("    " + line + "\n" for line in own.splitlines())
+        other_run = "class B:\n    def run(self):\n        return [n * n for n in range(40) if n % 7 == 3 and n > 11] + [len(str(self))]\n"
+        (root / "b/two.py").write_text(methods + other_run, encoding="utf-8")
+        (root / "b/other.py").write_text("def pick_rows(things):\n" + own.replace("item", "thing"), encoding="utf-8")
+        cases.append(("a copy of the first of two methods of one name", quiet(False), 1))
+        (root / "b/two.py").unlink()
+        (root / "b/other.py").write_text("def pick_rows(things):\n    return things\n", encoding="utf-8")
         (root / "b/other.py").write_text("def edit_guard(things):\n    return things\n", encoding="utf-8")
         cases.append(("a twin name that arrived by another route", quiet(False), 1))
         (root / "config").mkdir()

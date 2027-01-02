@@ -11,7 +11,8 @@ the new session picks up where it fell. It reads only: it changes nothing but it
 
 The previous session is the newest transcript in usageGHM.project_dirs(repo) that is not the event's session_id.
 Causes (each line reads `<cause>  <what>  needle: <next step>`):
-  cut          the last assistant turn ends with a tool_use that has no tool_result: killed mid-action
+  cut          a tool_use anywhere with no tool_result: killed mid-action. Each is looked up on disk by the piece
+               coroner.settle (took effect, not on disk, cannot tell); the newest 5 are listed
   limit        the last messages hold a usage/rate limit or API error
   failing      the last 3 tool results were all errors
   unanswered   the final assistant text ends with a question that got no reply
@@ -36,6 +37,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import usageGHM  # noqa: E402
+sys.path.insert(0, str(Path(__file__).parent / "checks" / "coroner" / "coroner.settle"))
+import settle  # noqa: E402
 
 TOLD = "coroner-told.json"      # in the repository's shared git folder
 LIMIT = re.compile(r"usage limit|rate limit|hit your [\w -]{1,30}limit\b|overloaded|API Error|credit balance", re.I)
@@ -114,35 +117,30 @@ def autopsy(path: Path, repo: Path) -> list[str]:
         return []
     last = msgs[-1]
     found = []
-    results = []                                # (tool_use_id, is_error, text)
+    results = []                                # (is_error, text)
     for item in msgs:
         for p in parts(item):
             if p.get("type") == "tool_result":
-                results.append((p.get("tool_use_id"), bool(p.get("is_error")), usageGHM.message_text(p.get("content", ""))))
-    answered = {r[0] for r in results}
-    last_uses = [p for p in parts(last) if p.get("type") == "tool_use"] if last["type"] == "assistant" else []
-    pending = [u for u in last_uses if u.get("id") not in answered]
-    if pending:
-        u = pending[-1]
-        inp = u.get("input") if isinstance(u.get("input"), dict) else {}
-        target = inp.get("file_path") or inp.get("command") or inp.get("path") or inp.get("pattern") or inp.get("url") or ""
-        found.append(f"cut          killed mid-action: {u.get('name', '?')} {one(target, 80)} had no result  "
-                     "needle: check that file/command's effect before redoing it")
+                results.append((bool(p.get("is_error")), usageGHM.message_text(p.get("content", ""))))
+    for call in settle.pending(msgs)[-settle.SHOWN:]:       # not only the last message's: parallel calls are a line each
+        found.append(f"cut          no result seen: {settle.line(call, Path(repo))}  "
+                     "needle: do not redo what took effect")
     for item in msgs[-3:]:
         if item.get("isApiErrorMessage") or (item["type"] == "assistant" and len(said_in(item)) < 600 and LIMIT.search(said_in(item))):
             found.append(f"limit        the session hit a limit or API error: {one(said_in(item), 60)}  "
                          f"needle: the work resumes from the last user request: \"{one(last_request(msgs), 100)}\"")
             break
-    if len(results) >= 3 and all(r[1] for r in results[-3:]):
-        first = (results[-1][2].strip().splitlines() or [""])[0]
+    if len(results) >= 3 and all(r[0] for r in results[-3:]):
+        first = (results[-1][1].strip().splitlines() or [""])[0]
         found.append(f"failing      the last 3 tool results were all errors, the last: \"{one(first, 100)}\"  "
                      "needle: change approach, do not retry the same call")
-    if last["type"] == "assistant" and not last_uses:
+    asking = last["type"] == "assistant" and not any(p.get("type") == "tool_use" for p in parts(last))
+    if asking:
         text = said_in(last).strip()
         q = re.split(r"(?<=[.!?:])\s+|\n+", text)[-1]
         if text.endswith("?") and not COURTESY.search(q):
             found.append(f"unanswered   the last turn ended asking: \"{one(q, 120)}\"  needle: answer it or ask the owner")
-    if last["type"] == "assistant" and not last_uses and not found:
+    if asking and not found:
         return []                               # ended cleanly
     edit_at, files = -1, []
     for n, item in enumerate(msgs):
@@ -303,6 +301,12 @@ def selftest() -> int:
         cut = autopsy(write(t / "c.jsonl", [ask, use("a", "Bash", command="rm -rf build")]), repo)
         cases.append(("cut names the tool and target", len(cut) == 1 and cut[0].startswith("cut") and "rm -rf build" in cut[0]))
         cases.append(("answered tool_use is not cut", names([use("a", "Bash", command="ls"), res("a"), say("ok")]) == []))
+        got = autopsy(write(t / "c2.jsonl", [ask, use("a", "Bash", command="./deploy.sh prod"), use("b", "Bash", command="ls"), res("b")]), repo)
+        cases.append(("an unanswered call before an answered one is cut too", len(got) == 1 and "deploy.sh" in got[0]))
+        got = autopsy(write(t / "c3.jsonl", [ask, use("a", "Write", file_path="p.py", content="1"), use("b", "Read", file_path="q.py")]), repo)
+        cases.append(("each of two parallel calls is named", len(got) == 2 and "p.py" in got[0] and "q.py" in got[1]))
+        cases.append(("a cut call says what the disk shows", len(got) == 2 and "on disk: not on disk" in got[0]
+                      and "on disk: changes nothing" in got[1]))
         lim = autopsy(write(t / "l.jsonl", [ask, say("You have hit your usage limit")]), repo)
         cases.append(("limit quotes the last request", len(lim) == 1 and lim[0].startswith("limit") and "fix the parser" in lim[0]))
         for said in ("You've hit your session limit \u00b7 resets 9:50am (UTC)", "You\u2019ve hit your weekly limit", "You've hit your Fable limit, resets 2pm"):

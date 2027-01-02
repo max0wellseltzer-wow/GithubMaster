@@ -25,6 +25,7 @@ def install(repo: Path) -> None:
     settings_merge.kit(HERE, repo, "guide_yes.py", {"UserPromptSubmit": "", "PreToolUse": "ExitPlanMode|AskUserQuestion"},
                        "--hook")
     settings_merge.env(repo, {"GHM_CUT_SECOND": "refuse"})
+    settings_merge.ignore(repo, [".claude/hooks/__pycache__/"], "guide.yes")
 
 
 if __name__ == "__main__":

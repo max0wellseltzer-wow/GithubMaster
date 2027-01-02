@@ -62,13 +62,28 @@ HANDOFFS = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")     # whe
 PARTS = {"L0": 120, "Now": 520, "Changed": 180, "Open": 300, "Files": 150, "Do not redo": 200}     # bytes; 1,470 together
 
 
+# A key by its own shape, a password inside an address, or the value after a word that names a secret (PGPASSWORD=,
+# Bearer): the owner's words are written to a file and read back, and a pasted secret must not travel with them.
+SHAPED = re.compile(r"(?:ghp|gho|ghs|ghu)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}"
+                    r"|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]+"
+                    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)"
+                    r"|(?<=://)[^/\s:@]{1,64}:[^/\s@]+(?=@)|(?<=Bearer )[A-Za-z0-9._~+/-]{16,}=*", re.S)
+NAMED = re.compile(r"(?i)((?:pass(?:word|wd|phrase|code)|pwd|secret|token|api[ _-]?key|access[ _-]?key)s?"
+                   r"(?:\s+(?:is|was|to|now)\b|\s*[:=])*\s*[\"'`]?)(?=[^\s\"'`]*[0-9!@#$%^&*+])([^\s\"'`(){}\[\]$<]{6,})")
+
+
+def hide(text: str) -> str:
+    return NAMED.sub(r"\1[secret left out]", SHAPED.sub("[secret left out]", text))
+
+
 def git(repo: Path, *args: str) -> str:
     try:
         done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=20)
     except (OSError, subprocess.TimeoutExpired):
         return ""
-    return done.stdout.strip() if done.returncode == 0 else ""
+    # strip("\n") and rstrip, not strip: the first line of `status --porcelain` may begin with a space (" M a.py")
+    return done.stdout.strip("\n").rstrip() if done.returncode == 0 else ""
 
 
 def saved_at(repo: Path) -> Path | None:
@@ -87,7 +102,7 @@ def words(content) -> str:
     if content.startswith("<"):
         name, args = (re.search(rf"<command-{tag}>(.*?)</command-{tag}>", content, re.S) for tag in ("name", "args"))
         return f"{name.group(1).strip()} {args.group(1).strip()}" if name and args and len(args.group(1).strip()) > 20 else ""
-    return content.strip()
+    return hide(content.strip())
 
 
 def turns(path: str | None) -> tuple[list[tuple[str, str]], str, list[str]]:
@@ -106,7 +121,8 @@ def turns(path: str | None) -> tuple[list[tuple[str, str]], str, list[str]]:
             continue
         if not isinstance(event, dict) or event.get("isCompactSummary") or event.get("isMeta") or event.get("isSidechain"):
             continue
-        content = (event.get("message") or {}).get("content")
+        message = event.get("message")                    # a row whose message is a string ended the whole packet
+        content = message.get("content") if isinstance(message, dict) else None
         if event.get("type") == "user":
             answers = [b.get("content") for b in content if isinstance(b, dict) and b.get("tool_use_id") in asking] if isinstance(content, list) else []
             for text in [words(answer) for answer in answers] + [words(content)]:
@@ -205,8 +221,8 @@ def state(repo: Path, since: str = "") -> dict:
         name = f"{one.name}: " if one != repo else ""
         status = git(one, "status", "--porcelain").splitlines()
         out["at"].append(f"{name}{git(one, 'branch', '--show-current') or '?'} at {git(one, 'log', '-1', '--format=%h %s')[:90]}")
-        out["open"].append(f"{name}uncommitted ({len(status)}): {'; '.join(status[:15])}{' …' if len(status) > 15 else ''}")
-        out["diff"].append(f"{name}{git(one, 'diff', '--shortstat') or 'none'}")
+        out["open"].append(f"{name}uncommitted ({len(status)}): {';'.join(status[:15])}{' …' if len(status) > 15 else ''}")
+        out["diff"].append(f"{name}{git(one, 'diff', '--shortstat').strip() or 'none'}")
         if since:
             out["done"] += [name + line for line in git(one, "log", f"--since={since}", "--format=%h %s").splitlines()]
     return out
@@ -473,6 +489,16 @@ def selftest() -> int:
     import shlex
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
+    made = "gh" + "p_" + "q7Rk2ZtB9wLxC4mN8vYpD1sHf5JgT3aE6uKo"
+    leaky = ("token " + made, "DATABASE_URL=postgres://admin:" + "hunter2x@db/x", "export PGPASS" + "WORD=s3cretpw9",
+             "Authorization: Bear" + "er abcdefghijklmnop1234",
+             "deploy with pass" + "word Hunter2xyz")
+    bad += ["a secret in the owner's words was kept"] * any(s in hide(x) for x, s in zip(leaky, (made, "hunter2x", "s3cretpw9", "abcdefghijklmnop1234", "Hunter2xyz")))
+    bad += ["ordinary words were hidden"] * (hide("the token: count() is wrong; see https://x.io/a@b") != "the token: count() is wrong; see https://x.io/a@b")
+    odd = repo.parent / (repo.name + "-odd.jsonl")
+    odd.write_text(json.dumps({"type": "user", "message": "a string"}) + "\n" + json.dumps({"type": "user", "message": {"content": "go"}}), encoding="utf-8")
+    bad += ["a row whose message is a string ended the reading"] * (turns(str(odd))[0] != [("go", "")])
+    odd.unlink()
     session = os.environ.pop("CLAUDE_PROJECT_DIR", None)    # each case below names its own folder
     run = lambda *a: subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
                       "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=repo, capture_output=True)  # noqa: E731  (2026-12-04: nothing from the machine's git config)
@@ -480,6 +506,7 @@ def selftest() -> int:
     (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
     run("add", "a.py"); run("commit", "-q", "-m", "start")
     (repo / "a.py").write_text("x = 2\n", encoding="utf-8")
+    bad += ["an unstaged change read as staged"] * (not git(repo, "status", "--porcelain").startswith(" M"))
     log = repo.parent / (repo.name + ".jsonl")
     outside = Path(tempfile.gettempdir()) / "zz-packet-outside.py"       # not in the repo: kept as given
     events = [{"type": "user", "message": {"content": "Add rsi to bars.py and make the tests pass"}},

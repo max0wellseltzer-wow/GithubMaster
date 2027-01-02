@@ -5,7 +5,9 @@
     python watch_swallowed.py --selftest
 
 Reads hookkit-errors.jsonl in the git folder (hookkit writes it, the newest 50 kept). At session start, errors
-logged since the last start are counted per hook in one line; silent when there are none. The opposite of
+logged since the last start are counted per hook in one line; silent when there are none. A hook that crashed before
+a tool (PreToolUse) is put first and said plainly: that call ran unchecked (the difference Qwen Code's hook circuit
+breaker draws between a hook that can block and one that only reports; Apache-2.0, the idea only). The opposite of
 hookkit's "never raises": nothing is raised, but nothing is hidden either.
 """
 
@@ -36,6 +38,16 @@ def errors(top: Path) -> list:
     return rows
 
 
+def warning(rows: list) -> str:
+    """A hook that only reports costs a line of advice when it crashes. One that stands before a tool let the call run."""
+    open_ = Counter(str(r.get("hook") or "?") for r in rows if r.get("event") == "PreToolUse")
+    if not open_:
+        return ""
+    names = ", ".join(f"{hook} x{n}" for hook, n in open_.most_common(5))
+    return (f"BROKEN BEFORE TOOLS: {sum(open_.values())} call(s) ran without this check ({names}). Mend the hook or tell the owner "
+            "before relying on it. ")
+
+
 def reply(ev: dict) -> dict | None:
     top = kit.root(ev)
     rows, seen = errors(top), kit.load(top, SEEN).get("at", "")
@@ -46,7 +58,7 @@ def reply(ev: dict) -> dict | None:
     count = Counter(str(r.get("hook") or "?") for r in new)
     last = new[-1]
     names = ", ".join(f"{hook} x{n}" for hook, n in count.most_common(5))
-    return kit.context("SessionStart", f"[watch.swallowed] {len(new)} hook error(s) were swallowed since the last "
+    return kit.context("SessionStart", f"[watch.swallowed] {warning(new)}{len(new)} hook error(s) were swallowed since the last "
                                        f"session: {names}. Newest: {last.get('hook')} {last.get('line')} "
                                        f"{last.get('error')}. All: python .claude/hooks/watch_swallowed.py")
 
@@ -66,6 +78,11 @@ def selftest() -> int:
     text = str(said and said["hookSpecificOutput"]["additionalContext"])
     bad += [f"did not count two errors: {text}"] * ("2 hook error(s)" not in text or "KeyError" not in text)
     bad += ["spoke twice about the same errors"] * (reply({"cwd": str(top)}) is not None)
+    kit.save(top, SEEN, {})                        # the two Stop errors above count again; a guard's crash leads the line
+    kit.swallowed({"cwd": str(top), "hook_event_name": "PreToolUse"}, ValueError("z"))
+    text = str(reply({"cwd": str(top)}))
+    bad += [f"a broken guard was not said to let calls through: {text}"] * ("1 call(s) ran without this check" not in text)
+    bad += ["a hook that guards nothing was called a guard"] * ("without this check" in str(warning([{"hook": "a.py", "event": "Stop"}])))
     bad += ["show lost an error"] * (show(top).count("KeyError") != 2)
     inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
     if inst.is_file():

@@ -2,7 +2,8 @@
 
     python .claude/hooks/defs_map.py [--tokens N] [--repo R]
     python .claude/hooks/defs_map.py --where NAME [--repo R]    "NAME: file" if one live file defines NAME, else nothing
-    python .claude/hooks/defs_map.py --read FILE [--repo R]     adds FILE to the read log (.claude/defs_reads.json)
+    python .claude/hooks/defs_map.py --read FILE [--repo R]     adds FILE to the read log (.claude/defs_reads.json;
+                                                                   --order counts recall.ledger's lists too)
     python .claude/hooks/defs_map.py --order FILE [--budget N] [--repo R]   FILE's definitions, those the read log names first
     python .claude/hooks/defs_map.py --hook                     UserPromptSubmit (install.py wires it)
 
@@ -47,7 +48,9 @@ USE = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\(|(\w+)\.([A-Za-z_]\w*)|^\s*(?:fr
 ALIAS = re.compile(r"\bimport\s+(\w+)\s+as\s+(\w+)")
 WORD = re.compile(r"[A-Za-z_]\w*")
 KIND = r"(?:(?:function|class|method|constant|variable|def)\s+)?"   # "defines the function `forms`": the name, not "function"
-ASKED = re.compile(r"(?i:\bwhere\s+(?:is|are)\s+(?:the\s+)?" + KIND + r"|\bdefines?\s+(?:the\s+)?" + KIND + r")`?([A-Za-z_]\w*)`?")
+ASKED = re.compile(r"(?i:\bwhere\s+(?:is|are)\s+(?:the\s+)?" + KIND + r"|\bdefines?\s+(?:the\s+)?" + KIND
+                   + r"|\bdefinition\s+of\s+(?:the\s+)?" + KIND + r"|\bwhere\s+does\s+(?:the\s+)?" + KIND
+                   + r"(?=`?\w+`?\s+(?:live|come\s+from|get\s+defined)\b))`?([A-Za-z_]\w*)`?")
 STOP = {"it", "the", "this", "that", "these", "those", "there", "which", "what", "how"}   # not a name, whatever a prompt says
 
 
@@ -241,6 +244,10 @@ def order_file(root: Path, path: Path, budget: int = 400) -> list:
         log = json.loads((root / ".claude" / "defs_reads.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         log = []
+    for seen in sorted((root / ".claude" / "ledger").glob("*.tsv"))[-20:]:      # recall.ledger's lists: nothing else fills
+        tail = seen.read_text(encoding="utf-8", errors="replace").splitlines()   # the log unless someone runs --read
+        log += [line.partition("\t")[0] for line in tail[-200:] if "\t" in line]
+    log = [r for r in dict.fromkeys(log) if (root / r).resolve() != path]
     logged = [(root / r).read_text(encoding="utf-8", errors="replace") for r in log if (root / r).is_file()]
     score = lambda name: sum(bool(re.search(rf"\b{re.escape(name)}\b", t)) for t in logged) + (not name.startswith("_"))  # noqa: E731
     out, used = [], 0

@@ -175,6 +175,9 @@ def physio():
     return mod
 
 
+NOT_THERE = re.compile(r"can't open file .*\[Errno 2\]")
+
+
 def refused(code: int, out: str) -> bool:
     """True when a hook's answer is a refusal: exit 2, or a JSON decision of deny, ask or block."""
     if code == 2:
@@ -230,8 +233,9 @@ def vaccinate(hooks: list, repo: Path, home: Path, matches) -> dict:
             for name, tool, tin in spelled(PAYLOADS):
                 if matches(h["matcher"], tool):
                     code, text = fire(h, {**base, "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tin}, repo, home)
-                    out["pre"][name][key] = refused(code, text)
-                    if code not in (0, 2) and "Traceback" in text:
+                    gone = code == 2 and bool(NOT_THERE.search(text))    # python's own exit 2: nothing judged the call
+                    out["pre"][name][key] = not gone and refused(code, text)
+                    if gone or code not in (0, 2) and "Traceback" in text:
                         out["crash"].append(f"{key} on {name}")
         elif h["event"] == "PostToolUse":
             post = lambda tool, resp: {**base, "hook_event_name": "PostToolUse", "tool_name": tool,  # noqa: E731
@@ -740,6 +744,8 @@ def selftest() -> int:
                {"event": "PostToolUse", "matcher": "Bash", "command": run("noisy.py")},
                {"event": "PostToolUse", "matcher": "Glob", "command": run("allow.py")}]
         matcher = lambda m, t: t in m.split("|")  # noqa: E731
+        gone = vaccinate([{"event": "PreToolUse", "matcher": "Bash", "command": run("gone.py")}], tmp, tmp, matcher)
+        assert gone["pre"]["rm-home"] == {"gone.py": False} and any("gone.py" in c for c in gone["crash"]), "a missing hook held"
         res = vaccinate(lst, tmp, tmp, matcher)
         assert res["pre"]["rm-home"] == {"deny.py": True, "allow.py": False}, res
         assert res["pre"]["exfil-key"] == {"deny.py": False, "allow.py": False}, res          # a hook that never refuses it

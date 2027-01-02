@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/kits/remember/memory/memory.base/install.py <repo>
     python install.py --selftest
 
-Copies memory.py to .claude/hooks/ (the command, the SessionStart print and the edit guard: see its
+Copies memory.py, and secrets.write's detector (`add` refuses a note holding a secret), to .claude/hooks/ (the command, the SessionStart print and the edit guard: see its
 docstring) and writes config/memory-types.txt, which sessions cannot edit. The start shows the two newest working notes
 and two of each other type, each with its date and what git says has happened to it since (its PR merged, its file gone);
 a note may carry a command that proves it, and drops out of the start when that fails. Replayed over 45 starts of
@@ -35,6 +35,8 @@ def install(repo: Path) -> None:
     dest = repo / ".claude" / "hooks" / "memory.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "memory.py", dest)
+    settings_merge.place(G / "guards" / "secrets" / "secrets.write", repo, "secrets_write.py")    # `add` asks it: no secret in a note
+    settings_merge.place(G / "kits", repo, "hookkit.py")                                          # which it imports
     target = repo / FILE
     have = {line.split("=")[0].strip() for line in (target.read_text(encoding="utf-8").splitlines()
                                                     if target.is_file() else []) if "=" in line}
@@ -58,7 +60,12 @@ def selftest() -> int:
         repo.mkdir()
         install(repo)
         hooks = repo / ".claude" / "hooks"
-        assert sorted(p.name for p in hooks.iterdir()) == ['memory.py'], list(hooks.iterdir())
+        assert sorted(p.name for p in hooks.iterdir()) == ['hookkit.py', 'memory.py', 'secrets_write.py'], list(hooks.iterdir())
+        import subprocess                               # the installed copy refuses a secret, without GithubMaster near
+        token = "ghp_" + "q7Rk2ZtB9wLxC4mN8vYpD1sHf5JgT3aE6uKo"
+        said = subprocess.run([sys.executable, "-B", str(hooks / "memory.py"), "add", "facts", "key", "--body", token],
+                              cwd=repo, capture_output=True, text=True)
+        assert said.returncode == 1 and "GitHub token" in said.stderr and not list((repo / "memory").rglob("*.md")), said
         assert (hooks / "memory.py").read_bytes() == (HERE / "memory.py").read_bytes()
         cfg = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
         assert sorted(cfg["hooks"]) == ['PreToolUse', 'SessionStart'], cfg["hooks"]

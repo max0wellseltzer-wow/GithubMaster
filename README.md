@@ -281,7 +281,7 @@ response is shut down there and Max is shown why.
 
 ## Installing
 
-Four plugins carry pieces as hooks into any repo (no fixed context cost: a hook adds text only when it has something to say). Each piece is in one plugin only, so any mix
+Four plugins carry pieces as hooks into any repo (a hook adds text only when it has something to say; `ghm-lean` also registers an MCP server, whose 9 tools a client may list at every start). Each piece is in one plugin only, so any mix
 installs without a hook running twice. From this private repo, add the marketplace once, then install any of them:
 
     /plugin marketplace add max0wellseltzer-wow/GithubMaster

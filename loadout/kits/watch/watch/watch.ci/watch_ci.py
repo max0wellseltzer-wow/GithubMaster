@@ -51,6 +51,15 @@ def github(top) -> tuple:
     return (found.group(1), found.group(2)) if found else ("", "")
 
 
+def annotations(owner: str, repo: str, job) -> list:
+    """A check run's annotations that hold a message; [] when they cannot be read."""
+    try:
+        notes = json.loads(gh(["api", f"repos/{owner}/{repo}/check-runs/{job}/annotations"]) or "[]")
+    except ValueError:
+        return []
+    return [n for n in notes if isinstance(n, dict) and str(n.get("message") or "").strip()] if isinstance(notes, list) else []
+
+
 def reason(owner: str, repo: str, sha: str) -> str:
     """What went wrong with CI on `sha`, in one line; "" when nothing failed or nothing can be read."""
     try:
@@ -61,13 +70,11 @@ def reason(owner: str, repo: str, sha: str) -> str:
     failed = [r for r in runs if isinstance(r, dict) and r.get("conclusion") in BAD]
     if not failed:
         return ""
-    first = failed[0]
-    try:
-        notes = json.loads(gh(["api", f"repos/{owner}/{repo}/check-runs/{first.get('id')}/annotations"]) or "[]")
-    except ValueError:
-        notes = []
-    notes = [n for n in notes if isinstance(n, dict) and str(n.get("message") or "").strip()] if isinstance(notes, list) else []
-    if any(BILLING.search(str(n["message"])) for n in notes):
+    for first in failed[:10]:                   # one job stopped for billing says nothing about the others
+        notes = annotations(owner, repo, first.get("id"))
+        if not any(BILLING.search(str(n["message"])) for n in notes):
+            break
+    else:
         return "CI did not run: the account's GitHub Actions billing (Settings > Billing). The code was not tested."
     # A warning is not the cause: on 2026-12-05 all 9 red commits checked in GithubMaster carried "Node.js 20 is deprecated"
     # (warning) before "Process completed with exit code 1." (failure), and the hook said the warning every time.
@@ -127,6 +134,13 @@ def selftest() -> int:
     got = str(reply(ev))
     bad += ["billing not named"] * ("billing" not in got or "not tested" not in got)
     bad += ["billing said twice"] * (reply(ev) is not None)
+    answers["check-runs?"] = json.dumps({"check_runs": [run("lint", "failure", 5), run("unit", "failure", 6)]})
+    answers["5/annotations"] = json.dumps([{"message": "spending limit"}])
+    answers["6/annotations"] = json.dumps([{"message": "assert 1 == 2"}])
+    mixed = reason("acme", "app", "x")
+    bad += [f"a real failure behind a billing one was called not tested: {mixed}"] * ("unit" not in mixed or "not tested" in mixed)
+    del answers["5/annotations"], answers["6/annotations"]
+    answers["check-runs?"] = json.dumps({"check_runs": [run("lint", "success", 1), run("checks (linux)", "failure", 7)]})
     answers["7/annotations"] = json.dumps([{"message": "Process completed with exit code 1.\n  at test_x"}])
     got = str(reply(ev))
     bad += ["code failure not said with job and message"] * ("CI failed: checks (linux): Process completed with exit code 1. at test_x" not in got)

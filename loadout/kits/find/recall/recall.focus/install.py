@@ -143,6 +143,7 @@ def selftest() -> int:
         pass
     bad += ["a slash command or a two-word prompt was given passages"] * bool(ask("/clear the doctor") or ask("doctor GHM"))
     bad += quiet()
+    bad += retired()
     bad += threaded(repo, ["which tool says whether the pieces installed in a workspace are present, current and running?",
                            "how is a preset applied to a workspace, and what if a piece is missing?",
                            "what does a guard refuse and when does a check give its verdict?",
@@ -183,6 +184,42 @@ def quiet() -> list[str]:
     bad += ["another session was not given it"] * ("45 minutes" not in ask("how long does the payroll token live?", "s2"))
     dirty = subprocess.run(["git", "-C", str(repo), "status", "--short", "-uall"], capture_output=True, text=True).stdout
     return bad + [f"what was given is kept in the work tree: {dirty!r}"] * ("recall-focus" in dirty)
+
+
+def retired() -> list[str]:
+    """A note another note replaces, and a note whose proof failed in this clone, are not given; the note that replaces
+    it is. A `replaces:` line quoted in a note's body retires nothing, and a same-named note in another folder stays."""
+    import subprocess
+    import tempfile
+    repo = Path(tempfile.mkdtemp())
+    subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
+    (repo / "memory" / "other").mkdir(parents=True)
+
+    def note(name: str, head: str, body: str) -> None:
+        (repo / "memory" / name).write_text(f"---\n{head}\n---\n# {name}\n\n{body}\n", encoding="utf-8")
+
+    note("deploy.md", "type: facts", "The nightly deploy goes to the Hetzner staging server.")
+    note("deploy2.md", "type: facts\nreplaces: memory/deploy.md", "The nightly deploy of staging goes to the Fly server now.")
+    note("other/deploy.md", "type: facts", "The nightly deploy of staging is watched by the Grafana server board.")
+    note("quote.md", "type: facts", "The nightly deploy of staging was explained on the server wiki.\nreplaces: memory/other/deploy.md")
+    note("cache.md", "type: facts\nproof: exit 1", "The payroll cache timeout is 45 minutes in the billing service.")
+    install(repo)
+
+    def ask(prompt: str) -> str:
+        done = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude/hooks/recall_focus.py")], cwd=repo, capture_output=True,
+                              encoding="utf-8", input=json.dumps({"cwd": str(repo), "prompt": prompt}),
+                              env={**os.environ, "CLAUDE_PROJECT_DIR": str(repo)})
+        return json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"] if done.stdout.strip() else ""
+
+    deploy, cache = "where does the nightly deploy of the staging server go?", "what is the payroll cache timeout in the billing service?"
+    given = ask(deploy)
+    bad = [f"a replaced note was given: {given!r}"] * ("Hetzner" in given)
+    bad += ["the note that replaces it was not given"] * ("Fly server" not in given)
+    bad += ["a same-named note, or one quoted as replaced in a body, was dropped"] * ("Grafana" not in given)
+    bad += ["a proof no run here has failed hid its note"] * ("45 minutes" not in ask(cache))
+    (repo / ".git" / "ghm-memory-proofs.json").write_text(json.dumps({"memory/cache.md": {"cmd": "exit 1", "ok": False}}), encoding="utf-8")
+    bad += ["a note whose proof failed here was given"] * ("45 minutes" in ask(cache))
+    return bad
 
 
 def threaded(repo: Path, prompts: list[str], rounds: int = 20) -> list[str]:

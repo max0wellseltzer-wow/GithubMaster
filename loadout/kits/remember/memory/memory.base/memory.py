@@ -1,7 +1,8 @@
 """A repo's long-term memory: one dated note per thing remembered, sorted by type, never edited.
 Installed by memory.base as .claude/hooks/memory.py. Standard library only. It is three things:
 
-  a command     python .claude/hooks/memory.py add <type> "<title>" [--body TEXT] [--source S ...]
+  a command     (add writes nothing that holds a key, a token or an assigned password)
+                python .claude/hooks/memory.py add <type> "<title>" [--body TEXT] [--source S ...]
                                                    [--stale-after YYYY-MM-DD] [--replaces PATH] [--by WHO]
                                                    [--proof "CMD" [--half 7d]]   the command that shows the note is
                                                    true: run at once, and again by `prove` once older than --half
@@ -65,8 +66,10 @@ and rarely makes a note false, and a dated record may name what was since delete
 working note's mark at a start is paid for out of its own body share: mark and body together get BODY chars.
 Proof results are this clone's
 own (<git dir>/ghm-memory-proofs.json): a note that arrives with a pull brings its command, never its verdict.
-ORDER: within a type, rank = (0.5 + (helpful+1)/(uses+2)) x (0.5 + 0.5^(age/45 days)/2), Deck's rule: a new note
+ORDER: within a type, rank = (0.5 + w) x (0.5 + 0.5^(age/45 days)/2), Deck's rule: a new note
 starts even, one that sessions act on rises, one they never act on sinks. With no counts yet it is newest first.
+w is a running average over the note's uses (1 = acted on, 0 = ignored or followed by its own failure), so a note
+right forty times and wrong the last five sinks; counts kept before w was written start it at (helpful+1)/(uses+2).
 
 The types and their folders are the lines of config/memory-types.txt, `type = folder`. Sessions cannot
 write that file: a new type is a line Max adds, never a folder a session invents. A folder under memory/
@@ -116,6 +119,9 @@ NAME_PATH = re.compile(r"(?<![\w./-])((?:[\w.-]+/)+[\w.-]*\w)")      # any path 
 RENAMES = "config/renames.txt"      # where a repo keeps one: each move and delete the owner agreed to, `old -> new | (deleted)`
 NAME_SPAN = re.compile(r"`([^`\n]{3,200})`")
 NAME_SKIP = {"python", "python3", "py", "bash", "sh", "node", "uv", "run", "sudo", "env"}
+ASSIGNED = re.compile(r"(?i)(?:passw(?:or)?d|secret|token|api[_-]?key|access[_-]?key|credential)[\"']?\s*[:=]\s*[\"']?"
+                      r"([^\s\"'`,;<>(){}\[\]$%]{8,})")
+NOT_A_SECRET = re.compile(r"(?i)example|dummy|fake|test|changeme|redacted|xxxx|\*{3}|/|^[a-z_]\w*(\.\w+)+$")
 NAME_GENERIC = {"readme.md", "claude.md", "settings.json", "memory.py", "memory.md", "git status", "git log", "git diff"}
 
 
@@ -357,6 +363,19 @@ def states(found: list[dict], full: bool = True) -> dict[str, tuple[str, str]]:
     return out
 
 
+ALPHA = 0.25    # how far one use moves a note's weight: after 5 bad uses about a quarter of the old weight is left
+
+
+def weigh(before: float, good: bool) -> float:
+    """A running average of "was this use acted on", recent uses counting for more (cognee's stream_update_weight,
+    Apache-2.0: w + a (rating - w))."""
+    return round(before + ALPHA * (float(good) - before), 6)
+
+
+def weight(c: dict) -> float:
+    return c["w"] if "w" in c else (c.get("helpful", 0) + 1) / (c.get("uses", 0) + 2)
+
+
 def ranked(found: list[dict]) -> list[dict]:
     """Deck's order: what sessions acted on, then what is new. The same as newest first until a use is counted."""
     counts, now = kept(COUNTS).get("notes") or {}, dt.datetime.now(dt.timezone.utc)
@@ -364,7 +383,7 @@ def ranked(found: list[dict]) -> list[dict]:
     def score(note: dict) -> float:
         c, at = counts.get(note["path"]) or {}, when(note["date"])
         age = max(0.0, (now - at).total_seconds() / 86400) if at else 365.0
-        return (0.5 + (c.get("helpful", 0) + 1) / (c.get("uses", 0) + 2)) * (0.5 + 0.5 ** (age / HALF_LIFE) / 2)
+        return (0.5 + weight(c)) * (0.5 + 0.5 ** (age / HALF_LIFE) / 2)
     return sorted(found, key=lambda note: (-round(score(note), 6), found.index(note)))
 
 
@@ -375,7 +394,7 @@ def learn(seconds_left: float = 3.0) -> int:
     book, stop = kept(COUNTS), time.monotonic() + seconds_left
     seen, counts, found = list(book.get("seen") or []), book.get("notes") or {}, notes()
     done = set(seen)
-    for path in transcripts_of():
+    for path in sorted(transcripts_of(), key=lambda p: p.stat().st_mtime):      # oldest first: the last use counts most
         if time.monotonic() > stop:
             break
         if path.stem in done or path.stat().st_mtime > time.time() - 600:
@@ -383,8 +402,10 @@ def learn(seconds_left: float = 3.0) -> int:
         for note, c in note_counters(found, [path]).items():
             if c["uses"]:
                 have = counts.setdefault(note, {"uses": 0, "helpful": 0, "harmful": 0})
-                for key in have:
+                w = weigh(weight(have), bool(c["helpful"]) and not c["harmful"])
+                for key in ("uses", "helpful", "harmful"):
                     have[key] += c[key]
+                have["w"] = w
         seen.append(path.stem)
         keep(COUNTS, {"seen": seen[-2000:], "notes": counts})
     return 0
@@ -436,6 +457,26 @@ def cues():
     return module
 
 
+def secret_in(text: str) -> str:
+    """The kind of secret `text` holds, "" for none: secrets.write's detector where it is (beside this file, or in
+    GithubMaster's guards), then a value assigned to a password, token or key name, which that detector lets by."""
+    for place in (HERE.parent, *(up / "loadout/guards/secrets/secrets.write" for up in HERE.parents),
+                  *(up / "guards/secrets/secrets.write" for up in HERE.parents if up.name == "loadout")):
+        if (place / "secrets_write.py").is_file():
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("secrets_write", place / "secrets_write.py")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            if module.kind(text):
+                return module.kind(text)
+            break
+    for found in ASSIGNED.finditer(text):
+        value = found.group(1)
+        if re.search(r"\d", value) and re.search(r"[A-Za-z]", value) and not NOT_A_SECRET.search(value):
+            return "a password or token given a value"
+    return ""
+
+
 def add(a: argparse.Namespace) -> int:
     known, when_, cue = types(), getattr(a, "when", ""), None
     if when_:
@@ -473,6 +514,11 @@ def add(a: argparse.Namespace) -> int:
         print(f"REFUSED: a line break in {', '.join(cut)}; each is one line of the note's head.", file=sys.stderr)  # answer: yes
         return 1
     body = a.body if a.body is not None else ("" if sys.stdin.isatty() else sys.stdin.read())
+    found = secret_in("\n".join([a.title, body, a.by, a.ask or "", proof, when_, *a.source]))
+    if found:                                    # a note is committed and handed to later sessions
+        print(f"REFUSED: the note holds a secret ({found}). Write the name of the variable or file that holds it.",
+              file=sys.stderr)
+        return 1
     stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     head = [f"type: {a.type}", f"date: {stamp}", f"generated: {{ by: {a.by}, at: {stamp} }}", "verified:",
             "sources:" + "".join(f"\n  - {source}" for source in a.source), f"stale_after: {a.stale_after}"]
@@ -1006,6 +1052,13 @@ def state_selftest() -> list[str]:
         keep(COUNTS, {"seen": [], "notes": {top: {"uses": 9, "helpful": 0, "harmful": 0}, other: {"uses": 9, "helpful": 8, "harmful": 0}}})
         if [n["path"] for n in ranked(first)] != [other, top]:
             problems.append("a note never acted on stayed above one that was")
+        # recent use counts for more: 40 uses acted on and then 5 that went wrong must not outrank 8 of 10
+        turned = {"uses": 45, "helpful": 40, "harmful": 5, "w": 1.0}
+        for _ in range(5):
+            turned["w"] = weigh(turned["w"], False)
+        keep(COUNTS, {"seen": [], "notes": {top: turned, other: {"uses": 10, "helpful": 8, "harmful": 0, "w": 0.8}}})
+        if [n["path"] for n in ranked(first)] != [other, top]:
+            problems.append("a note that has gone wrong in its last 5 uses still ranks above a steady one")
         # learn: a finished transcript is counted once
         base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or "")
         os.environ["CLAUDE_CONFIG_DIR"] = str(Path(tmp) / "cfg")
@@ -1021,7 +1074,7 @@ def state_selftest() -> list[str]:
             problems.append("a session still open was counted")
         os.utime(folder / "s1.jsonl", (time.time() - 3600,) * 2)
         learn(), learn()
-        if (kept(COUNTS).get("notes") or {}).get(lost) != {"uses": 1, "helpful": 1, "harmful": 0}:
+        if (kept(COUNTS).get("notes") or {}).get(lost) != {"uses": 1, "helpful": 1, "harmful": 0, "w": 0.625}:
             problems.append(f"learn did not count one use once: {kept(COUNTS)}")
         if str(base) == ".":
             del os.environ["CLAUDE_CONFIG_DIR"]
@@ -1032,6 +1085,29 @@ def state_selftest() -> list[str]:
         if clone_dir() != here:
             problems.append(f"a worktree kept its own counts and proofs: {clone_dir()}")
     ROOT = keep_root
+    return problems
+
+
+def secrets_selftest() -> list[str]:
+    """`add` writes nothing that holds a secret, wherever in the note it sits; ordinary notes about secrets pass."""
+    token, word = "ghp_" + "q7Rk2ZtB9wLxC4mN8vYpD1sHf5JgT3aE6uKo", "hunter2" + "hunter2"
+    import io
+    problems = [f"a secret note was not named: {text[:24]}" for text in (
+        "password=" + word, 'API_KEY="' + word + '"', "client_secret: '" + word + "'", '"access_token": "' + word + '"',
+        "the token is " + token) if not secret_in(text)]
+    problems += [f"an ordinary note was called a secret: {text}" for text in (
+        "password=${DB_PASSWORD}", "set the token: os.environ['TOKEN']", "token = self.config.token2",
+        "max_tokens = 40960000", "api_key: <your key here>", "the password is kept in the vault",
+        "SECRET_KEY=changeme-1234", "secret: documented-elsewhere", "token: tests/fixtures/token1.json") if secret_in(text)]
+    for field in (("body", "x password=" + word), ("source", [token]), ("proof", "echo " + token), ("title", "key " + token)):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            args = {"type": "facts", "title": "db login", "body": "b", "source": [], "stale_after": "", "replaces": "",
+                    "by": "t", "proof": "", "half": "", "ask": "", "when": ""}
+            args[field[0]] = field[1]
+            code = add(argparse.Namespace(**args))
+        if code != 1 or "secret" not in err.getvalue() or token in err.getvalue() or word in err.getvalue():
+            problems.append(f"add took a secret in {field[0]}, or echoed it")
     return problems
 
 
@@ -1226,6 +1302,7 @@ def selftest() -> int:
             if any(bad in line for line in capped) or len(capped) != SEARCH_TOP + 1 or \
                     not every or bad not in every[-1] or "[WRONG" not in every[-1]:
                 problems.append(f"a WRONG note was not put after every other (out of the top {SEARCH_TOP}, last and marked)")
+        problems += secrets_selftest()
     problems += counters_selftest() + state_selftest()
     print("\n".join("  " + p for p in problems) + ("\n" if problems else "") + "MEMORY START " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0

@@ -74,7 +74,8 @@ TOOL_EVENTS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionReq
 MATCH_ON = {"SessionStart": "source", "PreCompact": "trigger", "SubagentStart": "agent_type",
             "SubagentStop": "agent_type", "Notification": "notification_type", "SessionEnd": "reason"}
 DEFAULT_TIMEOUT = 600
-GUARD_CMD = re.compile(r"[\\/]guards[\\/]|[\\/\"\s]\w*guard\.py\b")   # under loadout/guards/, or a *guard.py
+# under loadout/guards/, a *guard.py, or a piece that refuses under another name
+GUARD_CMD = re.compile(r"[\\/]guards[\\/]|[\\/\"\s](?:\w*guard|scope_path|wip_cap|deny_junk|deny_widesearch)\.py\b")
 GUARDED_TOOLS = ("Bash", "Edit", "Write", "MultiEdit")    # unreadable stdin is denied for these when a guard would run
 # The parts of a context no hook reaches, and the settings.json key that sets each (KEY with a dot: a nested key).
 LEVERS = {
@@ -121,6 +122,20 @@ def is_guard(slot: dict) -> bool:
     if "guard" in slot:
         return bool(slot["guard"])
     return slot.get("event") == "PreToolUse" and GUARD_CMD.search(slot.get("command", "")) is not None
+
+
+def merged_output(came, made: list):
+    """What the model is shown when several slots rewrote one tool output: of each part some slot changed, the
+    shortest change, so that no slot's cut is undone by another slot's copy of the original."""
+    size = lambda value: len(json.dumps(value))   # noqa: E731
+    if isinstance(came, dict) and all(isinstance(new, dict) for new in made):
+        out = dict(came)
+        for key in dict.fromkeys(key for new in made for key in new):
+            changed = [new[key] for new in made if key in new and (key not in came or new[key] != came[key])]
+            if changed:
+                out[key] = min(changed, key=size)
+        return out
+    return min([new for new in made if new != came], key=size, default=came)
 
 
 def is_board(command: str) -> bool:
@@ -494,10 +509,14 @@ def dispatch(event: str, data: dict, board: dict, said: list | None = None) -> t
                         if sp.get("updatedInput") and sp.get("permissionDecisionReason"))
         if why and "permissionDecisionReason" not in spec:
             spec["permissionDecisionReason"] = why
-    for sp in specs:                                  # anything else a hook set (updatedMCPToolOutput, ...): last wins
+    for key in ("updatedToolOutput", "updatedMCPToolOutput"):
+        made = [sp[key] for sp in specs if sp.get(key) is not None]
+        if made:
+            spec[key] = merged_output(data.get("tool_response"), made)
+    for sp in specs:                                  # anything else a hook set: last wins
         for key, value in sp.items():
             if key not in ("hookEventName", "additionalContext", "permissionDecision", "permissionDecisionReason",
-                           "updatedInput"):
+                           "updatedInput", "updatedToolOutput", "updatedMCPToolOutput"):
                 spec[key] = value
     if texts:
         spec["additionalContext"] = "\n\n".join(texts)
@@ -928,6 +947,14 @@ def selftest() -> int:
         kept_board = json_in(repo, MANIFEST)
         assert is_guard({"event": "PreToolUse", "command": 'python "$D/loadout/guards/layout/guard.py"'})
         assert is_guard({"event": "PreToolUse", "command": 'python "$D/rtk.base/rtk_guard.py"'})
+        for name in ("scope_path", "wip_cap", "deny_junk", "deny_widesearch"):      # each refuses: its silence is no yes
+            assert is_guard({"event": "PreToolUse", "command": f'python "$D/.claude/hooks/{name}.py"'}), name
+        assert not is_guard({"event": "PreToolUse", "command": 'python "$D/.claude/hooks/memory.py"'})
+        came = {"stdout": "x" * 90, "stderr": "y" * 90}
+        cut_both = merged_output(came, [{"stdout": "P" * 20, "stderr": "E" * 10}, {"stdout": "S" * 5, "stderr": "y" * 90}])
+        assert cut_both == {"stdout": "S" * 5, "stderr": "E" * 10}, cut_both          # a later slot undid an earlier cut
+        assert merged_output(came, [{**came, "stdout": "a" * 9}, dict(came)]) == {**came, "stdout": "a" * 9}
+        assert merged_output("long text", ["short", "long text"]) == "short"
         assert not is_guard({"event": "UserPromptSubmit", "command": 'python "$D/plan_guard.py"'})
         assert not is_guard({"event": "PreToolUse", "command": 'python "$D/x_guard.py"', "guard": False}), "the key wins"
 

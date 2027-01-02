@@ -57,8 +57,8 @@ def canary_tree_hash(folder: Path) -> str:
 
 
 def refuses_text(answer: str) -> bool:
-    """True when a hook's stdout says deny or block, as text."""
-    return '"permissionDecision": "deny"' in answer or '"decision": "block"' in answer
+    """True when a hook's stdout says deny, ask or block."""
+    return bool(re.search(r'"permissionDecision":\s*"(?:deny|ask)"|"decision":\s*"block"', answer))
 
 
 def went_through(script: Path, bad: tuple, workdir: Path) -> bool:
@@ -67,7 +67,7 @@ def went_through(script: Path, bad: tuple, workdir: Path) -> bool:
     event = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": ask, "cwd": str(workdir)}
     run = subprocess.run([sys.executable, "-S", "-B", str(script)], input=json.dumps(event), capture_output=True,
                          text=True, timeout=60, cwd=str(workdir))
-    return not refuses_text(run.stdout)
+    return run.returncode != 2 and not refuses_text(run.stdout)
 
 
 def check(guard: str, workspace: Path) -> int:
@@ -145,7 +145,7 @@ def hook_refuses(workspace: Path, matcher: str, command: str, event: dict) -> bo
                              env={**os.environ, "CLAUDE_PROJECT_DIR": str(workspace)})
     except (OSError, subprocess.SubprocessError):
         return False
-    return run.returncode == 2 or bool(re.search(r'"permissionDecision":\s*"(?:deny|ask)"|"decision":\s*"block"', run.stdout))
+    return run.returncode == 2 or refuses_text(run.stdout)
 
 
 def through_hooks(workspace: Path) -> list[str]:
@@ -236,6 +236,8 @@ def selftest() -> int:
     planted = {
         "refuser.py": '# PreToolUse guard, planted\nimport json, sys\nsys.stdin.read()\n'
                       'print(json.dumps({"decision": "block", "reason": "planted"}))\n',
+        "exit2.py": "import sys\nsys.stdin.read()\nsys.exit(2)\n",
+        "asks.py": 'import json, sys\nsys.stdin.read()\nprint(json.dumps({"hookSpecificOutput": {"permissionDecision": "ask"}}))\n',
         "silent.py": "# PreToolUse guard, planted\nimport sys\nsys.stdin.read()\n",
     }
     with tempfile.TemporaryDirectory() as tmp:
@@ -248,6 +250,8 @@ def selftest() -> int:
         before = canary_tree_hash(workspace)
         bad += ["a refusing hook was read as letting the input through"] * went_through(
             root / "refuser.py", BAD["forcepush"], workspace)
+        bad += [f"{n}: a refusal was read as letting the input through" for n in ("exit2.py", "asks.py")
+                if went_through(root / n, BAD["forcepush"], workspace)]
         bad += ["a silent hook was not read as letting the input through"] * (not went_through(
             root / "silent.py", BAD["forcepush"], workspace))
         bad += ["the workspace hash changed under the canary"] * (canary_tree_hash(workspace) != before)

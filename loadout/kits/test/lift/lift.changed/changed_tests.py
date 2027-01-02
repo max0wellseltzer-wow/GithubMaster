@@ -10,8 +10,10 @@ Standard library only.
 A test is a file named test_*.py among the files git lists (outside git: every file under the folder
 but hidden folders and node_modules). It is run when it changed itself, or when it imports a changed file's module
 by its name (`import land`, `from land import x`, `import pkg.land as L`, `from pkg import land, other`; a
-package's __init__.py counts as the package's name). Only Python is read. The repo root is git's top folder, never
-the current folder (outside git: the current folder). Paths come from git with -z, so non-ASCII names match. Each
+package's __init__.py counts as the package's name), or a module that imports it, at any depth (not through a name
+two files share). A changed conftest.py runs the tests under its folder; a changed pyproject.toml, pytest.ini,
+tox.ini, setup.cfg, lock or requirements file runs them all. Only Python imports are read. The repo root is git's top folder,
+never the current folder (outside git: the current folder). Paths come from git with -z, so non-ASCII names match. Each
 test runs alone from the repo root: `python -m pytest -q <file>` when
 pytest is there and collects a test in it, else `python <file>`. Exit 1 names each test that failed and the changed
 file it imports, then only what fixing it needs: each failing test once with its message, the lines it failed at,
@@ -26,11 +28,14 @@ import re
 import subprocess
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 FROM = re.compile(r"^\s*from\s+[\w.]+\s+import\s+(?:\(([^)]*)\)|([^\n#;]*))", re.M)
 IMPORT = re.compile(r"^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+(?:\s+as\s+\w+)?(?:\s*,\s*[\w.]+(?:\s+as\s+\w+)?)*))", re.M)
 TAIL = 15
+# a change to one of these can change what any test does
+EVERY = re.compile(r"^(pyproject\.toml|setup\.cfg|pytest\.ini|tox\.ini|uv\.lock|poetry\.lock|Pipfile\.lock|requirements.*\.txt)$")
 
 
 def git(*args: str, where: Path | None = None) -> list[str] | None:
@@ -59,13 +64,54 @@ def changed() -> list[str]:
     return sorted(found)
 
 
-@functools.cache                                          # asked twice a run (to choose, to count): one git call
-def tests() -> list[Path]:
+@functools.cache                                          # asked more than once a run: one git call
+def python_files() -> list[Path]:
     listed = git("ls-files", "-z", "-co", "--exclude-standard")
     paths = [Path(p) for p in listed] if listed is not None else [
         p.relative_to(ROOT) for p in ROOT.rglob("*.py") if not any(part.startswith(".") or part == "node_modules"
                                                                    for part in p.relative_to(ROOT).parts)]
-    return sorted(p for p in paths if p.suffix == ".py" and p.name.startswith("test_"))
+    return sorted(p for p in paths if p.suffix == ".py")
+
+
+def tests() -> list[Path]:
+    return [p for p in python_files() if p.name.startswith("test_")]
+
+
+def real(path: Path) -> str:
+    """git's UTF-8 name as the file system takes it: under an ASCII locale the name itself cannot be encoded."""
+    return os.fsdecode(str(path).encode("utf-8", "surrogateescape"))
+
+
+def module(path: Path) -> str:
+    return path.parent.name if path.name == "__init__.py" else path.stem
+
+
+def imports(path: Path) -> set:
+    """The names a file's import lines say; empty when it cannot be read."""
+    try:
+        text = (ROOT / real(path)).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return set()
+    said = {part for a, b in IMPORT.findall(text) for item in (a or b).split(",")
+            for part in item.split(" as ")[0].strip().split(".")}
+    return said | {item.split(" as ")[0].strip() for a, b in FROM.findall(text) for item in (a or b).replace("\n", ",").split(",")} - {""}
+
+
+def reached(by_name: dict) -> dict:
+    """by_name with the modules that import a changed one, and those that import these: a test of `a` covers `b` when
+    `a` imports `b`. A name two files share is not followed further: every install.py would stand for every other."""
+    shared = {name for name, files in Counter(map(module, python_files())).items() if files > 1}
+    rest = [(module(p), imports(p)) for p in python_files()
+            if not p.name.startswith("test_") and p.name != "conftest.py" and module(p) not in shared]
+    grew = bool(by_name)
+    while grew:
+        grew = False
+        for name, said in rest:
+            why = {f for n in said & by_name.keys() for f in by_name[n]} - set(by_name.get(name, ()))
+            if why:
+                by_name[name] = sorted({*by_name.get(name, ()), *why})
+                grew = True
+    return by_name
 
 
 BECAUSE: dict = {}      # {test: the changed files it was chosen for}, filled by chosen(), named in a failure
@@ -74,22 +120,18 @@ BECAUSE: dict = {}      # {test: the changed files it was chosen for}, filled by
 def chosen(files: list[str]) -> list[Path]:
     by_name: dict = {}
     for f in files:
-        if f.endswith(".py"):
-            by_name.setdefault(Path(f).parent.name if Path(f).name == "__init__.py" else Path(f).stem, []).append(f)
-    names = set(by_name)
+        if f.endswith(".py") and Path(f).name != "conftest.py":
+            by_name.setdefault(module(Path(f)), []).append(f)
+    by_name = reached(by_name)
     picked = []
     for test in tests():
-        try:
-            text = (ROOT / test).read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        said = {part for a, b in IMPORT.findall(text) for item in (a or b).split(",")
-                for part in item.split(" as ")[0].strip().split(".")}
-        said |= {item.split(" as ")[0].strip() for a, b in FROM.findall(text) for item in (a or b).replace("\n", ",").split(",")} - {""}
-        if test.as_posix() in files or names & said:
+        said = imports(test) & by_name.keys()
+        why = {f for name in said for f in by_name[name]} | {
+            f for f in files if f == test.as_posix() or EVERY.match(Path(f).name)
+            or (Path(f).name == "conftest.py" and test.is_relative_to(Path(f).parent))}
+        if why:
             picked.append(test)
-            BECAUSE[test] = [test.as_posix()] * (test.as_posix() in files) + sorted(
-                f for name in names & said for f in by_name[name] if f != test.as_posix())
+            BECAUSE[test] = sorted(why)
     return picked
 
 
@@ -124,7 +166,7 @@ def run(test: Path, runner=None) -> tuple[bool, str]:
     ~0.13 s); now only when a pytest run exits 1 with nothing on stdout, which pytest itself never does."""
     done = None
     if PYTEST.get("there", True):
-        command = [sys.executable, "-B", "-m", "pytest", "-q", "--tb=line", "-rfE", "-p", "no:cacheprovider", str(test)]
+        command = [sys.executable, "-B", "-m", "pytest", "-q", "--tb=line", "-rfE", "-p", "no:cacheprovider", real(test)]
         done = runner.run(command, cwd=str(ROOT), capture=True) if runner else \
             subprocess.run(command, cwd=ROOT, capture_output=True, text=True, errors="replace")
         if done.returncode == 1 and not done.stdout.strip() and not pytest_imports():
@@ -132,7 +174,7 @@ def run(test: Path, runner=None) -> tuple[bool, str]:
         done = None if done and done.returncode == 5 else done        # 5: no test collected, so it is a script
         if done is not None:
             return done.returncode == 0, brief_pytest(done.stdout + done.stderr)
-    done = subprocess.run([sys.executable, "-B", str(test)], cwd=ROOT, capture_output=True, text=True, errors="replace")
+    done = subprocess.run([sys.executable, "-B", real(test)], cwd=ROOT, capture_output=True, text=True, errors="replace")
     return done.returncode == 0, brief_script(done.stdout, done.stderr)
 
 
@@ -187,9 +229,10 @@ def rel(name: str) -> str:
     """A name given on the command line, as a path from the repo root."""
     path = Path(os.path.realpath(name))
     try:
-        return path.relative_to(os.path.realpath(ROOT)).as_posix()
+        found = path.relative_to(os.path.realpath(ROOT)).as_posix()
     except ValueError:
-        return Path(name).as_posix()
+        found = Path(name).as_posix()
+    return os.fsencode(found).decode("utf-8", "surrogateescape")      # as git's names are read
 
 
 if __name__ == "__main__":

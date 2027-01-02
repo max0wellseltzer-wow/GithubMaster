@@ -8,7 +8,7 @@ check list, so the gate runs it when a session ends (and before a commit only if
 this piece does not install it). It reads uncommitted changes and commits not yet pushed (@{u}...HEAD), so a
 session that commits before it stops is still tested. It sends the session back while a test
 of a changed file fails. A test is a test_*.py file; it is chosen when it changed or imports a changed file's
-module by name. Why: a session that says "done" without running the tests near its change is the commonest
+module by name, directly or through other modules, or when a conftest.py or a dependency file changed. Why: a session that says "done" without running the tests near its change is the commonest
 false "done" (ticket 18, family 10); running only those keeps the cost to the tests that can fail.
 Cost every session: nothing at start; at session end, the time of the chosen tests (none when nothing they import
 changed). Quality floor (the card's, on cost): at most 10% added. Kill test: no rise in right answers on the
@@ -96,6 +96,20 @@ def more(repo: Path, git, files: dict) -> list:
     bad += [f"outside git, test_a was not the one test chosen (a hidden folder's test must not be): {done.stdout!r}"] * (
         "1 of 1 tests import them: tests/test_a.py" not in done.stdout)
     shutil.rmtree(loose, ignore_errors=True)
+    # what an import of an import, a conftest.py and a dependency file reach
+    far = Path(tempfile.mkdtemp())
+    for name, text in {"b.py": "x = 1\n", "a.py": "import b\n", "install.py": "import b\n", "sub/install.py": "",
+                       "test_a.py": "import a\n", "test_other.py": "import os\n", "test_inst.py": "import install\n",
+                       "sub/test_s.py": "import os\n", "sub/conftest.py": "", "requirements.txt": ""}.items():
+        (far / name).parent.mkdir(parents=True, exist_ok=True)
+        (far / name).write_text(text, encoding="utf-8")
+    for changed, want in (("b.py", "1 of 4 tests import them: test_a.py"),
+                          ("sub/conftest.py", "1 of 4 tests import them: sub/test_s.py"),
+                          ("requirements.txt", "4 of 4 tests"), ("sub/install.py", "1 of 4 tests import them: test_inst.py")):
+        done = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude/hooks/changed_tests.py"), "--dry", "--changed",
+                               changed], cwd=far, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        bad += [f"a change to {changed}: {done.stdout!r}"] * (want not in done.stdout)
+    shutil.rmtree(far, ignore_errors=True)
     return bad
 
 

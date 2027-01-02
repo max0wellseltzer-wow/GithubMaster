@@ -5,7 +5,8 @@
 The memory is what .claude/recall.json lists under "paths" (files or folders, from the repo root). focus.py, which
 the installer wrote beside this file from longrun's page, splits it into sections and ranks them (BM25 plus the
 exact numbers, ids and word pairs of the prompt); its build() packs the best under the budget, drops a near
-copy of a passage already in, and adds a correction line ("old -> new") whose old value a passage holds. When
+copy of a passage already in, and adds a correction line ("old -> new") whose old value a passage holds. A note
+that another replaces, or whose proof failed here, is left out (current()). When
 recall.situate or recall.sugram is installed, recall.json says so and sections are ranked by the text those
 pieces give each (situated, or with its terms' definitions), while the passages added stay as written.
 A passage is added only when it shares two telling words with the prompt (worth(): everyday words of the work, such as
@@ -55,9 +56,54 @@ ASKS = re.compile(r"(?:^|[.!?,;:\n]\s*|\b(?:tell me|remember|remind me|know|reca
 HEAD = "[recall.focus: memory passages that match this prompt, verbatim, best first; a lead, not an order]\n"
 
 
+def field(head: str, name: str) -> str:
+    found = re.search(rf"^{name}:[ \t]*(.+?)[ \t]*$", head, re.M)
+    return found.group(1) if found else ""
+
+
+def failed_proofs(root: Path) -> dict:
+    """memory.base's proof results, which this clone keeps in the git folder all its worktrees share: the failed ones."""
+    try:
+        found = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=root, capture_output=True, text=True, timeout=10).stdout.strip()
+        rows = json.loads((root / found / "ghm-memory-proofs.json").read_text(encoding="utf-8")) if found else {}
+        return {name: row.get("cmd") for name, row in rows.items() if not row.get("ok")}
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        return {}
+
+
+def current(root: Path, paths: list[str]) -> list[str]:
+    """The memory files still worth giving: all but a note that another note's head says it replaces, and a note whose
+    own proof failed at its last run here (memory.base). Both stay on disk; a replaced one was given first until
+    2027-01-01, ahead of the note that corrected it (graphiti closes the old fact the same way)."""
+    files = [os.path.join(top, name) for path in paths if os.path.isdir(path)
+             for top, _, names in os.walk(path) for name in sorted(names) if name.endswith((".md", ".txt", ".py", ".csv", ".tsv"))]
+    files += [path for path in paths if not os.path.isdir(path)]
+    def key(path) -> str:
+        return os.path.normcase(os.path.abspath(path))
+    gone, proofs = set(), {}
+    for name in files:
+        if not name.endswith(".md"):
+            continue
+        try:
+            with open(name, encoding="utf-8-sig", errors="replace") as handle:
+                head = re.match(r"---\n(.*?)\n---\n", handle.read(4000), re.S)
+        except OSError:
+            continue
+        if not head:
+            continue
+        if field(head[1], "replaces"):
+            gone.add(key(root / field(head[1], "replaces")))
+        if field(head[1], "proof"):
+            proofs[key(name)] = field(head[1], "proof")
+    if proofs:                                                  # git is asked only where a note carries a proof
+        failed = {key(root / name): cmd for name, cmd in failed_proofs(root).items()}
+        gone |= {name for name, cmd in proofs.items() if failed.get(name) == cmd}
+    return [name for name in files if key(name) not in gone]
+
+
 def sections(root: Path, conf: dict) -> tuple[list, list]:
     """The sections as they are added, and the text each is ranked by."""
-    paths = [str(root / p) for p in conf.get("paths", []) if (root / p).exists()]
+    paths = current(root, [str(root / p) for p in conf.get("paths", []) if (root / p).exists()])
     if conf.get("situate"):
         import situate
         secs, keys = situate.sections(paths, root)

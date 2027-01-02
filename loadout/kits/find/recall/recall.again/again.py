@@ -17,6 +17,7 @@ before, instead of starting from nothing. Silent when nothing matches that well.
 Limits: words, not meaning: a request phrased in other words is missed, and one that shares many words but asks
 another thing is shown (the session is told to check it fits). An earlier answer can be out of date; it is told as
 what was said then, with its date. Past sessions are read once each and kept by size and time.
+What is quoted goes through scrub.py first: <private> blocks and secrets do not reach the new session or the cache.
 nearest: budget.price (the same matching, for a cost); memory.recipes (a recipe a session wrote); delta: here it is
 the earlier session's own last answer and files, read from the transcript, written by no one.
 Cost every session: no tokens unless an earlier session matches, then at most about 2 x CUT characters, once.
@@ -49,6 +50,12 @@ HOME = _home()
 EDITS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
 
+def clean(text: str) -> str:
+    """scrub.py's clean, loaded only when something is about to be quoted: later prompts do not pay for it."""
+    import scrub
+    return scrub.clean(text)
+
+
 def outcome(path: Path) -> dict:
     """What an earlier session left: its first prompt, its first time, the files it wrote, its last answer."""
     seen = {"prompt": price_tag.first_prompt(path), "date": "", "files": [], "answer": ""}
@@ -76,6 +83,7 @@ def outcome(path: Path) -> dict:
                             seen["files"].append(name)
     except OSError:
         pass
+    seen.update({key: clean(seen[key]) for key in ("prompt", "answer")})      # before any cut, and before the cache
     return seen
 
 
@@ -117,8 +125,9 @@ def told_as(hits: list[dict]) -> str:
     blocks = []
     for seen in hits:
         files = ", ".join(seen["files"][-6:]) or "none"
-        answer = seen["answer"] if len(seen["answer"]) <= CUT else seen["answer"][:CUT].rstrip() + " …(cut)"
-        blocks.append(f"session {seen['session']} ({seen['date'] or 'no date'}), asked: {' '.join(seen['prompt'].split())[:160]}\n"
+        prompt, answer = clean(seen["prompt"]), clean(seen["answer"])          # again: a cache may predate the scrub
+        answer = answer if len(answer) <= CUT else answer[:CUT].rstrip() + " …(cut)"
+        blocks.append(f"session {seen['session']} ({seen['date'] or 'no date'}), asked: {' '.join(prompt.split())[:160]}\n"
                       f"  files it edited: {files}\n  its last answer: {answer}")
     return ("[recall.again: an earlier session here was asked much the same. What it left, as it was then:\n"
             + "\n".join(blocks)
@@ -140,7 +149,11 @@ def reply(told: dict, home: Path = HOME) -> str:
         pass
     flag.parent.mkdir(parents=True, exist_ok=True)
     flag.write_text("", encoding="utf-8")
-    hits = alike(str(told.get("prompt") or ""), earlier(transcript.parent, transcript.stem, home))
+    try:
+        import scrub  # noqa: F401
+    except ImportError:      # without it nothing is quoted: an old answer may hold a key
+        return ""
+    hits = alike(clean(str(told.get("prompt") or "")), earlier(transcript.parent, transcript.stem, home))
     return told_as(hits) if hits else ""
 
 
@@ -173,6 +186,17 @@ def selftest() -> int:
     bad += ["a loose match was answered"] * bool(ask("rotate the tyres on the staging car", "now3"))
     long = ask("summarise every changelog entry since march for the release notes draft", "now4")
     bad += ["a long answer was not cut"] * ("…(cut)" not in long or len(long) > CUT + 800)
+    key, pw = "ghp_" + "q7Rk2ZtB9wLxC4mN" + "8vYpD1sHf5JgT3aE6uKo", "Vq8mZ2" + "rT5wLx"
+    asked = "reconnect the billing importer to the production database again"
+    session("leaky", f"{asked} <private>for ACME</private>", f"Used postgres://admin:{pw}@db.internal/billing "
+            f"<private>client fee 40k</private> " + "x " * ((CUT - 130) // 2) + key)          # the key lies across the cut
+    told = ask(asked, "now5")
+    kept = "".join(p.read_text(encoding="utf-8") for p in (root / "state").glob("*.json"))
+    bad += ["the earlier answer was not handed over"] * ("db.internal/billing" not in told)
+    for what, text in (("the session", told), ("the cache", kept),
+                       ("the session, from a cache written before",
+                        told_as([{"session": "s", "date": "", "files": [], "prompt": asked, "answer": f"{key} <private>ACME</private>"}]))):
+        bad += [f"a password, key or private text reached {what}"] * any(x in text for x in (pw, key[:12], "ACME", "40k"))
     bad += ["the session's own transcript was counted"] * any(s["session"] == "old" for s in earlier(folder, "old", root / "state"))
     import os
     cached = list((root / "state").glob("*.json"))

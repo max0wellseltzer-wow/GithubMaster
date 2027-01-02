@@ -166,7 +166,7 @@ def prompt(parts: dict, new: set) -> str:
             break
         listed.append(row)
         used += len(row)
-    shown = "\n".join(f"### {rel}{' (new file)' if rel in new else ''}\n{part}" for rel, part in parts.items())
+    shown = "\n".join(f"### {rel}{' (new file)' if rel in new else ''}\n{part[:DIFF_CHARS + 100]}" for rel, part in parts.items())
     return "EXISTING FILES\n" + "\n".join(listed) + "\n\nTHE CHANGE\n" + shown
 
 
@@ -176,13 +176,29 @@ def ask(text: str, system: str = SYSTEM) -> str | None:
     return kit.ask(text, system=system, model=MODEL, timeout=150)
 
 
+def unread_head(rel: str, part: str, seen: set) -> str:
+    """The stretch of a change too long for one call: whole lines from the first unread one, under their @@ line, saying
+    how many are left for a later call. Only these lines are marked as read."""
+    lines = part.splitlines(keepends=True)
+    first = next(at for at, line in enumerate(lines) if marks(rel, line) - seen)
+    head = next((line for line in reversed(lines[:first]) if line.startswith("@@")), "")
+    taken, used = [lines[first]], len(head) + len(lines[first])      # one line at least; prompt() trims a giant one
+    for line in lines[first + 1:]:
+        used += len(line)
+        if used > DIFF_CHARS:
+            break
+        taken.append(line)
+    left = len(lines) - first - len(taken)
+    return head + "".join(taken) + (f"({left} more of this file's lines are not in this call)\n" if left else "")
+
+
 def pending(parts: dict, seen: set) -> dict:
     """What the next call sends: the files with unread lines, as many as fit."""
     out, room = {}, DIFF_CHARS
     unread = {rel: len(marks(rel, part) - seen) for rel, part in parts.items()}
     for rel in sorted((rel for rel in parts if unread[rel]), key=lambda rel: (-unread[rel], rel)):
         if not out or len(parts[rel]) <= room:
-            out[rel] = parts[rel][:DIFF_CHARS]
+            out[rel] = parts[rel] if len(parts[rel]) <= DIFF_CHARS else unread_head(rel, parts[rel], seen)
             room -= len(out[rel])
     return out
 
@@ -209,7 +225,7 @@ def review(number: str = "", repo: str = "{owner}/{repo}", show: bool = False) -
         answer = ask(text)
         if answer is None or not READABLE.search(answer):    # no verdict is no review: these lines are asked about again
             break
-        sent = {m for rel in batch for m in marks(rel, parts[rel])} - seen
+        sent = {m for rel in batch for m in marks(rel, batch[rel])} - seen
         seen |= sent
         kept += sorted(sent)
         for line in answer.splitlines():
@@ -323,6 +339,21 @@ def selftest() -> int:
         with contextlib.redirect_stdout(io.StringIO()) as shown:
             code = by_hand([])
         cases.append(("by hand, nothing new", (code, shown.getvalue()), (0, "nothing to say\n")))
+        # 2026-01 a file's change longer than one call was cut inside a line, and the part never sent was marked reviewed
+        global DIFF_CHARS
+        long, DIFF_CHARS, whole = DIFF_CHARS, 1000, "".join(f"+row_{i:03} = {i}\n" for i in range(150))
+        (root / ".git" / VERDICTS).write_text("[]", encoding="utf-8")
+        (root / "src/long.py").write_text(whole.replace("+", ""), encoding="utf-8")
+        for rel in ("quote_cache", "more", "test_more", "branched"):
+            (root / f"src/{rel}.py").unlink()
+        git(*who, "commit", "-qam", "tidy")
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        del calls[:]
+        run("FINE")
+        sent = [re.findall(r"^\+(row_.*)$", text, re.M) for text in calls]
+        DIFF_CHARS = long
+        cases += [("a long change goes on where the last call stopped", [row for rows in sent for row in rows], [row[1:] for row in whole.splitlines()]),
+                  ("and the call says there is more", "more of this file's lines" in calls[0], True)]
         problems = [f"{label}: wanted {want}, got {got}" for label, got, want in cases if got != want]
     ask, kit.gh = real, kept_gh
     for line in problems:

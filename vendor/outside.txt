@@ -29,6 +29,10 @@ program node | the page and flow tests skip their run in a browser engine; only 
 program npm | only build_page.py, to fetch Pyodide; `--pyodide FOLDER` does without it
 program semgrep | that skill's merge test fails and names the install command
 program code | the workbench opens files another way
+program goose | gate.recipe still writes and checks the recipe; only its `run` needs goose and says so
+program markitdown | seam.scan says NOT READ for a pdf or epub; docx, xlsx, pptx and text are read without it
+program nvidia-smi | run.weigh takes the machine to have no graphics card (or finds /dev/nvidia0) and counts its memory
+program rocm-smi | as nvidia-smi
 program strace | provenGHM keeps no memory of passed tests, so each runs again
 program cc | the hook helper runs as Python
 program clang | as cc

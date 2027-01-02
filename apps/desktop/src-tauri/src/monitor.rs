@@ -15,16 +15,17 @@ use serde_json::Value;
 use tauri::AppHandle;
 use tauri_plugin_notification::NotificationExt;
 
-use crate::cli::{call_ghm_api, run_ghm_action};
+use crate::cli::{call_ghm_api, run_ghm_action, run_ghm_within, LONG_LIMIT};
 use crate::settings::{load_app_settings, AppSettings};
 use crate::tray::refresh_tray;
 
 /// The files of a workspace whose change means its health may have changed.
-const WATCHED_FILES: [&str; 4] = [
+const WATCHED_FILES: [&str; 5] = [
     ".claude/settings.json",
     ".claude/settings.local.json",
     "CLAUDE.md",
     "config/stack.txt",
+    ".claude/preset.txt",
 ];
 
 /// A file change waits this long, so a save that writes twice is one check.
@@ -137,6 +138,7 @@ fn session_tokens(config_dir: &std::path::Path, path: &str) -> Result<Vec<(Strin
 }
 
 /// The `sessions` list of `ghm api usage` as (session id, tokens). Items without an id or a number are skipped.
+/// `fresh` (tokens that are not cache reads) is taken where the CLI gives it: reads alone pass any limit.
 fn parse_sessions(value: &Value) -> Vec<(String, u64)> {
     value
         .get("sessions")
@@ -146,12 +148,28 @@ fn parse_sessions(value: &Value) -> Vec<(String, u64)> {
                 .iter()
                 .filter_map(|s| {
                     let id = s.get("session")?.as_str()?.to_string();
-                    let tokens = s.get("tokens").and_then(Value::as_f64)? as u64;
+                    let tokens = s.get("fresh").or_else(|| s.get("tokens")).and_then(Value::as_f64)? as u64;
                     Some((id, tokens))
                 })
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// The sessions of one workspace to tell about: those over the limit and not told yet. The first look at a
+/// workspace only notes them: what was over before the app started is history, and each restart told it all again.
+fn over_limit(
+    seen: &mut HashSet<String>,
+    looked: &mut HashSet<String>,
+    ws: &str,
+    sessions: Vec<(String, u64)>,
+    limit: u64,
+) -> Vec<(String, u64)> {
+    let first = looked.insert(ws.to_string());
+    sessions
+        .into_iter()
+        .filter(|(id, tokens)| *tokens > limit && seen.insert(format!("{ws}|{id}")) && !first)
+        .collect()
 }
 
 /// Starts the monitor thread and returns the sender that reaches it.
@@ -170,6 +188,7 @@ pub fn start_monitor(app: AppHandle, config_dir: PathBuf) -> Sender<MonitorMsg> 
         current: Vec::new(),
         healthy_before: HashMap::new(),
         seen_sessions: HashSet::new(),
+        looked_at: HashSet::new(),
         file_owner: HashMap::new(),
         watcher,
         watched_dirs: HashSet::new(),
@@ -189,6 +208,8 @@ struct Monitor {
     healthy_before: HashMap<String, bool>,
     /// "path|session" keys already notified for the token limit.
     seen_sessions: HashSet<String>,
+    /// Workspaces whose sessions were looked at once since the app started.
+    looked_at: HashSet<String>,
     /// Watched file -> the workspace it belongs to.
     file_owner: HashMap<PathBuf, String>,
     watcher: Option<RecommendedWatcher>,
@@ -349,20 +370,16 @@ impl Monitor {
                     continue;
                 }
             };
-            for (id, tokens) in sessions {
-                if tokens <= settings.token_alert {
-                    continue;
-                }
-                if self.seen_sessions.insert(format!("{}|{}", ws.path, id)) {
-                    notify(
-                        &self.app,
-                        "Session over the token limit",
-                        &format!(
-                            "{}, session {}: {} tokens (limit {}).",
-                            ws.name, id, tokens, settings.token_alert
-                        ),
-                    );
-                }
+            let over = over_limit(&mut self.seen_sessions, &mut self.looked_at, &ws.path, sessions, settings.token_alert);
+            for (id, tokens) in over {
+                notify(
+                    &self.app,
+                    "Session over the token limit",
+                    &format!(
+                        "{}, session {}: {} tokens (limit {}).",
+                        ws.name, id, tokens, settings.token_alert
+                    ),
+                );
             }
         }
     }
@@ -405,7 +422,7 @@ impl Monitor {
         let dir = self.config_dir.clone();
         std::thread::spawn(move || {
             let args = vec!["run".to_string(), "bench".to_string()];
-            let body = match run_ghm_action(&dir, &args) {
+            let body = match run_ghm_within(&dir, &args, LONG_LIMIT) {
                 Ok(r) if r.code == 0 => "Nightly bench finished.".to_string(),
                 Ok(r) => format!("Nightly bench failed (exit {}): {}", r.code, clip(&r.output, 300)),
                 Err(e) => format!("Nightly bench could not run: {}", clip(&e, 300)),
@@ -466,6 +483,18 @@ mod tests {
         assert_eq!(paths, ["/w/a", "/w/b"]);
         assert!(parse_workspaces(&json!({})).is_empty());
         assert!(parse_workspaces(&json!({"workspaces": "none"})).is_empty());
+    }
+
+    #[test]
+    fn a_restart_does_not_tell_old_sessions_again() {
+        let (mut seen, mut looked) = (HashSet::new(), HashSet::new());
+        let old = vec![("s1".to_string(), 3_000_000u64)];
+        assert!(over_limit(&mut seen, &mut looked, "w", old.clone(), 2_000_000).is_empty());
+        let both = vec![old[0].clone(), ("s2".to_string(), 2_500_000), ("s3".to_string(), 10)];
+        assert_eq!(over_limit(&mut seen, &mut looked, "w", both.clone(), 2_000_000), vec![("s2".to_string(), 2_500_000)]);
+        assert!(over_limit(&mut seen, &mut looked, "w", both, 2_000_000).is_empty());
+        let fresh = parse_sessions(&json!({"sessions": [{"session": "a", "tokens": 9000000, "fresh": 1000}]}));
+        assert_eq!(fresh, vec![("a".to_string(), 1000)]);
     }
 
     #[test]

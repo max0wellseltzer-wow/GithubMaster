@@ -31,6 +31,9 @@ WIDTH = 140
 ASK_MAX = re.compile(r"\b(?:ask(?:ed|ing|s)?|need(?:s|ed)?|waiting on|wait(?:s|ing)? for|until) Max\b"
                      r"|\bMax(?:'s)? (?:to |must |should |needs to )?(?:confirm|decide|approve|answer|choose)s?\b"
                      r"|\bif Max agrees\b|\bMax's (?:call|decision|go-ahead|answer)\b", re.I)
+# Where a sentence ends: not after an abbreviation, not before a lower-case word (after Kokoro's splitter, Apache-2.0).
+SENTENCE = re.compile(r"(?<=[.!?])(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bvs\.)(?<!\bcf\.)(?<!\bMr\.)(?<!\bMrs\.)(?<!\bMs\.)(?<!\bDr\.)"
+                      r"\s+(?![a-z])|\n")
 STOP = {"a", "an", "the", "to", "of", "and", "or", "in", "on", "for", "it", "is", "be", "he", "him", "when", "once",
         "unless", "max", "s", "ghm"}
 
@@ -110,7 +113,7 @@ def max_line(post: str) -> str:
     m = re.search(r"^[ \t]*\**NEEDS\**[ \t]*:(.*)$", post, re.I | re.M)
     if m:
         return m.group(0).strip() if re.search(r"\bmax\b", m.group(1), re.I) else ""
-    for sentence in re.split(r"(?<=[.!?])\s+|\n", post):
+    for sentence in SENTENCE.split(post):
         if ASK_MAX.search(sentence):
             return sentence.strip()
     return ""
@@ -296,6 +299,10 @@ def selftest() -> int:
     posts = split_posts(board)
     check(len(posts) == 2 and [bool(max_line(p)) for p in posts] == [True, False],
           "GHM board prose: 'asked Max to confirm' is surfaced; an attribution 'Max, 2026-12-18' is not")
+    check(max_line("I talked to Mr. Smith and asked Max to decide i.e. the port. Then I left.")
+          == "I talked to Mr. Smith and asked Max to decide i.e. the port.", "an abbreviation does not end the sentence that asks Max")
+    check(max_line("v2 is out. We ship, e.g. asked Max for the keys.") == "We ship, e.g. asked Max for the keys."
+          and max_line("Plan B. Max to confirm it.") == "Max to confirm it.", "a real full stop still does")
     check(header_problems("FROM: pc\nTO: all\nTOPIC: x\nNEEDS: none") == [] and
           header_problems("FROM: pc\nTO: \nTOPIC: C4 done\nNEEDS: nothing") == ["TO"] and
           header_problems("FROM: pc\nTOPIC: x\nNEEDS:") == ["TO", "NEEDS"], "header check names missing and empty keys")

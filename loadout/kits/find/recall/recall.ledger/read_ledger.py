@@ -37,7 +37,15 @@ HERE = Path(__file__).resolve()
 sys.path[:0] = [str(HERE.parent)]
 if not (HERE.parent / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folder, after the standard library
     sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
-import hookkit as kit  # noqa: E402
+
+
+def hk():
+    """kits/hookkit.py, read only once there is something to write: compiling it costs more than this whole hook, which
+    runs after every Read, Edit and shell command, and most commands read no file."""
+    import hookkit
+    return hookkit
+
+
 ROOT = next((p for p in HERE.parents if (p / ".claude").is_dir()), HERE.parent)
 _SESSION = os.environ.get("CLAUDE_PROJECT_DIR")   # run from a plugin, this file is in none of the session's folders:
 if _SESSION and Path(_SESSION).is_dir() and Path(_SESSION).resolve() not in (ROOT, *HERE.parents):
@@ -49,11 +57,79 @@ MARK = "#forgot"    # a line the ledger gets at each compaction, /clear or resum
 LEDGERS = ".claude/ledger/"
 
 
-SHELL_READ = re.compile(r"(?:^|[;&|]\s*)(?:cat|nl|head(?:\s+-n?\s*\d+)?|tail(?:\s+-n?\s*\d+)?|sed\s+-n\s+'?\"?(\d+),(\d+)p'?\"?)\s+([^\s;&|<>]+)")
+OPERATOR = "();<>|&\n"
+
+
+def read_part(words: list) -> tuple:
+    """(what was read, the files) for one simple command, or ("", []) when it is not a read."""
+    name, rest = words[0], words[1:]
+    if name in ("cat", "nl"):
+        return "read whole", [w for w in rest if not w.startswith("-")]
+    if name in ("head", "tail"):
+        lines, files, left = "10", [], iter(rest)
+        for word in left:
+            if word in ("-n", "--lines"):
+                lines = next(left, "")
+            elif word in ("-c", "--bytes"):
+                next(left, "")
+                lines = ""
+            elif word.startswith("-"):
+                lines = word[2:] if word.startswith("-n") else word[1:] if word[1:].isdigit() else ""
+            else:
+                files.append(word)
+        return ("read the end" if name == "tail" else f"read 1-{lines}" if lines.isdigit() else "read part"), files
+    if name == "sed" and rest[:1] == ["-n"] and len(rest) > 2:
+        span = re.fullmatch(r"(\d+),(\d+)p", rest[1])
+        if span:
+            return f"read {span[1]}-{span[2]}", rest[2:]
+    return "", []
+
+
+def shell_reads(command: str, windows: bool = False) -> list:
+    """(path, what) for the files a command line printed into the context: quoted text is one word (a `|cat x` inside
+    a pattern is no command), a `cd` before a read is part of its path, and output sent on to a file or a pipe is not
+    counted. A line that cannot be split, a heredoc's body and a name with `*` or `$` in it give nothing."""
+    import posixpath
+    import shlex
+    if len(command) > 20_000:
+        return []
+    lex = shlex.shlex(command, posix=True, punctuation_chars=OPERATOR)
+    lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
+    if windows:
+        lex.escape = ""                              # PowerShell: a backslash is part of the path
+    found, words, folder, hidden = [], [], "", False
+    try:
+        tokens = iter(lex)
+        for token in [*tokens, "\n"]:
+            if token and set(token) <= set(OPERATOR):
+                if "<<" in token:
+                    break                            # what follows is the heredoc's text, not commands
+                if ">" in token:
+                    if words[-1:] == ["2"]:
+                        words.append("2>")           # only stderr goes elsewhere: still read
+                    else:
+                        hidden = True
+                        words.append(">")
+                    continue
+                for mark in (">", "2>"):             # the redirect and its target are no files read
+                    while mark in words:
+                        at = words.index(mark)
+                        del words[at - (mark == "2>"):at + 2]
+                if words[:1] == ["cd"]:
+                    folder = posixpath.join(folder, words[1]) if len(words) == 2 and words[1] != "-" else folder
+                elif words and not hidden and token not in ("|", "|&"):
+                    what, files = read_part(words)
+                    found += [(posixpath.join(folder, f), what) for f in files if f and not set(f) & set("*?$`{")]
+                words, hidden = [], False
+            else:
+                words.append(token)
+    except ValueError:                               # a quote left open: keep what was read before it
+        pass
+    return found
 
 
 def entries(event: dict) -> list[tuple[str, str]]:
-    """(path, what) for one tool call: what is `read a-b`, `read whole` or `edited`."""
+    """(path, what) for one tool call: what is `read a-b`, `read whole`, `read part`, `read the end` or `edited`."""
     tool, given = event.get("tool_name"), event.get("tool_input")
     given = given if isinstance(given, dict) else {}
     if tool == "Read" and given.get("file_path"):
@@ -62,7 +138,7 @@ def entries(event: dict) -> list[tuple[str, str]]:
     if tool in ("Edit", "Write", "MultiEdit") and given.get("file_path"):
         return [(given["file_path"], "edited")]
     if tool in ("Bash", "PowerShell"):
-        return [(path, f"read {a}-{b}" if a else "read whole") for a, b, path in SHELL_READ.findall(str(given.get("command", "")))]
+        return shell_reads(str(given.get("command", "")), tool == "PowerShell")
     return []
 
 
@@ -71,12 +147,12 @@ def ledger(root: Path, session: str) -> Path:
 
 
 def record(root: Path, event: dict) -> int:
-    found = [(path, what) for path, what in entries(event) if kit.one_line(path) and "\t" not in path]  # a path with a break
+    found = [(path, what) for path, what in entries(event) if hk().one_line(path) and "\t" not in path]  # a path with a break
     # or a tab would be read back as two records or two fields: "x\u2028#forgot" forges a mark that hides earlier edits
     if found:
         target = ledger(root, event.get("session_id", ""))
         if not target.parent.is_dir():
-            kit.exclude(root, LEDGERS)
+            hk().exclude(root, LEDGERS)
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.exists():                      # a new session: ledgers of sessions untouched for KEPT_DAYS go (one file per session, forever)
             import time
@@ -173,7 +249,7 @@ def selftest() -> int:
         for want in ("a.py: read 10-29, edited (after the reads)", "b.py: read 5-9", "c.md: read whole"):
             bad += [f"recall lacks {want!r}"] * (want not in said)
         bad += ["another session's ledger was given back"] * (recall(root, "s2") != "")
-        for cut in kit.BREAKS + ("\t",):            # a path that would read back as two records (a forged #forgot mark) or fields
+        for cut in hk().BREAKS + ("\t",):            # a path that would read back as two records (a forged #forgot mark) or fields
             record(root, {"tool_name": "Edit", "tool_input": {"file_path": f"x{cut}#forgot"}, "session_id": "s1"})
             record(root, {"tool_name": "Edit", "tool_input": {"file_path": f"y{cut}z.py"}, "session_id": "s1"})
         bad += [f"a path with a break or tab was written: {recall_edits(root, 's1')!r}"] * ("a.py" not in recall_edits(root, "s1") or "z.py" in recall(root, "s1"))
@@ -191,6 +267,20 @@ def selftest() -> int:
         record(root, {"tool_name": "Write", "tool_input": {"file_path": "d.py"}, "session_id": "s1"})
         bad += ["--edits missed an edit after the mark"] * ("d.py" not in recall_edits(root, "s1"))
         bad += ["the mark broke the full recall"] * ("#forgot" in recall(root, "s1") or "a.py" not in recall(root, "s1"))
+    for command, want in (
+            ("cat a.py b.py", [("a.py", "read whole"), ("b.py", "read whole")]),
+            ("head -c 100 bin.dat", [("bin.dat", "read part")]),
+            ("head -n 20 h.py; head h.py; tail -n 5 t.py", [("h.py", "read 1-20"), ("h.py", "read 1-10"), ("t.py", "read the end")]),
+            ('grep -n "x|cat y.py" f.py', []),
+            ("cd sub && cat c.py", [("sub/c.py", "read whole")]),
+            ("cat a.py > copy.py; cat b.py | wc -l; cat *.md $F", []),
+            ("cat e.py 2>/dev/null", [("e.py", "read whole")]),
+            ("cat > new.py <<'EOF'\ncat inside.py\nEOF", []),
+            ("echo 'unclosed\ncat z.py", [])):
+        got = entries({"tool_name": "Bash", "tool_input": {"command": command}})
+        bad += [f"{command!r} was read as {got}"] * (got != want)
+    got = entries({"tool_name": "PowerShell", "tool_input": {"command": "cat src\\x.py"}})
+    bad += [f"a Windows path was read as {got}"] * (got != [("src\\x.py", "read whole")])
     with tempfile.TemporaryDirectory() as tmp:
         clone = Path(tmp)
         subprocess.run(["git", "init", "-q", str(clone)], capture_output=True)

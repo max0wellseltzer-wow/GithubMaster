@@ -3,11 +3,12 @@
     python <GithubMaster>/loadout/kits/find/recall/recall.again/install.py <repo>
     python install.py --selftest
 
-Copies again.py, budget.price's price_tag.py (the prompt matching it imports) and budget.window's usage_window.py
-(which price_tag.py imports) to .claude/hooks/, and adds one UserPromptSubmit hook. Only again.py is hooked: the
-other two are copied as code, and add no hook of their own. It speaks at most once a session, only when an earlier
-session's first prompt shares most of its words. Stacks on anything, budget.price included (the same files, copied
-once). Safe to run again.
+Copies again.py, budget.price's price_tag.py (the prompt matching it imports), budget.window's usage_window.py (which
+price_tag.py imports), scrub.py (which cuts private text and secrets from what is quoted) and what scrub.py needs,
+secrets.write's secrets_write.py and kits/hookkit.py, to .claude/hooks/, and adds one UserPromptSubmit hook. Only
+again.py is hooked: the others are copied as code, and add no hook of their own. It speaks at most once a session, only
+when an earlier session's first prompt shares most of its words. Stacks on anything, budget.price included (the same
+files, copied once). Safe to run again.
 """
 
 import sys
@@ -26,6 +27,9 @@ def install(repo: Path) -> None:
     settings_merge.place(HERE, repo, "again.py")
     settings_merge.place(BUDGET / "budget.price", repo, "price_tag.py")
     settings_merge.place(BUDGET / "budget.window", repo, "usage_window.py")
+    settings_merge.place(HERE, repo, "scrub.py")
+    settings_merge.place(LOADOUT / "guards" / "secrets" / "secrets.write", repo, "secrets_write.py")
+    settings_merge.place(LOADOUT / "kits", repo, "hookkit.py")
     settings_merge.merge(Path(repo).resolve(), {
         "UserPromptSubmit": [{"hooks": [{"type": "command", "command": HOOK}]}],
     })
@@ -36,7 +40,7 @@ def selftest() -> int:
     import tempfile
 
     kits = settings_merge.LOADOUT / "kits"
-    expect = ['again.py', 'price_tag.py', 'usage_window.py']
+    expect = ['again.py', 'hookkit.py', 'price_tag.py', 'scrub.py', 'secrets_write.py', 'usage_window.py']
     events = {'UserPromptSubmit': 'again.py'}
     with tempfile.TemporaryDirectory() as t:
         repo = Path(t)
@@ -44,7 +48,7 @@ def selftest() -> int:
         hooks = repo / ".claude" / "hooks"
         assert sorted(x.name for x in hooks.iterdir()) == sorted(expect), sorted(x.name for x in hooks.iterdir())
         for name in expect:                      # each copy is the piece's own file, byte for byte
-            src = (kits if name == "hookkit.py" else HERE if (HERE / name).is_file() else next(kits.rglob(name)).parent) / name
+            src = (kits if name == "hookkit.py" else HERE if (HERE / name).is_file() else next(LOADOUT.rglob(name)).parent) / name
             assert (hooks / name).read_bytes() == src.read_bytes(), name
         settings = repo / ".claude" / "settings.json"
         if events:

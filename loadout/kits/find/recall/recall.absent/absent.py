@@ -10,7 +10,8 @@ the same thing, searches again, and each empty answer is a turn read back on eve
 each search that found nothing: a Glob or a Grep with no file and no line (the tool and its pattern, path, glob and
 type), and a Read of a file that does not exist (PostToolUseFailure). The same search finding something later, or the
 missing file appearing, takes it off; so does the tree changing between sessions: at start a Glob is matched again
-against the file list and a Grep against the files changed since it (300 at most). At SessionStart (startup, clear,
+against the file list and a Grep against the files changed since it; a Grep with more than 300 of those, or one over
+1 MB, is dropped, since what was not read is not proven absent. At SessionStart (startup, clear,
 compact) the session is given the newest SHOWN of them, each with its date, in one block, as a lead: what was absent
 then may exist now, and one search shows it. An absence older than DAYS days is dropped. Silent when there is none.
 A search paged with `offset` is no miss: past its last match it is empty too. Kept in .claude/absent.jsonl in the
@@ -30,7 +31,8 @@ from pathlib import Path
 
 SHOWN = 12
 DAYS = 30
-KEYS = ("pattern", "path", "glob", "type", "file_path")
+OPENED, READ = 300, 1_000_000      # the most files one re-check opens, and the most bytes of each
+KEYS = ("pattern", "path", "glob", "type", "file_path", "-i")
 
 
 def store(told: dict, root: Path | None) -> Path:
@@ -39,9 +41,18 @@ def store(told: dict, root: Path | None) -> Path:
 
 def load(path: Path) -> list[dict]:
     try:
-        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    except (OSError, ValueError):
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
         return []
+    rows = []
+    for line in lines:                                       # one torn line loses itself, not the store
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("tool"):
+            rows.append(row)
+    return rows
 
 
 def hide(path: Path) -> None:
@@ -94,6 +105,15 @@ def tree_files(root: Path) -> list[tuple[str, float]]:
     return found
 
 
+def braces(pattern: str) -> list[str]:
+    """`*.{ts,tsx}` as the two patterns the Glob tool reads it as; fnmatch knows no braces."""
+    import re
+    found = re.search(r"\{([^{}]*,[^{}]*)\}", pattern)
+    if not found or pattern.count("{") > 6:
+        return [pattern]
+    return [each for part in found[1].split(",") for each in braces(pattern[:found.start()] + part + pattern[found.end():])]
+
+
 def still_absent(row: dict, root: Path, files: list[tuple[str, float]]) -> bool:
     """False when the tree now holds what the search missed: a Glob's file, or a Grep's text in a file changed since."""
     import fnmatch
@@ -108,21 +128,26 @@ def still_absent(row: dict, root: Path, files: list[tuple[str, float]]) -> bool:
     inside = [(rel, when) for rel, when in files if not under or rel == under or rel.startswith(under + "/")]
     if row["tool"] == "Glob":
         tail = [rel[len(under) + 1:] if under else rel for rel, _ in inside]
-        loose = pattern[3:] if pattern.startswith("**/") else None
-        return not any(fnmatch.fnmatch(rel, pattern) or (loose and fnmatch.fnmatch(rel, loose)) for rel in tail)
+        wanted = [form for each in braces(pattern) for form in (each, each[3:] if each.startswith("**/") else each)]
+        return not any(fnmatch.fnmatch(rel, form) for rel in tail for form in wanted)
     if row["tool"] != "Grep":
         return True
     since = row.get("at") or time.mktime(time.strptime(row.get("date", "1970-01-01"), "%Y-%m-%d"))
+    flags = re.IGNORECASE if row.get("-i") else 0
     try:
-        rx = re.compile(pattern)
+        rx = re.compile(pattern, flags)
     except re.error:
-        rx = re.compile(re.escape(pattern))
-    only = row.get("glob")
+        rx = re.compile(re.escape(pattern), flags)
+    only = braces(str(row["glob"])) if row.get("glob") else []
     changed = [rel for rel, when in inside if when >= since - 2
-               and (not only or fnmatch.fnmatch(rel.rsplit("/", 1)[-1], only) or fnmatch.fnmatch(rel, only))]
-    for rel in changed[:300]:                    # bounded: an old store after a fresh clone reads 300 at most
+               and (not only or any(fnmatch.fnmatch(rel.rsplit("/", 1)[-1], each) or fnmatch.fnmatch(rel, each) for each in only))]
+    if len(changed) > OPENED:                    # bounded work, and what was not read is not proven absent: drop the row
+        return False
+    for rel in changed:
         try:
-            if rx.search((root / rel).read_bytes()[:1_000_000].decode("utf-8", "replace")):
+            with open(root / rel, "rb") as handle:
+                head = handle.read(READ + 1)
+            if len(head) > READ or rx.search(head.decode("utf-8", "replace")):
                 return False
         except OSError:
             pass
@@ -202,6 +227,15 @@ def selftest() -> int:
     bad += ["a Grep still absent was dropped"] * ("never_here" not in start())
     search("Grep", "def paged", {"mode": "content", "content": "", "numFiles": 0}, path="src", offset=5000)
     bad += ["a Grep paged past its last match was told as finding nothing"] * ("def paged" in start())
+    # past the bytes it reads, or the files it opens, nothing is proven absent
+    search("Grep", "def far_down", {"mode": "content", "content": "", "numFiles": 0}, path="src")
+    (root / "src" / "long.py").write_text("#\n" * 600_000 + "def far_down():\n    pass\n", encoding="utf-8")
+    bad += ["a match past the first MB was still told as absent"] * ("far_down" in start())
+    search("Grep", "def in_the_crowd", {"mode": "content", "content": "", "numFiles": 0}, path="many")
+    (root / "many").mkdir()
+    for n in range(301):
+        (root / "many" / f"m{n:03}.py").write_text("x = 1\n", encoding="utf-8")
+    bad += ["more changed files than it opens were told as holding nothing"] * ("in_the_crowd" in start())
     import subprocess
     kept = Path(tempfile.mkdtemp())
     subprocess.run(["git", "init", "-q", "--template=", str(kept)], capture_output=True)
@@ -210,6 +244,20 @@ def selftest() -> int:
     dirty = subprocess.run(["git", "-C", str(kept), "status", "--porcelain", "-uall"], capture_output=True, text=True).stdout
     bad += [f"its own store dirtied the work tree: {dirty!r}"] * bool(dirty or not (kept / ".claude" / "absent.jsonl").is_file())
     bad += ["an absence past DAYS was still told"] * bool(start(time.time() + (DAYS + 2) * 86400))
+    odd = Path(tempfile.mkdtemp())
+    reply({"hook_event_name": "PostToolUse", "tool_name": "Glob", "tool_input": {"pattern": "**/*.{ts,tsx}"}, "tool_response": {"filenames": [], "numFiles": 0}}, odd)
+    reply({"hook_event_name": "PostToolUse", "tool_name": "Grep", "tool_input": {"pattern": "loadconfig", "-i": True}, "tool_response": {"filenames": [], "numFiles": 0}}, odd)
+    (odd / "app.ts").write_text("function loadConfig() {}\n", encoding="utf-8")
+    later = reply({"hook_event_name": "SessionStart", "source": "startup"}, odd)
+    bad += ["a {a,b} Glob whose file now exists was still told"] * ("{ts,tsx}" in later)
+    bad += ["a -i Grep whose text is now written in another case was still told"] * ("loadconfig" in later)
+    reply({"hook_event_name": "PostToolUse", "tool_name": "Grep", "tool_input": {"pattern": "loadConfig", "glob": "*.{ts,tsx}"}, "tool_response": {"filenames": [], "numFiles": 0}}, odd)
+    os.utime(odd / "app.ts", (time.time() + 60,) * 2)
+    bad += ["a Grep limited by a {a,b} glob was never re-checked"] * ("loadConfig" in reply({"hook_event_name": "SessionStart", "source": "startup"}, odd))
+    torn = odd / ".claude" / "absent.jsonl"
+    save(torn, [{"tool": "Glob", "pattern": "kept.md", "date": time.strftime("%Y-%m-%d")}])
+    torn.write_text(torn.read_text(encoding="utf-8") + '{"tool": "Gl\n[1]\n', encoding="utf-8")
+    bad += ["one torn line lost every row"] * ([row.get("pattern") for row in load(torn)] != ["kept.md"])
     for item in bad:
         print("  " + item)
     print("RECALL ABSENT FAILED" if bad else "RECALL ABSENT OK")

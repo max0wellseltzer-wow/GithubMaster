@@ -24,6 +24,7 @@ Glue serves reflexes, but it is not one: put it here and this folder means "ever
 | `route/route.hands` | the simple jobs a session does in many turns, each one command done by code: replace, move (with its imports and links), bump, tidy, tables, JSON values, data files, what changed, a commit message. A person types `do: replace old new src` (no model request); a session runs `python .claude/hooks/route_hands.py replace old new src` once; anywhere, `ghm hands ...`. It writes, so it checks first, writes all or nothing, and `undo` takes it back. `do: list` shows every chore. |
 | `moments/moments.base` | 46 plain questions with a tool's own output (`which files keep changing?`), and wakes 82 other pieces at their moment; one hook an event, 0 bytes at start. Table: `rows.jsonl` beside it |
 | `wound/wound.wake` | nothing, until a session shows a failure one of 15 sleeping pieces stops (`wound_signs.py`); then that piece wakes in that project alone, and a coin says over the next sessions whether it helps. Comes with `moments.base` |
+| `borrow/borrow.tools` | nothing by itself: `ghm borrow JOB INPUT` does a job with one of 52 outside tools that can run on this computer, and the next one when it fails |
 
 Install one: `python loadout/kits/reflex/route/<piece>/install.py <repo>`.
 

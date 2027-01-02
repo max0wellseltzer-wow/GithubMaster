@@ -90,7 +90,7 @@ def plain(text: str, box: dict) -> str:
         forms = {str(path), str(path.resolve()), path.as_posix(), path.resolve().as_posix()}
         for form in sorted(forms | {f.replace("\\", "\\\\") for f in forms}, key=len, reverse=True):
             text = text.replace(form, mark)          # also JSON's escaped form of a Windows path
-    text = re.sub(r"\d{4}-?\d{2}-?\d{2}[-T ]?\d{2}:?\d{2}:?\d{2}", "{time}", text)
+    text = re.sub(r"(?<!\d)(?:\d{4}-\d{2}-\d{2}[-T ]?\d{2}:?\d{2}:?\d{2}|\d{8}[-T]\d{6})(?!\d)", "{time}", text)
     # the rest of a path after its placeholder is written with / (CI 2026-12-05, Windows: {sandbox}\data\backups)
     text = re.sub(r"(\{(?:ws|new|sandbox|ghm|python)\})([^\s\"'`]*)",
                   lambda m: m[1] + m[2].replace("\\\\", "/").replace("\\", "/"), text)
@@ -121,6 +121,8 @@ def run(args: str, box: dict, door: Path = DOOR) -> str:
 
 def sweep(folder: Path = FOLDER, keep: tuple = (), door: Path = DOOR) -> list:
     """Run every case in order. Without `keep`, report each change; names in `keep` ('*' = all) are saved instead."""
+    if not cases(folder / "cases.txt"):
+        return [f"surface: no case in {(folder / 'cases.txt').name}, so nothing was held"]
     box, out = sandbox(), []
     box["run"] = warmrun.Runner(box["env"])
     try:
@@ -174,6 +176,10 @@ def selftest() -> int:
     box = {"ws": tmp / "ws", "new": tmp / "new", "top": tmp}
     said = plain(f'saved in {tmp}\\data\\x.zip and "{tmp}\\\\b" ok\\no', box)
     bad += [f"windows path not written with /: {said!r}"] * (said != 'saved in {sandbox}/data/x.zip and "{sandbox}/b" ok\\no')
+    size = plain("size 12345678901234 bytes at 2026-12-05 10:11:12", box)
+    bad += [f"a plain number hidden as a time: {size!r}"] * (size != "size 12345678901234 bytes at {time}")
+    (tmp / "cases.txt").write_text("# nothing\n", encoding="utf-8")
+    bad += ["a list with no case passes"] * (not sweep(tmp, door=door))
     (tmp / "one.windows.txt").write_text("w", encoding="utf-8")
     bad += ["windows snapshot not used on windows"] * (snapshot(tmp, "one", "nt").name != "one.windows.txt")
     bad += ["windows snapshot used elsewhere"] * (snapshot(tmp, "one", "posix").name != "one.txt")

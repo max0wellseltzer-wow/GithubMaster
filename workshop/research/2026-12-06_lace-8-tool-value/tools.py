@@ -171,7 +171,7 @@ def selftest() -> int:
     bad += ["read-only six"] if flags("lean", write=False)[1] != "Read,Bash,Grep,Glob" else []
     bad += ["deny task"] if deny("+Task", "WebFetch,WebSearch,Agent,Task") != "WebFetch,WebSearch" else []
     bad += ["deny other"] if deny("+Skill", "WebFetch,WebSearch,Agent,Task") != "WebFetch,WebSearch,Agent,Task" else []
-    bad += [f"fixture {f.name}"] if any(not f.is_dir() for f in FIXES) else []
+    bad += [f"fixture {f.name}" for f in FIXES if not f.is_dir()]
     bad += ["open ids"] if any(q not in {a[0] for a in qa.ASKED} for q in OPEN) else []
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp) / "s.jsonl"

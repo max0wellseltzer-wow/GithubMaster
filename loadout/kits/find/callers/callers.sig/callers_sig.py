@@ -236,20 +236,33 @@ def say(top: Path, path: Path, before: str, after: str, base: str = "HEAD") -> l
     return out
 
 
+def edited_sources(top: Path, base: str) -> list:
+    """[(name at base, name now)] of the Python files changed since base, a `git mv` with edits among them."""
+    fields = iter(kit.git(top, "diff", "--name-status", "--diff-filter=MR", "-M", "-z", base, "--", "*.py").split("\0"))
+    out = []
+    for status in fields:
+        if status:
+            old = next(fields, "")
+            out.append((old, next(fields, "") if status.startswith("R") else old))
+    return out
+
+
 def reply(ev: dict) -> dict | None:
     if ev.get("hook_event_name") != "Stop" or ev.get("stop_hook_active"):
         return None
     top, sid = kit.root(ev), str(ev.get("session_id") or "x")
     base = began(ev, top)
-    names = kit.git(top, "diff", "--name-only", "--diff-filter=M", "--no-renames", "-z", base, "--", "*.py").split("\0")[:-1]
+    names = edited_sources(top, base)
     told = kit.load(top, STATE)
     seen, new = told.pop(sid, []), []
-    for name in names[:FILES]:
+    for old, name in names[:FILES]:
         try:
             after = (top / name).read_text(encoding="utf-8").replace("\r\n", "\n")
         except (OSError, ValueError):
             continue
-        new += [text for _, text in say(top, top / name, kit.git(top, "show", f"{base}:{name}"), after, base) if text not in seen]
+        before = kit.git(top, "show", f"{base}:{old}")
+        for path in dict.fromkeys((name, old)):      # a moved file: callers may import it by the new name or the old
+            new += [text for _, text in say(top, top / path, before, after, base) if text not in seen and text not in new]
     if not new:
         return None
     kit.save(top, STATE, dict([*list(told.items())[-20:], (sid, (seen + new)[-50:])]))
@@ -316,6 +329,15 @@ def selftest() -> int:
         got = changed(f"def f({old}): pass", f"def f({new}): pass")
         bad += [f"({old}) -> ({new}) read as {'safe' if risky else 'a break'}"] * (bool(got) != risky)
     bad += ["an if/else definition was judged"] * bool(changed("def f(a): pass", "if x:\n    def f(a, b): pass\nelse:\n    def f(a): pass"))
+    lib.write_text(files["src/lib.py"], encoding="utf-8")
+    (top / "src/cli.py").write_text(files["src/cli.py"], encoding="utf-8")   # earlier cases rewrote it
+    kit.git(top, "add", "-A")
+    kit.git(top, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--no-verify", "-qm", "put back")
+    kit.git(top, "mv", "src/lib.py", "src/lib2.py")
+    (top / "src/lib2.py").write_text(files["src/lib.py"].replace("def area(w, h)", "def area(w, h, unit)"), encoding="utf-8")
+    want("a needed parameter, the file moved too", (reply({**ev, "session_id": "mv"}) or {}).get("reason", ""), "misses unit", calls=2)
+    (top / "src/cli.py").write_text(files["src/cli.py"].replace("src.lib ", "src.lib2 "), encoding="utf-8")        # importers already moved over
+    want("the same, the importers follow the new name", (reply({**ev, "session_id": "mv2"}) or {}).get("reason", ""), "misses unit", calls=2)
     return kit.report("CALLERS.SIG", bad)
 
 

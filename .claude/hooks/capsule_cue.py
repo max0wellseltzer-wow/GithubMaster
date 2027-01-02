@@ -99,8 +99,15 @@ def shell_touches(command: str) -> list:
     found = list(kit.shell_writes(command))
     for part in re.split(r"[;&|\n]+", command):
         words = part.split()
-        words = words[1:] if words[:1] == ["git"] else words
-        if words[:1] in (["rm"], ["mv"]):
+        if words[:1] in (["sudo"], ["command"], ["doas"]):
+            words = words[1:]
+        if words[:1] == ["git"]:
+            words = words[1:]
+            while words[:1] in (["-C"], ["-c"]):
+                words = words[2:]
+        if words[:1] == ["find"] and "-delete" in words:        # what it starts from: any file under it may go
+            found += [w.strip("'\"") for w in words[1:2] if not w.startswith("-")]
+        if words[:1] in (["rm"], ["mv"], ["truncate"]):
             found += [w.strip("'\"") for w in words[1:] if not w.startswith("-")]
     return found
 
@@ -225,6 +232,7 @@ def cli(args: list) -> int:
     if args[:1] == ["add"] and len(args) >= 3 and days > 0:
         cue, text = args[1], " ".join(" ".join(args[2:]).split())
         why = wrong(cue) or ("" if text and kit.one_line(cue) else "a cue and a reminder are one line each")
+        why = why or ("--share writes a line that has no --once and no --days" if shared and (once or days != DAYS) else "")
         if why:
             print(f"REFUSED: {why}", file=sys.stderr)
             return 1
@@ -241,6 +249,12 @@ def cli(args: list) -> int:
 def selftest() -> int:
     top = kit.sandbox()
     bad = []
+    for command in ("sudo rm -f a.txt", "git -C . rm a.txt", "find a.txt -delete", "truncate -s 0 a.txt"):
+        bad += [f"no path seen in: {command}"] * ("a.txt" not in shell_touches(command))
+    import contextlib
+    import io
+    with contextlib.redirect_stderr(io.StringIO()):
+        bad += ["--share took --once and dropped it unsaid"] * (cli(["add", "cmd:x", "y", "--share", "--once"]) != 1)
     said = lambda out: ((out or {}).get("hookSpecificOutput") or {}).get("additionalContext", "")  # noqa: E731
 
     def tool(sid, name, event="PreToolUse", **more):

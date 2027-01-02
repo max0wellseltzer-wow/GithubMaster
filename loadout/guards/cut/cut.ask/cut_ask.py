@@ -37,7 +37,8 @@ Watched:
                     that would lose nothing (a clean tree, only build output, commits another ref holds) passes. The rest skip the refusal: a second thought does not help, so they go
                     straight to the permission prompt ("ask"). `cut: ok` lets them through for that turn too.
     a skipped hook  a shell `git commit` with `--no-verify` or `-n`, or `git push` with `--no-verify`, or either
-                    with `git -c core.hooksPath=...`
+                    with `git -c core.hooksPath=...`, `HUSKY=0` or `GIT_CONFIG_*` naming core.hooksPath; a `git config`
+                    that empties, unsets or sends core.hooksPath to /dev/null
 Git's own options before the command (`git -C <dir>`, `git -c x=y`) are skipped. A test file is judged by its path
 inside the checkout, so a checkout that itself sits in a folder named test/ does not make every file a test.
 Also wiped work (2026-12-26, each was let through): an `rm -r` of the checkout's `.git`, by name or by a glob the shell opens
@@ -259,6 +260,42 @@ def hooks_moved(argv: list) -> bool:
         (i for i, a in enumerate(argv) if a in ("commit", "push")), 0)])
 
 
+# Hooks can be switched off with no flag on the git command (block-no-verify in ECC, MIT, refuses the GIT_CONFIG_* form).
+ENV_OFF = re.compile(r"(?i)^(?:\$env:)?(?:HUSKY=0|GIT_CONFIG_KEY_\d+=core\.hookspath|GIT_CONFIG_PARAMETERS=.*core\.hookspath.*)$")
+PS_OFF = re.compile(r"""(?im)(?:^|[;{]\s*)(\$env:(?:HUSKY\s*=\s*["']?0\b|GIT_CONFIG_\w+\s*=\s*["'][^"'\n]*core\.hookspath))""")
+NOWHERE = {"", "/dev/null", "nul"}
+
+
+def env_off(text: str, depth: int = 0) -> str:
+    """The assignment in the line that turns git hooks off for a command, or "". Only a word that stands where the shell
+    reads an assignment counts: `echo 'HUSKY=0'` and a commit message that names it are text."""
+    if not re.search(r"(?i)husky|git_config", text):        # every other line costs one search
+        return ""
+    for line in kit.heredocs(text)[0].splitlines():
+        lex = shlex.shlex(line, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        try:
+            got = list(lex)
+        except ValueError:
+            continue
+        starts = True
+        for i, word in enumerate(got):
+            if starts and ENV_OFF.match(word):
+                return word
+            if depth < 3 and i and re.fullmatch(r"-[a-z]*c", got[i - 1]) and (inner := env_off(word, depth + 1)):
+                return inner
+            starts = bool(re.fullmatch(r"[;&|()]+", word)) or starts and (word in ("export", "env") or bool(re.match(r"\w+=|-", word)))
+    return ""
+
+
+def unhooked(argv: list) -> bool:
+    """`git config core.hooksPath /dev/null` (or empty, or --unset): every later commit skips the repo's hooks."""
+    at = next((i for i, a in enumerate(argv) if a.lower() == "core.hookspath"), 0)
+    if argv[:2] != ["git", "config"] or not at:
+        return False
+    return any(a in ("unset", "--unset", "--unset-all") for a in argv[2:at]) or argv[at + 1:at + 2] != [] and argv[at + 1].lower() in NOWHERE
+
+
 def readings(ev: dict) -> list:
     """The command's simple commands read as the shell reads them, and again with backslashes as path separators
     when it holds any (a Windows path typed into Git Bash: rm tests\\test_x.py)."""
@@ -269,6 +306,11 @@ def readings(ev: dict) -> list:
 def why_shell(ev: dict, top: Path) -> tuple[str, str]:
     """What a shell command deletes, throws away or skips, said plainly, and a key for it; ("", "") when none."""
     found, keys, into = [], [], ""
+    ps = PS_OFF.search(ev.get("powershell") or "")          # as_bash drops $env: lines, so the line as typed is read
+    off = ps.group(1) if ps else env_off(kit.command(ev))
+    if off and any(words(a)[:2] in (["git", "commit"], ["git", "push"]) for reading in readings(ev) for a in reading):
+        found.append(f"`{off}` switches off the checks this repo runs before a commit or push")
+        keys.append("noverify|env")
     for argv in [a for reading in readings(ev) for a in [[], *reading]]:   # through ( ), eval, bash -c, | sh...
         moved, argv = hooks_moved(argv), words(argv)
         if not argv:
@@ -279,6 +321,12 @@ def why_shell(ev: dict, top: Path) -> tuple[str, str]:
             continue
         files = [a for a in argv if not a.startswith("-")]
         files = [files[0], *((into + a if a[:1] not in "/~$" else a) for a in files[1:])] if into and argv[0] in ("rm", "unlink") else files
+        emptied = argv[2:] if argv[:2] == ["cp", "/dev/null"] else files[1:] if argv[0] == "truncate" and any(
+            a in ("-s0", "--size=0") or a == "-s" and argv[i + 1:i + 2] == ["0"] for i, a in enumerate(argv)) else []
+        emptied = [a for a in emptied if tracked(top, into + a) and (changed(top, into + a) or size(top, [into + a]) >= cut_lines())]
+        if emptied:
+            found.append(f"it empties the tracked file(s) {', '.join(emptied)}")
+            keys.append("empty|" + "|".join(sorted(emptied)))
         if argv[:2] == ["git", "rm"] or argv[0] in ("rm", "unlink"):
             index_only = argv[0] == "git" and "--cached" in argv[:next((i for i, a in enumerate(argv) if a in ENDS), None)] and not any(    # the file stays on disk
                 a.startswith(("--f", "--no-c")) or a[:1] == "-" and a[1:2] != "-" and "f" in a for a in argv)    # not with -f, -rf, --force: staged text that was then written over is in no file (git refuses without it); --no-cached takes it back
@@ -295,6 +343,9 @@ def why_shell(ev: dict, top: Path) -> tuple[str, str]:
             if lost:
                 found.append(f"it throws away the uncommitted edits in {', '.join(lost)}")
                 keys.append("undo|" + "|".join(sorted(lost)))
+        elif unhooked(argv):
+            found.append("`git config` points core.hooksPath away, so later commits skip the checks this repo runs")
+            keys.append("noverify|config")
         elif moved and argv[:2] in (["git", "commit"], ["git", "push"]):
             found.append(f"`git -c core.hooksPath=... {argv[1]}` skips the checks this repo runs before a {argv[1]}")
             keys.append("noverify|" + argv[1])
@@ -577,7 +628,8 @@ def ask(text: str) -> dict:
 def reply(ev: dict) -> dict | None:
     given = ev.get("tool_input")
     ev = {**ev, "tool_input": given if isinstance(given, dict) else {}}
-    ev = kit.as_bash(ev)
+    typed = kit.command(ev) if ev.get("tool_name") == "PowerShell" else ""
+    ev = {**kit.as_bash(ev), "powershell": typed}
     top, sid = kit.root(ev), str(ev.get("session_id") or "")
     state = kit.load(top, STATE)
     state = state if isinstance(state, dict) else {}
@@ -646,6 +698,10 @@ def selftest() -> int:
         return reply({"cwd": str(top), "session_id": sid, "hook_event_name": "UserPromptSubmit", "prompt": text})
 
     tf, bf = str(top / "tests" / "test_x.py"), str(top / "big.py")
+    bad += [f"emptied unasked: {c}" for i, c in enumerate(("truncate -s 0 big.py", "truncate --size=0 big.py", "cp /dev/null big.py"))
+            if not asked(tool("Bash", f"e{i}", command=c))]
+    bad += [f"asked: {c}" for i, c in enumerate(("truncate -s 10M disk.img", "cp /dev/null new.log", "truncate -s 0 new.log"))
+            if asked(tool("Bash", f"f{i}", command=c))]
     bad += ["small edit asked"] * (tool("Edit", file_path=bf, old_string="line 3\nline 4\n", new_string="line 3\n")
                                    is not None)
     bad += ["new file asked"] * (tool("Write", file_path=str(top / "new.py"), content="x = 1\n") is not None)
@@ -909,6 +965,17 @@ def selftest() -> int:
     # stash@{0} was made on theirs, stash@{1} on mine; mine is checked out
     bad += [f"another branch's stash not asked: {c}" for c in ("git stash pop", "git stash apply", "git stash pop stash@{0}", "cd . && git stash pop --index") if pop(c) != "ask"]
     bad += [f"own stash asked: {c}" for c in ("git stash pop stash@{1}", "git stash apply 1", "git stash list", "git stash") if pop(c) == "ask"]
+    for c in ("HUSKY=0 git commit -m x", "export HUSKY=0 && git commit -m x", "env HUSKY=0 git push",
+              "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m x",
+              "GIT_CONFIG_PARAMETERS=\"'core.hooksPath=/dev/null'\" git commit -m x", "bash -c 'HUSKY=0 git commit -m x'",
+              "git config core.hooksPath /dev/null && git commit -m x", "git config --local core.hooksPath ''",
+              "git config --unset core.hooksPath"):
+        bad += [f"hooks switched off, not caught: {c}"] * (not asked(tool("Bash", command=c, sid="h" + c)))
+    for c in ("git config core.hooksPath .githooks", "git config --get core.hooksPath", "git config core.hooksPath",
+              "HUSKY=0 npm ci", "echo 'HUSKY=0 git commit'", "git commit -m 'set HUSKY=0 in CI'", "HUSKY=1 git commit -m x",
+              "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=a git commit -m x"):
+        bad += [f"harmless line refused: {c}"] * (tool("Bash", command=c, sid="q" + c) is not None)
+    bad += ["PowerShell HUSKY not caught"] * (not asked(tool("PowerShell", command="$env:HUSKY=0; git commit -m x", sid="h-ps")))
     bad += ["state not pruned"] * (len(kit.load(top, STATE).get("seen", {})) > SESSIONS)
     return kit.report("CUT.ASK", bad)
 

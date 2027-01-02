@@ -168,7 +168,8 @@ SUMMARY = "This session is being continued from a previous conversation"     # a
 STOP = set("the and for that this with you your are was were has have had not but all can any from into out our its what "
            "when how why who they them then than there here will would should could just also now get got let use using "
            "please make made want need like see look about over under more some one two".split())
-WORD = re.compile(r"[a-z]{3,}")
+WORD = re.compile(r"[^\W\d_]{3,}")   # letters of any alphabet
+UNSPACED = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]+")      # Chinese and Japanese put no spaces between words
 PATHLIKE = re.compile(r"(?<![\w\-])[\w\-]++(?:[/.][\w\-]++)+")     # one pass: a run is tried once, from its start, and never given back
 
 
@@ -215,7 +216,9 @@ def terms_of(prompt: str) -> list:
             for m in PATHLIKE.finditer(token):
                 if re.search("[a-z]", m.group()):
                     out += [m.group()] + [m.group().rsplit("/", 1)[-1]] * ("/" in m.group())
-    out += [w for w in WORD.findall(text) if len(w) <= MAX_WORD]
+    out += [w for w in WORD.findall(UNSPACED.sub(" ", text)) if len(w) <= MAX_WORD]
+    if not text.isascii():
+        out += [run[i:i + 2] for run in UNSPACED.findall(text[:MAX_WORD * MAX_TERMS]) for i in range(len(run) - 1)]   # pairs of signs
     seen, kept = set(), []
     for t in out:
         if t not in STOP and t not in seen:
@@ -2248,6 +2251,9 @@ def selftest() -> int:
     except OSError:
         print("synapse: NOT TRIED here: a .claude that is a link", file=sys.stderr)
 
+    for asked in ("\u043f\u043e\u0447\u0438\u043d\u0438 \u0440\u0430\u0441\u0447\u0451\u0442 \u0441\u0447\u0451\u0442\u0430", "\u4fee\u590d\u53d1\u7968\u603b\u989d"):
+        bad += [f"no words were read from a prompt in another script: {asked!r}"] * (not terms_of(asked))
+    bad += ["two Chinese prompts about one thing share no word"] * (not set(terms_of("\u4fee\u590d\u53d1\u7968\u603b\u989d")) & set(terms_of("\u53d1\u7968\u603b\u989d\u9519\u4e86")))
     for item in bad:
         print("  " + item)
     print("SYNAPSE FAILED" if bad else "SYNAPSE OK (106 made-up episodes: billing.py first, auth.py and the decoy not, unseen/rare/deleted offered nothing, "

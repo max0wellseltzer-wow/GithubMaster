@@ -38,6 +38,8 @@ DEED = {"push": re.compile(MINE + r"pushed\b(?! back\b)", re.I | re.M),
         "fix": re.compile(MINE + r"(?:fixed|repaired|updated|changed|edited|corrected)\b[^.`\n]{0,40}?[\s`]((?:[\w.-]+/)*[\w-]+\.[A-Za-z]\w{0,5})\b", re.I | re.M)}
 NOT_MINE = re.compile(r"\b(?:not|never|nothing|n['\u2019]t|once|if|when|until|before|after|unless|will|would|should|you|they|he|she|who|was|were|is|are|been|being|be)\b[^.;\n]{0,40}$", re.I)
 OTHER_HANDS = re.compile(r"\b(?:push|release|deploy|land|ship|publish)\w*\b", re.I)
+SCRIPT = re.compile(r"(?:^|[;&|]\s*)(?:ba|z)?sh\s+(?:-\w+\s+)*\S*" + OTHER_HANDS.pattern, re.I | re.M)    # kit.commands reads no script file
+RUNNERS = {"make", "just", "task", "npm", "pnpm", "yarn", "bun", "python", "python3", "py", "node", "pwsh", "powershell"}
 REFUSED = re.compile(r"^\s*!\s*\[(?:remote )?rejected\]|^error: failed to push|^fatal: ", re.M)
 QUOTES = re.compile(r"^```.*?^```|^>.*$|\"[^\"\n]*\"", re.S | re.M)
 
@@ -85,8 +87,22 @@ def claimed(text: str, deed: str) -> list:
 
 def by_shell(calls: list, verb: str) -> list:
     """[failed] for each shell command of the session that runs `git <verb>`, or something named like it."""
-    ran = re.compile(rf"\bgit\b[^|;&\n]*\b{verb}\b")
-    return [failed for tool, what, failed in calls if tool in kit.SHELL_TOOLS and (ran.search(what) or verb == "push" and OTHER_HANDS.search(what))]
+    return [failed for tool, what, failed in calls if tool in kit.SHELL_TOOLS
+            and (verb in what or OTHER_HANDS.search(what))      # reading every command cost most of a long session's stop
+            and (any(runs(argv, verb) for argv in kit.commands(what)) or verb == "push" and SCRIPT.search(what))]
+
+
+def runs(argv: list, verb: str) -> bool:
+    """Whether one simple command does `git <verb>`; for a push, also a script or make target named like one."""
+    name = argv[0] if argv else ""
+    if name == "git":
+        at = 1
+        while at < len(argv) and argv[at].startswith("-"):
+            at += 2 if argv[at] in ("-C", "-c", "--git-dir", "--work-tree") else 1
+        return argv[at:at + 1] == [verb] and not (verb == "push" and {"--dry-run", "-n"} & set(argv))
+    if verb != "push":
+        return False
+    return bool(OTHER_HANDS.search(name)) or name in RUNNERS and any(OTHER_HANDS.search(word) for word in argv[1:3])
 
 
 def helped(calls: list) -> bool:
@@ -190,6 +206,10 @@ def selftest() -> int:
            ("another sense", say("I pushed back on that idea."), "")])
     check([("a file that only speaks of a push", call("Write", "ok", file_path="notes.txt", content="then git push") + say("I pushed it."), "no push ran"),
            ("another command", call("Bash", "", command="ls -la") + say("I pushed it."), "no push ran")])
+    check([(f"no push: {c}", call("Bash", "", command=c) + say("I pushed it."), "no push ran")
+           for c in ("git stash push", "git log --grep push", "git push --dry-run", "git config push.default simple", "cat release-notes.md", "ls publish/")])
+    check([(f"a push: {c}", call("Bash", "", command=c) + say("I pushed it."), "")
+           for c in ("timeout 60 git -c a.b=c push", "make release", "npm run deploy", "bash scripts/ship.sh")])
     check([("a file nothing touched", say("I fixed src/a.py and it is done."), "src/a.py"),
            ("in backticks, by its bare name", say("Updated `a.py`."), "a.py"),
            ("a file a command named", call("Bash", "", command="sed -i s/1/2/ src/a.py") + say("I fixed src/a.py."), ""),

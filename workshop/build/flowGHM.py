@@ -58,9 +58,12 @@ HERE = Path(__file__).resolve().parent
 GM = HERE.parents[1]
 FLOWS = GM / ".claude" / "workflows"
 
-OUTWARD = re.compile(r"\bgit push\b|\bgit commit\b|\brm -rf\b|\bdeploy\b|\bpublish\b|\bforce-push\b|\bDROP TABLE\b"
+OUTWARD = re.compile(r"\bgit(?:[ \t]+(?:-[Cc][ \t]+(?:\"[^\"]*\"|'[^']*'|\S+)|--[\w-]+(?:=\S+)?))*[ \t]+(?:push|commit)\b|\brm -rf\b|\bdeploy\b|\bpublish\b|\bforce-push\b|\bDROP TABLE\b"
                      r"|\bsend (?:an? )?(?:email|message)\b|\bpost (?:a )?comment\b", re.I)
-GATE = re.compile(r"\b(?:A|args|opts)\.(?:go|confirm|approve|apply|ship)\b")
+GATE_WORDS = ("go", "confirm", "approve", "apply", "ship")
+GATE = re.compile(rf"\b(?:A|args|opts)\.(?:{'|'.join(GATE_WORDS)})\b")
+# A negation counts only inside its own clause (a colon or a full stop ends it), and "do not forget to push" is no negation.
+NEGATED = re.compile(r"(?i)\b(?:do not|don't|never|no|without)\b(?![ \t]+(?:forget|hesitate|stop|wait)\b)[^.:;!?\n]*$")
 TYPESCRIPT = [
     (re.compile(r"^\s*(?:export\s+)?interface\s+\w+", re.M), "an interface"),
     (re.compile(r"^\s*(?:export\s+)?type\s+\w+\s*=", re.M), "a type alias"),
@@ -130,7 +133,7 @@ async function agent(prompt, opts) {
   if (opts.schema && opts.schema.type !== 'object') problems.push(`agent "${opts.label || calls.length + 1}": schema root must be {type: 'object'}`)
   const text = String(prompt)
   const holes = (text.match(/\[object Object\]|\bundefined\b|\bNaN\b/g) || [])
-  calls.push({ label: opts.label || '', phase: opts.phase || current || '', schema: !!opts.schema,
+  calls.push({ label: opts.label || '', phase: opts.phase || current || '', schema: !!opts.schema, text,
                model: opts.model || '', bytes: text.length, holes: [...new Set(holes)], notes: NOTES !== null && text.includes(NOTES) })
   const said = String(prompt)
   const dangling = said.match(OUTSIDE)
@@ -267,6 +270,22 @@ def meta_block(text: str) -> str | None:
     return text[lead.end() - 1:]
 
 
+def outward(text: str) -> list[str]:
+    """The outward steps a text asks for: each OUTWARD hit that no negation in its own clause takes back."""
+    return [hit.group(0) for hit in OUTWARD.finditer(text) if not NEGATED.search(text[max(0, hit.start() - 60):hit.start()])]
+
+
+def leaks(text: str, args, stubs: dict | None, budget: dict | None = None) -> list[tuple[str, str]]:
+    """A gate somewhere in the script is not a gate on every outward step. The dry run again with every gate off: an
+    outward step that still reaches an agent's prompt is warned. Nothing to do without a gate (lint warns then)."""
+    if not (GATE.search(strip_strings(text)) and OUTWARD.search(text)):
+        return []
+    off = {**(args if isinstance(args, dict) else {}), **dict.fromkeys(GATE_WORDS, False)}
+    got = dry_run(text, off, stubs, budget=budget)[1] or {}
+    hits = dict.fromkeys(hit for call in got.get("calls", []) for hit in outward(call.get("text", "")))
+    return [("WARN", f"`{hit}` reaches an agent with args.go off: the gate in this script does not guard it") for hit in hits]
+
+
 def lint(text: str) -> list[tuple[str, str]]:
     """(level, message) for every static fault. Levels: ERROR, WARN, NOTE."""
     out: list[tuple[str, str]] = []
@@ -307,11 +326,8 @@ def lint(text: str) -> list[tuple[str, str]]:
         out.append(("WARN", "parallel()/pipeline() results can hold null (a skipped or failed agent); filter(Boolean) them"))
     if len(re.findall(r"\bawait\s+parallel\s*\(", code)) >= 2 and "pipeline(" not in code:
         out.append(("NOTE", "two or more parallel() barriers and no pipeline(): unless a stage needs ALL earlier results, pipeline them"))
-    for hit in OUTWARD.finditer(text):
-        before = text[max(0, hit.start() - 60):hit.start()]
-        if not re.search(r"(?i)\b(?:do not|don't|never|no|without)\b[^.\n]*$", before) and not GATE.search(code):
-            out.append(("WARN", f"`{hit.group(0)}` is in a prompt but no args.go/confirm gate guards it: an outward step needs a human yes"))
-            break
+    if not GATE.search(code) and (hits := outward(text)):
+        out.append(("WARN", f"`{hits[0]}` is in a prompt but no args.go/confirm gate guards it: an outward step needs a human yes"))
     if in_code(text, code, r"\bmodel\s*:\s*['\"]haiku['\"]"):
         out.append(("WARN", "model 'haiku' on a subagent: Max ruled subagents stay Sonnet or better (archived DECISIONS D199)"))
     if re.search(r"\bargs\b", code) and not re.search(r"\bargs\s*(?:\|\||\?\?|===?|!==?|\?\.)|typeof\s+args|!\s*args\b", code):
@@ -510,7 +526,7 @@ def check(path: str, args_json: str | None = None, stubs_path: str | None = None
             raise SystemExit(f"REFUSED: --stubs {stubs_path}: {bad}")
     found = lint(text)
     more, got = dry_run(text, args, stubs, budget=fixed.get("budget") if fixed else None)
-    found += more + prompt_holes(got) + returns(fixed, got) + coverage(text, got) + chaos(text, args, stubs, got) + resume_probe(text, args, stubs) + scale(got)
+    found += leaks(text, args, stubs, fixed.get("budget") if fixed else None) + more + prompt_holes(got) + returns(fixed, got) + coverage(text, got) + chaos(text, args, stubs, got) + resume_probe(text, args, stubs) + scale(got)
     for level, message in found:
         print(f"{level:5} {message}")
     for line in report(got):
@@ -617,6 +633,15 @@ def selftest() -> int:
     }
     for name, (text, want) in cases.items():
         bad += [f"lint missed: {name}"] * (want not in said(text))
+    for name, prompt in (("a colon ends a negation", "Do not stop: git push it to main"), ("git -C", "git -C /repo push origin main"),
+                         ("do not forget", "Do not forget to git push")):
+        bad += [f"lint missed: {name}"] * ("human yes" not in said(GOOD + f"await agent('{prompt}')\n"))
+    if shutil.which("node"):
+        late = lambda more: GOOD.replace("return {", more + "return {")  # noqa: E731
+        loose = late("if (A.go) log('unrelated')\nawait agent('then git push --force and rm -rf build')\n")
+        bad += ["one args.go anywhere silenced the gate"] * (not leaks(loose, None, None))
+        held = late("if (A.go) await agent('then git push')\nawait agent(A.go ? 'publish it' : 'Do not publish.')\n")
+        bad += ["a push behind args.go was called a leak"] * bool(leaks(held, {"go": True}, None))
     bad += ["a gated push was faulted"] * ("human yes" in said(GOOD + "if (A.go) await agent('git push it')\n"))
     bad += ["'do not git push' was read as a push"] * ("human yes" in said(GOOD + "await agent('Do not commit or git push.')\n"))
     nested = GOOD.replace("return {", "const s = `a ${A.go ? `b ${'c'}` : 'd'} e`\nconst q = 'x'.replace(/'/g, \"\\\\'\")\n"

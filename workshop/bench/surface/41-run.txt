@@ -1,6 +1,7 @@
 # command: ghm run
 arena         the presets ranked by head-to-head exam wins (--cost: by price)
 breakeven     when a fresh session would have been cheaper: <transcript>, or --scan
+breed         bred cards with no piece yet, and crosses not tried: todo, crosses
 claims        which session is building what: list, claim, release
 contractdiff  CONTRACT.md's rows against what each command printed
 core          the good parts that are always on, the need each answers, and whether each is sealed
@@ -11,6 +12,7 @@ idle          the pieces nothing uses and nothing measured
 ladder        every piece on a ladder of proof, and which to prove next
 lensproof     whether a small GithubMaster does what the whole one does: <preset or piece>
 lineage       the pieces' family tree: tree, or stale for what has no recent proof
+look          what a piece or stack is and what uses it, how two differ: catalog, what, diff, unused, map-check
 metabolism    what each piece saves to disk and who reads it back
 miner         mistakes in past sessions, as rows for incidents.txt
 models        which pieces help which model: map, or watch

@@ -57,6 +57,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm upstream <repo> [--write]    its hook copies brought level with GithubMaster's in one checked sync, each
                                      ruling in kept-local.txt kept; without --write, only what it would do (upstreamGHM)
     ghm programs [run|install <name>] Deck and Assay from inside GHM, and what else the pieces run (programsGHM)
+    ghm borrow [job] [input]     an outside tool for a job (read, fetch, pack, lint, ...), chosen by what runs here (borrow.tools)
     ghm gauntlet <repo>... [--quick] its hooks run on a copy under the PC's conditions (cp1252, Windows paths, a space
                                      in the path, CRLF, many at once, killed part way, python3) (gauntletGHM)
     ghm sync [--json|--compare F]    GHM and Deck versions and branches across this machine's clones, read-only (a clone only)
@@ -113,6 +114,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import contextlib
 import os
 import re
 import secrets
@@ -238,16 +240,61 @@ def set_tracked(paths: list[Path]) -> None:
     (DATA / "workspaces.txt").write_text(text + "".join(f"{p.as_posix()}\n" for p in dict.fromkeys(paths)), encoding="utf-8")
 
 
+TRACK_WAIT = 30           # seconds to wait for another ghm that is changing the list of workspaces
+
+
+@contextlib.contextmanager
+def list_lock():
+    """One ghm at a time between reading the list of workspaces and writing it: without it, thirty tracks run at once
+    left one to three lines."""
+    DATA.mkdir(parents=True, exist_ok=True)
+    with open(DATA / "workspaces.lock", "a+b") as held:
+        until = time.monotonic() + TRACK_WAIT
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    held.seek(0)
+                    msvcrt.locking(held.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() > until:
+                    raise SystemExit(f"STOPPED: {DATA / 'workspaces.lock'} was still held after {TRACK_WAIT} seconds, "
+                                     "so the list of workspaces was not changed") from None
+                time.sleep(0.02)
+        try:
+            yield
+        finally:
+            if os.name == "nt":
+                held.seek(0)
+                msvcrt.locking(held.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def track(repo: Path) -> None:
     if str(repo).splitlines() != [str(repo)]:   # one folder a line, read back by splitlines(): \x85, U+2028, \x0b... cut it as
                                                 # \n does, and `ghm update` would bring the cut path, another workspace, up to
                                                 # date. Judged before resolve(), which an ASCII locale cannot encode.
         raise SystemExit(f"REFUSED: a folder with a line break in its name cannot be tracked: {str(repo)!r}")
-    set_tracked(tracked() + [Path(repo).resolve()])
+    with list_lock():
+        set_tracked(tracked() + [Path(repo).resolve()])
 
 
 def untrack(repo: Path) -> None:
-    set_tracked([path for path in tracked() if path != Path(repo).resolve()])
+    with list_lock():
+        set_tracked([path for path in tracked() if path != Path(repo).resolve()])
+
+
+def takes(argv: list, flags: tuple, folders: int = 1) -> None:
+    """Refuses a flag a command does not have, or one folder too many, before it does anything. These commands read their
+    own words, and until 2027-01-01 dropped the ones they did not know: `ghm go <dir> --dry-run` installed."""
+    unknown = [arg for arg in argv if arg.startswith("-") and arg not in flags]
+    extra = [arg for arg in argv if not arg.startswith("-")][folders:]
+    if unknown or extra:
+        raise SystemExit(f"REFUSED: {' '.join(unknown + extra)} is not something this command takes, so nothing was done. "
+                         f"It takes {' '.join(flags)}" + (" and one folder" if folders else " and no folder"))
 
 
 def has_ghm(repo: Path) -> bool:
@@ -280,7 +327,19 @@ def buttons():
     return chainGHM
 
 
-def workspace_state(repo: Path) -> dict:
+def workspace_states(repos: list) -> list:
+    """Every workspace as the apps show it, in the order given. The clinics are child processes, so they run side by side;
+    one after another they were most of `ghm api status`."""
+    states = [workspace_state(repo, clinic=False) for repo in repos]
+    there = [state for state in states if state["exists"]]
+    from concurrent.futures import ThreadPoolExecutor  # here: a bare `ghm` does not pay for it
+    with ThreadPoolExecutor(min(4, len(there) or 1)) as side:
+        for state, count in zip(there, side.map(clinic_count, [Path(state["path"]) for state in there])):
+            state["clinic_findings"] = count
+    return states
+
+
+def workspace_state(repo: Path, clinic: bool = True) -> dict:
     """One workspace as the apps show it: its stacks, preset, the doctor's faults and the programs it lacks."""
     apply, doctor, ready, _ = own_tools()
     repo = Path(repo).resolve()
@@ -298,7 +357,7 @@ def workspace_state(repo: Path) -> dict:
     except (Exception, SystemExit) as error:          # a record it cannot read is a fault to show, not a crash
         state["faults"].append(f"could not examine: {type(error).__name__}: {error}")
     state["alive"] = not state["faults"] and not state["missing"]
-    state["clinic_findings"] = clinic_count(repo)
+    state["clinic_findings"] = clinic_count(repo) if clinic else None
     return state
 
 
@@ -308,14 +367,20 @@ CLINIC_WAIT = 20                                       # seconds; slower than th
 
 def clinic_count(repo: Path, runner=None) -> int | None:
     """How many findings the start clinicians have on a workspace (lines with `needle:`, the clinic's finding format);
-    None when they could not say in CLINIC_WAIT seconds. For `ghm api status`: a number on each workspace's card."""
+    None when they could not say in CLINIC_WAIT seconds, or one of them broke: a crash is not 0 findings. For `ghm api status`: a number on each workspace's card."""
     def ask() -> str:
         import warmrun                                 # loadout/ is this file's folder; a clinician goes with the clinic
-        return warmrun.limited([sys.executable, "-B", str(tool("ghmGHM.py")), "clinic", str(repo), "--only", CLINIC_QUICK], CLINIC_WAIT,
-                               capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL).stdout
+        done = warmrun.limited([sys.executable, "-B", str(tool("ghmGHM.py")), "clinic", str(repo), "--only", CLINIC_QUICK], CLINIC_WAIT,
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+        if done.returncode not in (0, 1):              # 2: a clinician broke
+            raise SystemExit(f"the clinic exited {done.returncode}")
+        return done.stdout
     runner = runner or ask
     try:
-        return sum("needle:" in line for line in runner().splitlines())
+        said = runner()
+        if "Traceback (most recent call last)" in said:
+            return None
+        return sum("needle:" in line for line in said.splitlines())
     except (Exception, SystemExit):
         return None
 
@@ -365,7 +430,7 @@ def api(name: str, args: list) -> object:
     if name == "status":
         repos = [Path(arg) for arg in args] or tracked()
         return {"version": __version__, "home": home().as_posix(), "owner": apply.settings_merge.owner(),
-                "platform": sys.platform, "workspaces": [workspace_state(repo) for repo in repos]}
+                "platform": sys.platform, "workspaces": workspace_states(repos)}
     if name == "stacks":
         return [{"name": stack, "for": apply.meant_for(stack), "pieces": [row[0] for row in apply.lineup([stack], {}, [])]}
                 for stack in apply.stacks_here()]
@@ -396,7 +461,8 @@ def api(name: str, args: list) -> object:
         rows = usage.rows_for(Path(args[0]).resolve()) if args else []
         plain = lambda row: {key: (value.isoformat() if hasattr(value, "isoformat") else value) for key, value in row.items()}  # noqa: E731
         spent = lambda row: sum(int(row.get(key) or 0) for key in ("in", "write", "read", "out"))  # noqa: E731
-        return {"sessions": [plain(row) | {"start": plain(row)["began"], "tokens": spent(row)} for row in rows],
+        fresh = lambda row: sum(int(row.get(key) or 0) for key in ("in", "write", "out"))  # noqa: E731  no cache reads
+        return {"sessions": [plain(row) | {"start": plain(row)["began"], "tokens": spent(row), "fresh": fresh(row)} for row in rows],
                 "weeks": [{"week": row["label"], "tokens": spent(row), "sessions": row.get("count", 0)} for row in usage.by_week(rows)],
                 "scoreboard": usage.scoreboard(rows) if rows else []}
     if name == "chains":
@@ -564,6 +630,7 @@ def renewed(repo: Path) -> list:
 def update(argv: list, system: str | None = None, launch=None) -> int:
     """GithubMaster made current where it is kept, then each tracked workspace's recorded stacks and preset applied again.
     On Windows a package (not a clone) is updated by hand_off, after this ghm closes."""
+    takes(argv, ("--after-package", "--no-apply"), folders=0)
     target = home()
     if "--after-package" in argv:
         pass                                                # the hand-off updated the package; apply with it
@@ -1344,14 +1411,19 @@ def status() -> int:
     return 1 if found else 0
 
 
+PLAN_FLAGS = ("--plan", "--dry-run")
+
+
 def fix(argv: list) -> int:
     """`ghm fix [<ws>] [--plan]`: the doctor's faults repaired. The doctor says what is wrong and changes nothing; this
     does what its lines used to tell a person to do: the carried hook copies put back or taken out (the doctor's own
     start repairs), then the recorded stack applied again when a fault is one apply mends (doctorGHM.MEND). What only
     a person can decide (a hook copy edited in the workspace, a program to install, a settings key named twice) is
     left, each with its command. A workspace with a preset and no stack has its recorded preset applied again instead
-    (recorded_preset; until 2026-12-18 it got only the doctor's own repairs). --plan shows the same and writes nothing."""
-    plan = "--plan" in argv
+    (recorded_preset; until 2026-12-18 it got only the doctor's own repairs). --plan (or --dry-run) shows the same and
+    writes nothing."""
+    takes(argv, PLAN_FLAGS)
+    plan = any(arg in PLAN_FLAGS for arg in argv)
     folders = [arg for arg in argv if not arg.startswith("-")]
     repo = Path(folders[0]).resolve() if folders else here()
     apply, doctor, _, _ = own_tools()
@@ -1388,7 +1460,8 @@ def go(argv: list) -> int:
     """`ghm go [<folder>] [--plan]`: a folder made a workspace with no question asked. `ghm fit` reads the folder and
     names the stacks that fit it, `ghm apply` installs them, and the last lines are the undo and what to do next.
     `ghm init` is the same with questions. A folder that is a workspace already gets `ghm fix`: go is safe to repeat."""
-    plan = "--plan" in argv
+    takes(argv, PLAN_FLAGS)
+    plan = any(arg in PLAN_FLAGS for arg in argv)
     folders = [arg for arg in argv if not arg.startswith("-")]
     repo = Path(folders[0]).expanduser().resolve() if folders else Path.cwd().resolve()
     if not repo.is_dir():
@@ -1601,6 +1674,8 @@ def tune(argv: list) -> int:
 # {name: (path under workshop/, what it says)}. Only a tool that starts no session: one that spends tokens
 # (clearGHM, trialGHM, hook_canary) is run by its path, by someone who read its page.
 REPORTS = {
+    "look": ("build/lookGHM.py", "what a piece or stack is and what uses it, how two differ: catalog, what, diff, unused, map-check"),
+    "breed": ("build/breedGHM.py", "bred cards with no piece yet, and crosses not tried: todo, crosses"),
     "arena": ("bench/arenaGHM.py", "the presets ranked by head-to-head exam wins (--cost: by price)"),
     "breakeven": ("bench/breakevenGHM.py", "when a fresh session would have been cheaper: <transcript>, or --scan"),
     "claims": ("bench/claimGHM.py", "which session is building what: list, claim, release"),
@@ -1715,6 +1790,7 @@ def main(argv: list | None = None) -> int:
                "blocked": "blockedGHM.py", "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
                "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py", "upstream": "upstreamGHM.py",
                "gauntlet": "gauntletGHM.py", "programs": "programsGHM.py",
+               "borrow": "kits/reflex/borrow/borrow.tools/borrow_tools.py",
                "hands": "kits/reflex/route/route.hands/route_hands.py",
                "context": BOARD_TOOL, "cpu": "kits/limit/run/run.cpu/run_cpu.py", "agents": "kits/mirror/mirror/mirror.agents/mirror_agents.py"}
     if word in ("do", "moments"):
@@ -1779,8 +1855,13 @@ def main(argv: list | None = None) -> int:
             track(Path(rest[1]))
         return code
     if word in ("track", "untrack") and rest:
-        (track if word == "track" else untrack)(Path(rest[0]))
-        print(f"{word}ed {Path(rest[0]).resolve()}")
+        takes(rest, (), folders=len(rest))
+        if word == "track" and (gone := [folder for folder in rest if not Path(folder).is_dir()]):
+            print(f"REFUSED: {', '.join(gone)} is not a folder, so nothing was tracked")
+            return 1
+        for folder in rest:
+            (track if word == "track" else untrack)(Path(folder))
+            print(f"{word}ed {Path(folder).resolve()}")
         return 0
     if word == "list":
         print("".join(f"{'ok  ' if path.is_dir() else 'GONE'} {path}\n" for path in tracked()) or "no workspace tracked yet: ghm init")
@@ -1918,6 +1999,62 @@ def serve_problems(tmp: Path) -> list:
         child.wait(timeout=10)
 
 
+def said_wrong() -> list:
+    """Words and flags a command was given and could not take. Until 2027-01-01 `ghm go <dir> --dry-run` installed a stack,
+    `ghm track a b` tracked only a, tracks run at once lost each other's line, and a clinic that crashed counted 0."""
+    global DATA
+    problems, real, real_run = [], DATA, subprocess.run
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        DATA = Path(tmp) / "data"
+        spots = [Path(tmp) / f"ws{n}" for n in range(12)]
+        for spot in spots:
+            spot.mkdir()
+        ran = []
+
+        def nothing_may_run(*words, **_):
+            ran.append(words)
+            raise SystemExit("a program was started")
+        try:
+            for words in (["go", str(spots[0]), "--dryrun"], ["fix", str(spots[0]), "--dryrun"], ["go", str(spots[0]), str(spots[1])],
+                          ["update", "--plan"], ["update", "--dry-run"], ["update", str(spots[0])]):
+                subprocess.run, said, ran[:] = nothing_may_run, "", []
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        main(words)
+                except SystemExit as stopped:
+                    said = str(stopped)
+                finally:
+                    subprocess.run = real_run
+                if not said.startswith("REFUSED:") or ran:
+                    problems.append(f"ghm {words[0]} {words[-1] if words[-1].startswith('-') else 'with a second folder'} was not refused: {said!r}")
+            dry = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "go", str(spots[0]), "--dry-run"],
+                                 capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
+                                 env={**os.environ, "GHM_DATA": str(DATA)}, timeout=ALONE_TIMEOUT)
+            if "PLAN ONLY" not in dry.stdout or list(spots[0].iterdir()) or tracked():
+                problems.append("ghm go --dry-run is not --plan: it wrote, tracked or planned nothing")
+            with contextlib.redirect_stdout(io.StringIO()):
+                main(["track", str(spots[0]), str(spots[1])])
+            if tracked() != [spot.resolve() for spot in spots[:2]]:
+                problems.append(f"ghm track with two folders listed {len(tracked())}")
+            with contextlib.redirect_stdout(io.StringIO()):
+                gone = main(["track", str(spots[2]), str(Path(tmp) / "no such")])
+                main(["untrack", str(spots[0]), str(spots[1])])
+            if not gone or tracked():
+                problems.append(f"ghm track took a list with a folder that is not there, or untrack left one of two: {tracked()}")
+            env = {**os.environ, "GHM_DATA": str(DATA)}
+            at_once = [subprocess.Popen([sys.executable, "-B", str(Path(__file__).resolve()), "track", str(spot)], env=env,
+                                        stdout=subprocess.DEVNULL, stdin=subprocess.DEVNULL) for spot in spots]
+            for child in at_once:
+                child.wait(timeout=ALONE_TIMEOUT)
+            if len(tracked()) != len(spots):
+                problems.append(f"{len(spots)} tracks at once listed {len(tracked())}")
+        finally:
+            DATA = real
+        if clinic_count(Path(tmp), lambda: "Traceback (most recent call last):\n  boom\n") is not None:
+            problems.append("a clinic that crashed was counted as 0 findings")
+    return problems
+
+
 def selftest() -> int:
     """In a throwaway data folder: a clone is its own home; the api answers; init with its flags puts a stack on a
     folder and tracks it; uninstall without --yes changes nothing; with --yes it takes out the stack's hooks and record,
@@ -1967,6 +2104,8 @@ def selftest() -> int:
                 listed = main(["run"])
             if listed or any(f"\n{name} " not in "\n" + out.getvalue() for name in REPORTS):
                 problems.append("bare `ghm run` did not list every report")
+            if not {"look", "breed"} <= set(REPORTS):
+                problems.append("`ghm run` has no door to lookGHM and breedGHM")
             if REPORTS.get("signals", ("",))[0] != "agents/agentsGHM.py" or report_words(["signals", "launch"]) != ["signals", "launch"]:
                 problems.append("`ghm run signals` is not agentsGHM's list of findings, and only that")
             try:
@@ -2199,7 +2338,7 @@ def selftest() -> int:
                 problems.append("update --after-package updated the package again, or handed off again")
             os.environ.pop("GHM_HOME", None)
             only = Path(tmp) / "preset-only"             # a folder on the default preset records no stack: `update` refused it until 2026-12-31
-            (only / ".claude" / "state").mkdir(parents=True)
+            (only / ".claude" / "state").mkdir(parents=True, exist_ok=True)
             (only / ".claude" / "preset.txt").write_text("keel\n[]\n", encoding="utf-8")
             asked = [renewed(only)]
             (only / ".claude" / "state" / "preset-local.json").write_text("{}", encoding="utf-8")
@@ -2222,6 +2361,23 @@ def selftest() -> int:
                 problems.append("api status's clinic count does not count needle lines, or a slow clinic was waited for")
             from unittest import mock
             import warmrun
+            import threading
+            from types import SimpleNamespace
+            row = {"began": None, "in": 1, "write": 2, "read": 900, "out": 4}
+            told = SimpleNamespace(rows_for=lambda repo: [row], by_week=lambda rows: [], scoreboard=lambda rows: [])
+            with mock.patch.dict(globals(), own_tools=lambda: (None, None, None, told)):
+                got = api("usage", [tmp])["sessions"][0]
+            if (got.get("tokens"), got.get("fresh")) != (907, 7):
+                problems.append(f"api usage does not give tokens and fresh (without cache reads): {got}")
+            both = threading.Barrier(2, timeout=10)          # one clinic at a time would leave the first waiting alone
+            seen = lambda repo, clinic=True: {"exists": True, "path": str(repo)}               # noqa: E731
+            with mock.patch.dict(globals(), clinic_count=lambda repo: both.wait() * 0 + 1, workspace_state=seen):
+                try:
+                    counts = [state["clinic_findings"] for state in workspace_states([tmp, tmp])]
+                except threading.BrokenBarrierError:
+                    counts = None
+            if counts != [1, 1]:
+                problems.append(f"api status runs the workspaces' clinics one after another: {counts}")
             slow, pid = Path(tmp) / "slow.py", Path(tmp) / "slow.pid"      # a slow clinic is stopped with the clinician it started
             slow.write_text("import subprocess, sys, time\nkid = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
                             f"open({str(pid)!r}, 'w').write(str(kid.pid))\ntime.sleep(60)\n", encoding="utf-8")
@@ -2274,6 +2430,7 @@ def selftest() -> int:
                 problems.append(f"`ghm {' '.join(words[:1])}` takes a folder that is not there")
         if not_a_folder(["usage", str(repo)]):
             problems.append("a folder that is there was refused")
+    problems += said_wrong()
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("GHM " + ("FAILED" if problems else "OK"))

@@ -14,5 +14,7 @@ they cost no tokens until one is read.
    `skill-library/<name>/`, not from `.claude/skills/<name>/`.
 3. When Max types `/<name>` for a custom skill, use `--name <name>` and follow it the same way.
 
+A hit marked `[ghm]` is in GithubMaster's own catalogue: `--name <name>` prints the command that installs it.
+
 Nothing is found? Try other words (a synonym, or the thing being changed). Never read `skill-library/` whole,
 and never read its INDEX.md whole either (it is 121 KB).

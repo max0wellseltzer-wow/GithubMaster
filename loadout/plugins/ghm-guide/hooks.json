@@ -211,6 +211,17 @@
     ]
    }
   ],
+  "PostToolUse": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/timebox_minutes.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/timebox/timebox.minutes/timebox_minutes.py\"",
+      "timeout": 1800
+     }
+    ]
+   }
+  ],
   "Stop": [
    {
     "hooks": [

@@ -35,6 +35,7 @@ def install(repo: Path) -> None:
     repo = settings_merge.repo_folder(repo).resolve()
     settings_merge.kit(HERE, repo, "flow_split.py", EVENTS, "--hook")
     skillsGHM.install(repo, skillsGHM.choose(SKILLS, False))
+    settings_merge.ignore(repo, [".claude/hooks/__pycache__/"], "flow.split")
 
 
 def selftest() -> int:

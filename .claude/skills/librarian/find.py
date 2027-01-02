@@ -4,9 +4,12 @@ Usage: find.py WORDS...          best matches (top 8), ours AND found
        find.py -n 20 WORDS...    more matches
        find.py --ours WORDS...   only ours (skill-library/)
        find.py --name NAME       one skill by exact name
+       find.py --selftest
 Ranks by a blend of word overlap and BM25 over name and description, from an index cached in the temp folder.
 Found skills (skills-extras/found/catalogue.tsv: skills from the internet, vetted, never installed) are marked
 [found]; their path is a local copy of the SKILL.md when one was made, else github:<repo>@<commit>/<path>.
+In GithubMaster its own catalogue (loadout/skills/, which no session lists) is searched too, marked [ghm]: such a
+skill is installed with loadout/skillsGHM.py, which fills in its {{GHM}} paths.
 """
 import json
 import math
@@ -23,14 +26,15 @@ CANDIDATES = [os.environ.get("SKILL_LIBRARY", ""), _HERE.parents[3] / "skill-lib
               _HERE.parents[1] if _HERE.parents[1].name == "skill-library" else "",  # this copy lives in skill-library/librarian/ (brain repo, 2026-11-16)
               "C:/Autotrade/skill-library"]
 LIB = next((Path(p) for p in CANDIDATES if p and Path(p).is_dir()), None)
-# No library here (it is the owner's brain repo): search the skills GithubMaster itself holds.
-OWN = [] if LIB else [folder for folder in (_HERE.parents[3] / "loadout", _HERE.parents[1]) if folder.is_dir()]
-if LIB is None and OWN:
+GHM = _HERE.parents[3]
+GHM_SKILLS = GHM / "loadout" / "skills"          # absent where this file was copied into another repo
+ALONE = LIB is None and GHM_SKILLS.is_dir()      # no big library (it is the owner's brain repo): GithubMaster's own skills answer
+if ALONE:
     LIB = _HERE.parents[1]
-if LIB is None:
+if LIB is None and sys.argv[1:] != ["--selftest"]:
     sys.exit("find.py: no skill-library found; set SKILL_LIBRARY. Looked in: " + ", ".join(str(p) for p in CANDIDATES if p))
-FOUND = LIB.parent / "skills-extras" / "found"
-CACHE = Path(tempfile.gettempdir()) / "skill_finder_index_v4.json"
+FOUND = LIB.parent / "skills-extras" / "found" if LIB else None
+CACHE = Path(tempfile.gettempdir()) / ("skill_finder_index_v5ghm.json" if GHM_SKILLS.is_dir() else "skill_finder_index_v4.json")
 K1, B, NAME_WEIGHT = 1.2, 0.75, 3
 
 
@@ -48,9 +52,10 @@ def stems(text):
 
 def load_index():
     """One entry per skill. Rebuilt only when a SKILL.md's time stamp or the skill count changes."""
-    paths = [p for folder in OWN for p in folder.rglob("SKILL.md")] if OWN else list(LIB.glob("*/SKILL.md"))
+    paths = list(LIB.glob("*/SKILL.md"))
     cat = FOUND / "catalogue.tsv"
-    stamp = [len(paths), max((p.stat().st_mtime for p in paths), default=0), LIB.as_posix(),
+    ghm = sorted(GHM_SKILLS.glob("*/*/*.*/SKILL.md"))
+    stamp = [len(paths) + len(ghm), max((p.stat().st_mtime for p in paths + ghm), default=0), LIB.as_posix(),
              cat.stat().st_mtime if cat.is_file() else 0]
     try:
         cached = json.loads(CACHE.read_text(encoding="utf-8"))
@@ -59,12 +64,17 @@ def load_index():
     except (OSError, ValueError, KeyError):
         pass
     docs = []
-    for p in paths:
+    catalogued = set(ghm)
+    for p in paths + ghm:
         with p.open(encoding="utf-8", errors="replace") as f:
             raw = f.read(4000)
         name, desc = head(raw, p.parent.name)
         body = stems(re.sub(r"^---.*?---", "", raw, flags=re.S))
         docs.append(dict(name=name, desc=desc, path=p.as_posix(), name_st=stems(name.replace("-", " ")), desc_st=stems(desc), body_st=body))
+        if p in catalogued:
+            docs[-1]["ghm"] = 1
+    ours = {d["name"] for d in docs if not d.get("ghm")}          # the library's own wins a shared name
+    docs = [d for d in docs if not (d.get("ghm") and d["name"] in ours)]
     docs += load_found(cat, {d["name"] for d in docs})
     try:
         tmp = CACHE.with_suffix(f".{os.getpid()}")
@@ -113,12 +123,13 @@ def rank(query, docs):
 
 def rank_body(query, docs):
     want = set(stems(query))
-    df = Counter(s for d in docs for s in set(d.get("body_st", [])) if s in want)
+    held = [want.intersection(d.get("body_st", [])) for d in docs]     # only the query's words are ever counted
+    df = Counter(s for words in held for s in words)
     avg = sum(len(d.get("body_st", [])) for d in docs) / max(len(docs), 1)
     hits = []
-    for d in docs:
+    for d, words in zip(docs, held):
         b = d.get("body_st", [])
-        tf = Counter(s for s in b if s in want)
+        tf = {w: b.count(w) for w in words}
         score = sum(math.log(1 + (len(docs) - df[w] + 0.5) / (df[w] + 0.5)) * tf[w] * (K1 + 1) / (tf[w] + K1 * (1 - B + B * len(b) / max(avg, 1))) for w in tf)
         if score:
             hits.append((round(score, 1), d))
@@ -128,11 +139,14 @@ def rank_body(query, docs):
 
 def rank_bm25(query, docs):
     want = set(stems(query))
-    df = Counter(s for d in docs for s in set(d["name_st"]) | set(d["desc_st"]))
+    held = [want.intersection(d["name_st"]) | want.intersection(d["desc_st"]) for d in docs]
+    df = Counter(s for words in held for s in words)
     lengths = [len(d["desc_st"]) + NAME_WEIGHT * len(d["name_st"]) for d in docs]
     avg = sum(lengths) / max(len(lengths), 1)
     hits = []
-    for d, n in zip(docs, lengths):
+    for d, n, words in zip(docs, lengths, held):
+        if not words:
+            continue
         tf = Counter(d["desc_st"])
         for s in d["name_st"]:
             tf[s] += NAME_WEIGHT
@@ -147,7 +161,31 @@ def rank_bm25(query, docs):
     return hits
 
 
+def selftest():
+    import subprocess
+    bad = []
+    with tempfile.TemporaryDirectory() as tmp:
+        lib = Path(tmp) / "skill-library" / "kettle-whistle"
+        lib.mkdir(parents=True)
+        (lib / "SKILL.md").write_text("---\nname: kettle-whistle\ndescription: tune the whistle of a kettle\n---\nBoil water.\n", encoding="utf-8")
+        env = {**os.environ, "SKILL_LIBRARY": str(lib.parent), "TMPDIR": tmp, "TEMP": tmp, "TMP": tmp}
+
+        def run(*words):
+            done = subprocess.run([sys.executable, "-B", str(_HERE), *words], capture_output=True, text=True, env=env)
+            return done.stdout + done.stderr
+        bad += ["the library's skill is not found"] * ("kettle-whistle" not in run("kettle", "whistle"))
+        if GHM_SKILLS.is_dir():
+            ask = ("deny", "rules", "bypass", "wrapper")
+            bad += ["GithubMaster's catalogue is not searched"] * ("[ghm] deny-bypass-audit" not in run(*ask))
+            bad += ["--name does not say how to install a catalogue skill"] * ("install <repo> deny-bypass-audit-rules" not in run("--name", "deny-bypass-audit-rules"))
+            bad += ["--ours lists a catalogue skill"] * ("[ghm]" in run("--ours", *ask))
+    print("\n".join(bad) or "find.py selftest OK")
+    return 1 if bad else 0
+
+
 def main(argv):
+    if argv == ["--selftest"]:
+        return selftest()
     top = 8
     if argv[:1] == ["-n"]:
         top, argv = int(argv[1]), argv[2:]
@@ -157,13 +195,15 @@ def main(argv):
     if argv[:1] == ["--name"]:
         path = LIB / argv[1] / "SKILL.md"
         if not path.is_file():
-            hit = [d for d in load_index() if (d.get("found") or OWN) and d["name"] == argv[1]]
-            if hit and OWN:
-                print(f"Read and follow {hit[0]['path']}")
-                return 0
+            hit = [d for d in load_index() if d.get("found") and d["name"] == argv[1]]
             if hit:
                 print(f"[found] Read {hit[0]['path']} (a found skill: reverse engineer it, do not install it)")
                 return 0
+            for d in load_index():
+                if d.get("ghm") and d["name"] == argv[1]:
+                    print(f"[ghm] {d['path']} (GithubMaster's catalogue; install: python {(GHM / 'loadout' / 'skillsGHM.py').as_posix()} "
+                          f"install <repo> {argv[1]})")
+                    return 0
         print(f"Read and follow {path.as_posix()}" if path.is_file() else f"NO SKILL named {argv[1]}")
         return 0 if path.is_file() else 1
     query = " ".join(argv)
@@ -171,9 +211,9 @@ def main(argv):
         print(__doc__)
         return 2
     docs = load_index()
-    hits = rank(query, [d for d in docs if not d.get("found")] if ours_only else docs)
+    hits = rank(query, [d for d in docs if not d.get("found") and (ALONE or not d.get("ghm"))] if ours_only else docs)
     for score, d in hits[:top]:
-        tag = "[found] " if d.get("found") else ""
+        tag = "[found] " if d.get("found") else "[ghm] " if d.get("ghm") else ""
         print(f"{score:5}  {tag}{d['name']}  {d['path']}  - {d['desc'][:160]}")
     if not hits:
         print("NO MATCH. Try other words.")

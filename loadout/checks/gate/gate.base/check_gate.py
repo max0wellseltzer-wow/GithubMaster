@@ -47,6 +47,7 @@ because a session that can delete a failing check will.
 from __future__ import annotations
 
 import calendar
+import collections
 import contextlib
 import hashlib
 import io
@@ -54,8 +55,10 @@ import json
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -65,6 +68,7 @@ ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude")
 OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 CHECKS = "config/checks.txt"
 TAIL = 30
+LINE = 400                 # characters of one output line that are kept: its two ends
 CHECK_TIMEOUT = 3600       # seconds one check may take (the bench's selftests take ~10 minutes)
 LIMIT = 8        # Max, 2026-11-16: keep 8. It is also Claude Code's own cap on a Stop hook sending a session back.
 PROC = Path("/proc")                                    # Linux only: where the running commands are. Absent elsewhere.
@@ -94,18 +98,78 @@ def ok(*args: str) -> bool:
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True).returncode == 0
 
 
+def kill_tree(pid: int) -> None:
+    """End a process and everything it started. Killing only the shell left a stopped check's children writing into
+    the tree after the commit was refused (2027-01-01). No new process group: Ctrl-C must still reach the checks.
+    Each process is stopped before its children are listed, so it cannot start one unseen. Not reached: a child
+    whose parent had already ended."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True)
+        return
+    found = [pid]
+    for each in found:                       # grows while it is walked
+        with contextlib.suppress(OSError):
+            os.kill(each, signal.SIGSTOP)
+        table = ""
+        with contextlib.suppress(OSError):   # a machine with no ps still ends the shell itself
+            table = subprocess.run(["ps", "-A", "-o", "pid=", "-o", "ppid="], capture_output=True, text=True).stdout
+        found += [int(child) for child, parent in (row.split() for row in table.splitlines()) if int(parent) == each]
+    for each in found:
+        with contextlib.suppress(OSError):
+            os.kill(each, signal.SIGKILL)
+
+
+def brief(*printed) -> str:
+    """The end of a check's output, small enough to send back whatever was printed: TAIL lines, as many lines
+    above them that say FAILED, and of a long line only its two ends. `printed` are the files the check wrote into,
+    read in pieces: memory stays small however much is in them (a check that prints without end must not take the
+    machine with it)."""
+    tail: collections.deque = collections.deque()
+    hidden: collections.deque = collections.deque(maxlen=TAIL)       # a failure above the tail is still named
+    blank = 0                                                        # empty lines not yet followed by a full one
+    for file in printed:
+        left = os.fstat(file.fileno()).st_size                       # a process that got away may still be writing
+        file.seek(0)
+        held, failed = b"", False
+        while left > 0 and (piece := file.readline(min(left, 65536))):
+            left -= len(piece)
+            held, failed = held + piece, failed or b"FAILED" in piece
+            if len(held) > 8 * LINE:                                 # 4 bytes hold any character
+                held = held[:4 * LINE] + held[-4 * LINE:]
+            if left > 0 and not piece.endswith(b"\n"):
+                continue
+            for line in held.decode("utf-8", "replace").splitlines():
+                if not line.strip():
+                    blank = min(blank + 1, TAIL) if tail else 0
+                    continue
+                if len(line) > LINE:
+                    line = f"{line[:LINE // 2]} ... {line[-LINE // 2:]}"
+                tail.extend([("", False)] * blank + [(line, failed)])
+                blank = 0
+                while len(tail) > TAIL:
+                    old, said = tail.popleft()
+                    if said:
+                        hidden.append(old)
+            held, failed = b"", False
+    return "\n".join([*hidden, *(line for line, _ in tail)])
+
+
 def run(command: str) -> tuple[bool, str]:
     """Run one check without the variables git lends a commit's hook. With them, a check that runs git in
-    another folder (a selftest's throwaway repo) writes into this commit's index and the commit fails."""
+    another folder (a selftest's throwaway repo) writes into this commit's index and the commit fails.
+    No stdin and a limit: a check that waits on a question, or never ends, fails instead of every commit hanging."""
     env = {name: value for name, value in os.environ.items() if name not in GIT_LENDS}
-    try:                # no stdin and a limit: a check that waits on a question, or never ends, fails instead of every commit hanging
-        done = subprocess.run(command, cwd=ROOT, shell=True, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", env=env, stdin=subprocess.DEVNULL, timeout=CHECK_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        return False, f"still running after {CHECK_TIMEOUT} seconds: stopped"
-    lines = (done.stdout + done.stderr).strip().splitlines()
-    hidden = [line for line in lines[:-TAIL] if "FAILED" in line]       # a failure above the tail is still named
-    return done.returncode == 0, "\n".join(hidden + lines[-TAIL:])
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        with subprocess.Popen(command, cwd=ROOT, shell=True, stdin=subprocess.DEVNULL, stdout=out, stderr=err, env=env) as check:
+            try:
+                check.wait(timeout=CHECK_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                kill_tree(check.pid)
+                return False, f"{brief(out, err)}\nstill running after {CHECK_TIMEOUT} seconds: stopped".lstrip()
+            except BaseException:
+                kill_tree(check.pid)
+                raise
+        return check.returncode == 0, brief(out, err)
 
 
 def run_all() -> int:
@@ -160,16 +224,18 @@ def sent_back(event: dict) -> int:
     folder = git_folder()
     session = str(event.get("session_id") or "?")
     try:
-        before = json.loads((folder / "gate-sent-back.json").read_text(encoding="utf-8")).get(session, 0) \
-            if folder and event.get("stop_hook_active") else 0
+        held = json.loads((folder / "gate-sent-back.json").read_text(encoding="utf-8")) if folder else {}
+        held = held if isinstance(held, dict) else {}
     except (OSError, ValueError):
-        before = 0
+        held = {}
+    times = (held.pop(session, 0) if event.get("stop_hook_active") else 0) + 1
     try:
-        if folder:
-            (folder / "gate-sent-back.json").write_text(json.dumps({session: before + 1}), encoding="utf-8")
+        if folder:      # the other sessions' counts are kept, the newest last; one was rewritten alone and LIMIT never came
+            kept = dict([*((k, v) for k, v in held.items() if k != session), (session, times)][-20:])
+            (folder / "gate-sent-back.json").write_text(json.dumps(kept), encoding="utf-8")
     except OSError:
         pass
-    return before + 1
+    return times
 
 
 def settling() -> bool:
@@ -348,6 +414,11 @@ def commit_gated() -> bool:
         return False
 
 
+def skipped_hook() -> bool:
+    """Did HEAD arrive by a route that runs no pre-commit hook (cherry-pick, rebase, revert, am)?"""
+    return git("log", "-g", "-1", "--format=%gs", "HEAD").startswith(("cherry-pick", "rebase", "pull --rebase", "revert", "am:"))
+
+
 def made_here(event: dict) -> bool:
     """Was HEAD committed since this session began (its transcript's first timestamp)? A session that only answers in
     a clean checkout is not made to wait for the list."""
@@ -364,7 +435,7 @@ def stop(event: dict) -> int:
     head = git("rev-parse", "HEAD")
     porcelain = git("status", "--porcelain")
     behind = unpushed_commits(git("branch", "--show-current"))
-    gated = commit_gated()
+    gated = commit_gated() and not (skipped_hook() and made_here(event))
     if not (porcelain or behind) and (gated or not made_here(event)):
         return 0
     if settling():
@@ -447,6 +518,11 @@ def refuses(cmd: str) -> str:
         while i < len(w) and w[i].startswith("-"):
             i += 2 if w[i] in ("-C", "-c", "--git-dir", "--work-tree") else 1
         sub, rest = (w[i] if i < len(w) else ""), w[i + 1:]
+        for k, key in enumerate(keys + ([" ".join(rest[-2:])] if sub == "config" else [])):     # an alias hides what it runs
+            name, body = (re.split("[= ]", key, maxsplit=1) + [""])[:2]      # -c joins with =, config with a space
+            why = refuses(body[1:] if body.startswith("!") else "git " + body) if body and name.lower().startswith("alias.") else ""
+            if why:
+                return why
         if sub == "config":
             keys += [a for a in rest if not a.startswith("-")][:1] if not {"--get", "--get-all", "--list", "-l"} & set(rest) else []
         if any("hookspath" in a.lower() for a in keys) and rest[-1:] != [".githooks"]:
@@ -463,7 +539,8 @@ def selftest() -> int:
     The same state again is silent and noticed. A git commit running in the repo is silent and noticed (where there
     is no /proc that step is skipped, and the case only says so)."""
     import tempfile
-    global ROOT
+    import tracemalloc
+    global ROOT, CHECK_TIMEOUT
     for name in GIT_LENDS:        # under a git hook git lends this commit's index: the throwaway repo must not use it
         os.environ.pop(name, None)
     failed: list[str] = []
@@ -557,7 +634,32 @@ def selftest() -> int:
         git_run("config", "core.hooksPath", str(gated))
         code, out, err = stop_once({**event2, "session_id": "gated"})
         case("where commits meet the list, the Stop leaves it to them", code == 2 and UNCOMMITTED in err, f"exit {code}, {err[:200]}")
+        (repo / "a.txt").write_text("good\n", encoding="utf-8")
+        git_run("commit", "-qam", "good")
+        git_run("branch", "side")
+        git_run("checkout", "-q", "side")
+        (repo / "a.txt").write_text("bad\n", encoding="utf-8")
+        git_run("commit", "-qam", "bad on the side")
+        git_run("checkout", "-q", "main")
+        git_run("cherry-pick", "side")
+        git_run("push", "-q", "origin", "main")
+        log.write_text('{"type":"user","timestamp":"2020-01-01T00:00:00.000Z"}\n', encoding="utf-8")
+        code, out, err = stop_once({**event2, "session_id": "picked"})
+        case("a cherry-pick ran no commit hook, so the Stop runs the list", code == 2 and "CHECK FAILED" in err, f"exit {code}, {err[:200]}")
         git_run("config", "--unset", "core.hooksPath")
+        for who, want in (("one", 1), ("two", 1), ("one", 2), ("two", 2)):
+            got = sent_back({"session_id": who, "stop_hook_active": True}) if want > 1 else sent_back({"session_id": who})
+            case(f"session {who} is counted {want} beside another", got == want, str(got))
+        for line in ("git -c alias.c='commit -n' c -m x", "git config alias.ci 'commit --no-verify'", "git -c alias.p='!git commit -n' p"):
+            case(f"refused: {line}", bool(refuses(line)))
+        case("an ordinary alias is let be", not refuses("git config alias.st 'status -s'"))
+        if os.name != "nt":
+            global CHECK_TIMEOUT
+            kept, CHECK_TIMEOUT = CHECK_TIMEOUT, 1
+            run("(sleep 2; echo x > late) ; true")
+            CHECK_TIMEOUT = kept
+            time.sleep(2.5)
+            case("a check stopped for time leaves nothing running", not (repo / "late").exists())
         (repo / CHECKS).unlink()
         subprocess.run(["git", "reset", "-q"], cwd=repo, capture_output=True)
 
@@ -583,6 +685,28 @@ def selftest() -> int:
                  code == 0 and not err and "settling" in ledger_text()[len(before):], f"exit {code}, stderr {err[:120]!r}")
         else:
             case("no /proc here, so the commit-running case is skipped", True)
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        was, ROOT, CHECK_TIMEOUT = (ROOT, CHECK_TIMEOUT), Path(tmp), 2
+        (ROOT / "late.py").write_text("import time\nprint('early', flush=True)\ntime.sleep(4)\nopen('late.txt', 'w')\n", encoding="utf-8")
+        passed, tail = run(f'"{sys.executable}" late.py && echo done')
+        time.sleep(4)
+        case("a check past its limit leaves no child running", not passed and not (ROOT / "late.txt").exists(), tail[:200])
+        case("and what it printed before the limit is shown", "stopped" in tail and "early" in tail, tail[:200])
+        (ROOT / "wide.py").write_text("print('HEAD' + 'x' * 5000000 + 'END')\nprint('FAILED y\\n' * 10000 + 'last')\nraise SystemExit(1)\n",
+                                      encoding="utf-8")
+        passed, tail = run(f'"{sys.executable}" wide.py')
+        case("one huge line and 10000 FAILED lines come back small", not passed and len(tail) < 30000 and "last" in tail, str(len(tail)))
+        (ROOT / "wide.py").write_text("print('HEAD' + 'x' * 5000 + 'END')\nraise SystemExit(1)\n", encoding="utf-8")
+        tail = run(f'"{sys.executable}" wide.py')[1]
+        case("a long line keeps both of its ends", tail.startswith("HEAD") and tail.endswith("END") and len(tail) <= LINE + 5, tail[-40:])
+        (ROOT / "loud.py").write_text("for _ in range(40000):\n    print('x' * 1000)\nprint('last')\nraise SystemExit(1)\n", encoding="utf-8")
+        tracemalloc.start()
+        passed, tail = run(f'"{sys.executable}" loud.py')
+        peak = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        case("40 MB of output is not held in memory", not passed and tail.endswith("last") and peak < 8_000_000, f"peak {peak} bytes")
+        ROOT, CHECK_TIMEOUT = was
 
     print("GATE SELFTEST PASS" if not failed else f"GATE SELFTEST FAILED: {', '.join(failed)}")
     return 0 if not failed else 1

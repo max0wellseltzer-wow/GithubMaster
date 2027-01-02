@@ -537,20 +537,45 @@ GHM_HOOK(mainpush_refuse) {
 
 // ---- guards/bigwrite/bigwrite.cap -------------------------------------------------------------------------
 GHM_HOOK(bigwrite_cap) {
-    const Json& ask = ev["tool_input"];              // same body as the Python guard: content, new_string, new_source, edits[].new_string
+    const Json& ask = ev["tool_input"];              // same parts as the Python guard: (path, text written to it)
     if (!ask.is_obj()) return Json();
+    std::vector<std::pair<std::string, std::string>> parts;
+    if (ev["tool_name"].text() == "apply_patch") {   // Codex: only the + lines of each file of the patch
+        std::string patch = ask["command"].text();
+        for (size_t at = 0, end = 0; at <= patch.size(); at = end + 1) {
+            end = std::min(patch.find('\n', at), patch.size());
+            std::string line = patch.substr(at, end - at), head = line.substr(0, line.find_last_not_of(" \t\r\f\v") + 1);
+            size_t skip = 0;
+            for (const char* mark : {"*** Add File: ", "*** Update File: ", "*** Move to: "})
+                if (head.rfind(mark, 0) == 0 && head.size() > std::strlen(mark)) skip = std::strlen(mark);
+            if (skip) parts.push_back({head.substr(skip), ""});
+            else if (!parts.empty() && line.rfind("+", 0) == 0)
+                parts.back().second += (parts.back().second.empty() ? "" : "\n") + line.substr(1);
+        }
+    } else {
+        std::string text;
+        for (const char* k : {"content", "new_string", "new_source"}) if (ask[k].is_str()) text += ask[k].str;
+        for (auto& e : ask["edits"].arr) if (e.is_obj() && e["new_string"].is_str()) text += e["new_string"].str;
+        parts.push_back({path_of(ev).empty() ? ask["notebook_path"].text() : path_of(ev), text});
+    }
+    auto fault = [](const std::string& body) -> std::string {          // encode("utf-8", "replace"): a lone surrogate is one "?"
+        return kit::encoded(body).size() > 1000000 ? "over 1,000,000 bytes" : body.find('\0') != std::string::npos ? "with NUL bytes" : "";
+    };
     std::string body;
-    for (const char* k : {"content", "new_string", "new_source"}) if (ask[k].is_str()) body += ask[k].str;
-    for (auto& e : ask["edits"].arr) if (e.is_obj() && e["new_string"].is_str()) body += e["new_string"].str;
-    size_t size = kit::encoded(body).size();         // encode("utf-8", "replace"): a lone surrogate is one "?"
-    std::string why = size > 1000000 ? "over 1,000,000 bytes"
-                    : body.find('\0') != std::string::npos ? "with NUL bytes" : "";
+    for (auto& part : parts) body += part.second;
+    std::string why = fault(body);
     if (why.empty()) return Json();
-    fs::path top = kit::root(ev), path = path_of(ev).empty() ? ask["notebook_path"].text() : path_of(ev);
-    bool inside = false;
-    std::string rel = kit::rel_to(path.is_absolute() ? path : top / path, top, &inside);
-    std::string first = rel.substr(0, rel.find('/'));
-    if (inside && (first == "scratch" || first == "data")) return Json();
+    fs::path top = kit::root(ev);
+    body.clear();
+    for (auto& part : parts) {
+        fs::path path = part.first;
+        bool inside = false;
+        std::string rel = kit::rel_to(path.is_absolute() ? path : top / path, top, &inside);
+        std::string first = rel.substr(0, rel.find('/'));
+        if (!inside || (first != "scratch" && first != "data")) body += part.second;
+    }
+    why = fault(body);
+    if (why.empty()) return Json();
     return kit::deny("[bigwrite.cap] Content " + why + " is not written into the repo's files. Put it in scratch/ or "
                      "data/ (generate it with a script, or write a pointer).");
 }

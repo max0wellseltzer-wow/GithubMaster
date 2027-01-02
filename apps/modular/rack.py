@@ -783,8 +783,36 @@ class Rack:
         sys.exit(1 if failed else 0)
 
 
+def problems():
+    """The command line refuses what it cannot run, in one line, and writes nothing."""
+    bad = []
+    with tempfile.TemporaryDirectory() as t:
+        subprocess.run(["git", "init", "-q", t], check=True)
+        for words in (["bogus"], ["start"], ["do", "true"], ["receipt"], ["build"], ["save"]):
+            q = subprocess.run([sys.executable, "-B", __file__, *words], cwd=t, capture_output=True, text=True, timeout=60)
+            if not q.returncode or not q.stderr.startswith("REFUSED") or "Traceback" in q.stderr:
+                bad.append(f"rack.py {' '.join(words)}: exit {q.returncode}: {q.stderr.strip()[-80:]}")
+        if (pathlib.Path(t) / ".git" / "ghm-rack").exists():
+            bad.append("a refused call left .git/ghm-rack behind")
+    return bad
+
+
+NEEDS = {"build": 2, "default": 2, "get": 0, "put": 1, "stack": 1, "unput": 0, "undo": 0, "flow": 1,
+         "start": 0, "ask": 1, "done": 1, "do": 1, "save": 1, "see": 1, "receipt": 0}
+IN_RACK = ("start", "ask", "done", "do", "save", "see", "receipt")     # these run inside a workspace that has a rack
+
+
 def main(a):
+    if a[:1] == ["--selftest"]:
+        bad = problems()
+        print("\n".join(bad + ["RACK FAILED" if bad else "RACK OK"])); sys.exit(1 if bad else 0)
     if len(a) < 1 or a[0] in ("-h", "--help"): print(__doc__); return
+    if a[0] not in NEEDS or len(a) - 1 < NEEDS[a[0]]:
+        sys.exit(f"REFUSED: {'no command ' + repr(a[0]) if a[0] not in NEEDS else a[0] + ' needs more words'}. rack.py --help lists them. Nothing was written.")
+    if a[0] in IN_RACK:
+        at = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], capture_output=True, text=True)
+        if at.returncode or not (pathlib.Path(at.stdout.strip()) / "ghm-rack" / "state.json").is_file():
+            sys.exit("REFUSED: no rack in this folder: `rack.py build RACK.json .` makes one. Nothing was written.")
     if a[0] == "build": return build(a[1], a[2])
     if a[0] == "default": return make_default(a[1], a[2])
     if a[0] == "get": return get_rack(a[1] if len(a) > 1 else ".", a[2] if len(a) > 2 else None)

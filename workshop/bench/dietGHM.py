@@ -161,7 +161,7 @@ def day(repo: Path, home: dict | None = None, heard: list | None = None) -> dict
             text = told(event, done.returncode, done.stdout, done.stderr)
             if heard is not None:
                 heard.append((moment, ledger_name(command), done.returncode, done.stdout, done.stderr))
-            text = placed(text, repo, LOADOUT.parent, *(home or {}).values())
+            text = placed(text, repo, LOADOUT.parent, *(value for key, value in (home or {}).items() if key != "PATH"))
             cell = row.setdefault(ledger_name(command), [0, 0, 0])
             sleeper = ASLEEP.match(command)                       # its setting is off: the shell ended the line, no program started
             cell[0], cell[1], cell[2] = cell[0] + (not (sleeper and not env.get(sleeper[1]))), cell[1] + len(text.strip().encode("utf-8")), cell[2] + round((spent() - began) * 1000)
@@ -237,12 +237,22 @@ def put_on(name: str, repo: Path, home: dict, loadout: Path = LOADOUT) -> str:
     return "" if not done.returncode else (said.strip().splitlines() or ["no output"])[-1][:600]      # whole: the path in it is longer on some machines
 
 
+def path_with_graphify(folder: Path) -> str:
+    """PATH, with a silent graphify at its end: where the real one is not installed (GitHub's machines) the graph's hook
+    says so at every start, and that line is the machine's, not the piece's (2027-01-02: 98 bytes called growth)."""
+    folder.mkdir()
+    (folder / "graphify").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
+    (folder / "graphify").chmod(0o755)
+    (folder / "graphify.cmd").write_text("@exit /b 0\n", encoding="utf-8")
+    return os.pathsep.join(filter(None, (os.environ.get("PATH"), str(folder))))
+
+
 def measured(name: str) -> dict:
     """{"day", "standing"} of a preset, stack or piece in a fresh repo, or {"refused": why}."""
     with tempfile.TemporaryDirectory(prefix="diet-", ignore_cleanup_errors=True) as tmp:
         repo, own = folder(Path(tmp)), Path(tmp) / "home"      # a home of its own: this PC's notes and lists are not the pieces' cost
         own.mkdir()
-        home = {"HOME": str(own), "USERPROFILE": str(own), "GHM_DATA": str(own / ".githubmaster")}
+        home = {"HOME": str(own), "USERPROFILE": str(own), "GHM_DATA": str(own / ".githubmaster"), "PATH": path_with_graphify(Path(tmp) / "bin")}
         why = put_on(name, repo, home)
         if why:
             return {"refused": why.replace(str(Path(tmp)), "<at>")}
@@ -265,6 +275,8 @@ def grew(was: dict, now: dict) -> list[str]:
     two hooks made one, or a text that moved from one to the other, pass."""
     out = []
     if "refused" in now or "refused" in was:
+        if re.search(r"needs [\w-]+ installed first", now.get("refused", "")):      # no dot in the name: not one of our pieces
+            return []                # a tool this machine does not have (rtk on GitHub's) says nothing about the piece
         return [f"no longer installs: {now['refused']}"] if "refused" in now and "refused" not in was else []
     for moment, row in now["day"].items():
         old = was["day"].get(moment, {})

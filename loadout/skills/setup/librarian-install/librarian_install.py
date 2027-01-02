@@ -38,7 +38,8 @@ def add(name: str, repo: Path) -> int:
     if out.startswith("[found]"):
         print(f"refused: {name} is a found skill (read it, do not install it): {out}")
         return 1
-    if not out.startswith("Read and follow "):
+    own = out.startswith("[ghm]")                         # GithubMaster's catalogue: its installer fills in paths
+    if not own and not out.startswith("Read and follow "):
         print(out or f"NO SKILL named {name}")
         return 1
     src = Path(out[len("Read and follow "):].strip()).parent
@@ -46,7 +47,7 @@ def add(name: str, repo: Path) -> int:
     if dest.exists():
         print(f"already there: {dest}")
         return 1
-    if GM / "loadout" / "skills" in src.parents:          # GithubMaster's own (no big library here): its installer fills in paths
+    if own:
         r = subprocess.run([sys.executable, "-B", str(GM / "loadout" / "skillsGHM.py"), "install", str(repo), name], capture_output=True, text=True)
         if r.returncode or not dest.is_dir():
             print((r.stdout + r.stderr).strip() or f"NO SKILL named {name}")

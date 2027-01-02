@@ -21,6 +21,10 @@ gets a few words, after the 2026-11-07 "what is s5o?" incident), `terse`, or `ti
 plugin's ultracave rules cut to what did the work there, two bad/good pairs and "then cut again", at session start
 only and with no line per prompt; --start only, the other events read it as terse). `off` gives nothing.
 
+"stop caveman", "caveman off" or "normal mode" typed in the session turns the lines for a person off until "caveman mode
+on" or /caveman: read back from the transcript, so it holds after a compaction or a resume. The words and the safety
+exception are caveman's (JuliusBrussee/caveman, Apache-2.0).
+
     --selftest
 """
 
@@ -34,7 +38,8 @@ from pathlib import Path
 
 CORE = ("Reply style (caveman.core, a hook of this workspace): write every reply to a person in terse fragments. "
         "Drop filler, pleasantries, hedges, restating and closing recaps. Keep every fact, number, negation, path, "
-        "command, code and error string verbatim. Code, commits, files and docs: normal prose.")
+        "command, code and error string verbatim. Code, commits, files and docs: normal prose. "
+        "Full sentences for security warnings, confirming anything irreversible, and steps the person must follow.")
 TIGHT = ("Reply style (caveman.core tight): every reply to a person is payload only. "
          "Answer what was asked, then stop: no background, no examples, no offers, no recap, each fact once. "
          "Fragments where the order stays clear; one word when one word is enough. Then cut again.\n"
@@ -52,12 +57,13 @@ TIGHT = ("Reply style (caveman.core tight): every reply to a person is payload o
          "Renaming or removing a function: search for parts of its name; a caller may build it from pieces "
          "(\"do_\" + word) or spell it clean-rows.")
 GLOSS = " An id, file name or coined term the reader may not know: a few plain words on first use."
-GATE = "Reply terse (caveman.gate): fragments, no filler or recap, every fact and number kept."
+GATE = ("Reply terse (caveman.gate): fragments, no filler or recap, every fact and number kept; "
+        "warnings, irreversible actions and steps in full sentences.")
 SUB = ("Report style (caveman.sub): your final report goes to another model, not a person. Fragments only: "
        "findings, paths with line numbers, verbatim errors. No preamble, no recap, nothing it did not ask for.")
 EVENT = {"--start": "SessionStart", "--prompt": "UserPromptSubmit", "--sub": "SubagentStart", "--later": "UserPromptSubmit"}
 AFTER = 2
-REMIND = "Caveman ultracave still on (caveman.later): terse fragments, every fact kept."
+REMIND = "Caveman ultracave still on (caveman.later): terse fragments, every fact kept; warnings and steps in full."
 PLUGINS = Path.home() / ".claude" / "plugins" / "installed_plugins.json"
 
 
@@ -88,6 +94,50 @@ def prompts_so_far(transcript: str) -> int:
     except OSError:
         return 0
     return count
+
+
+LEAD = r"(?:^|[.!?]\s+)\s*(?:(?:ok|okay|thanks|please|now),?\s+)*"    # the words are an order, not a mention
+OFF = (r"(?:stop|disable|turn off|quit)\s+(?:the\s+)?caveman\b|caveman(?:\s+mode)?\s+off\b|"
+       r"(?:(?:go|switch|return)\s+)?(?:back\s+)?(?:to\s+)?normal\s+mode(?=\s*(?:please|again)?\s*(?:$|[.!?,;]))")
+ON = r"/(?:caveman:)?(?:caveman|ultracave)\b(?!\s+off)|caveman(?:\s+mode)?\s+on\b"
+SWITCH = re.compile(f"{LEAD}(?:(?P<off>{OFF})|(?P<on>{ON}))", re.I)
+HINT = re.compile(rb"[Cc][Aa][Vv][Ee][Mm][Aa][Nn]|[Nn]ormal\s+[Mm]ode")
+QUOTED = re.compile(r'(["`])(?:(?!\1).)*\1')                          # a prompt that quotes the words gives no order
+
+
+def typed_prompts(transcript: str):
+    """The text of each prompt the person typed that could hold a switch; summaries, tool results and metadata are not."""
+    try:
+        raw = Path(transcript).read_bytes()
+    except OSError:
+        return
+    end = 0
+    for found in HINT.finditer(raw):                                 # only the lines that hold the words are parsed
+        if found.start() < end:
+            continue
+        end = raw.find(b"\n", found.start())
+        end = len(raw) if end < 0 else end
+        line = raw[raw.rfind(b"\n", 0, found.start()) + 1:end]
+        try:
+            row = json.loads(line)
+            if row["type"] != "user" or row.get("isMeta") or row.get("isCompactSummary") or row.get("isSidechain"):
+                continue
+            content = row["message"]["content"]
+            if isinstance(content, str):
+                yield content
+            else:
+                yield from (part["text"] for part in content if part.get("type") == "text")
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+
+
+def caveman_off(transcript: str, prompt: str = "") -> bool:
+    """True when the last switch the person typed, in the transcript or this prompt, was off."""
+    off = False
+    for text in [*typed_prompts(transcript), prompt]:
+        for found in SWITCH.finditer(QUOTED.sub(" ", text)):
+            off = found.group("off") is not None
+    return off
 
 
 def later(given: dict, state: Path) -> str:
@@ -126,7 +176,10 @@ def line(event: str, prompt: str = "", style: str | None = None) -> str:
 
 def answer(event: str, given: dict, state: Path | None = None) -> str:
     state = state or Path(__file__).resolve().parent / ".cave_later"
-    said = later(given, state) if event == "--later" else line(event, str(given.get("prompt") or ""))
+    prompt = str(given.get("prompt") or "")
+    if event != "--sub" and caveman_off(str(given.get("transcript_path") or ""), prompt):   # a report has no reader to ask
+        return ""
+    said = later(given, state) if event == "--later" else line(event, prompt)
     return json.dumps({"hookSpecificOutput": {"hookEventName": EVENT[event], "additionalContext": said}}) if said else ""
 
 
@@ -161,6 +214,24 @@ def selftest() -> int:
         more.write(json.dumps({"type": "system", "subtype": "compact_boundary"}) + "\n")
     bad += ["later did not give them again after a compaction"] * (not answer("--later", given, tmp / "st"))
     bad += ["no plugin, no fallback"] * (plugin_rules(tmp / "none.json") != "")
+    bad += ["the default rules have no safety exception"] * any("warnings" not in rule for rule in (CORE, GATE, REMIND))
+    off = tmp / "off.jsonl"
+    def typed(*prompts, **more):
+        off.write_text("".join(json.dumps({"type": "user", "message": {"content": p}, **more}) + "\n" for p in prompts),
+                       encoding="utf-8")
+        return {"session_id": "s2", "transcript_path": str(off)}
+    for words in ("normal mode", "Normal mode please.", "ok, stop caveman", "Thanks. Go back to normal mode", "caveman off"):
+        bad += [f"{words!r}: the rules came back after a compaction"] * bool(answer("--start", typed(words, "next")))
+    for words in ("how do I leave vim normal mode?", 'the card says "stop caveman" to end it', "normal mode of a list"):
+        bad += [f"{words!r} switched caveman off"] * (not answer("--start", typed(words)))
+    bad += ["'caveman mode on' did not bring it back"] * (not answer("--start", typed("normal mode", "caveman mode on")))
+    bad += ["a compaction summary that quotes the words switched it off"] * (
+        not answer("--start", typed("stop caveman", isCompactSummary=True)))
+    bad += ["the prompt that says stop still got a line"] * bool(
+        answer("--prompt", {"prompt": "stop caveman. why is it slow?"}))
+    bad += ["a question after 'normal mode' got a line"] * bool(
+        answer("--prompt", {**typed("normal mode"), "prompt": "why is it slow?"}))
+    bad += ["'later' spoke after 'normal mode'"] * bool(answer("--later", typed("normal mode", "a", "b"), tmp / "st2"))
     for item in bad:
         print("  " + item)
     print("CAVE LINE FAILED" if bad else "CAVE LINE OK")

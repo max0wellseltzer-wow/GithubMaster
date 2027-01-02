@@ -11,7 +11,8 @@ What it does, at a stop:
 1. Changed files: uncommitted (git diff HEAD), new and untracked, and committed but not pushed (@{u}..HEAD).
    Only .py files that are not tests themselves and not in the workspace's .claude/ folder.
 2. Their tests: tests_near.tests_of (a tracked test file that imports the module or is named after it). A file with
-   no test is skipped: there is nothing to check yet. The first MAX_FILES files that have tests are checked.
+   no test is skipped: there is nothing to check yet. MAX_FILES of them are checked at a stop; the rest are named and
+   checked at later stops.
 3. twice.diff: the tests run twice; differing exit codes or lines mean the tests are not steady.
 4. mutate.flip: up to mutate_flip.LIMIT operators flipped one at a time, the tests run each time; a flip the tests
    still pass is a survivor, logic no test checks. The file is always put back (mutate_flip.flip's try/finally).
@@ -21,8 +22,8 @@ Each test run has a cap, so that a file's runs fit in what is left of the budget
 with its whole process group. Before the flips, a copy of the file goes to the git folder (ghm-deep-check-backup/);
 if the check is killed mid-way, the next stop puts the file back from it and says so. A file changed since then is
 kept as it is, and named only when a flipped line is still in it.
-The same changes are never checked twice (state: ghm-deep-check.json in the git folder, keyed by a hash of the
-diff), and it stops starting new work after BUDGET seconds, well inside the Stop hook's limit (1800 s, settings_merge.LIMIT). Silent when the event says
+A file is not checked twice while it and its tests stay as they were (state: ghm-deep-check.json in the git folder).
+The check stops starting new work after BUDGET seconds, well inside the Stop hook's limit (1800 s, settings_merge.LIMIT). Silent when the event says
 stop_hook_active, or when pytest is not installed.
 """
 
@@ -53,21 +54,15 @@ STATE = "ghm-deep-check.json"
 
 
 def changed(top: Path) -> dict:
-    """{changed file: its tests}, for the first MAX_FILES changed files that have tests. -z: paths with spaces."""
+    """{changed file: its tests}, for every changed file that has tests. -z: paths with spaces."""
     names = set(kit.git(top, "diff", "-z", "--name-only", "HEAD").split("\0"))
     names |= set(kit.git(top, "ls-files", "-z", "--others", "--exclude-standard").split("\0"))
     if kit.git(top, "rev-parse", "--abbrev-ref", "@{u}").strip():
         names |= set(kit.git(top, "diff", "-z", "--name-only", "@{u}..HEAD").split("\0"))
     code = sorted(n for n in names if n.endswith(".py") and not tests_near.is_test(Path(n).name)
                   and not n.startswith(".claude/") and (top / n).is_file())[:MAX_SEEN]
-    found = {}
-    for n in code:
-        tests = tests_near.tests_of(top, top / n)
-        if tests:
-            found[n] = tests
-        if len(found) == MAX_FILES:
-            break
-    return found
+    texts = tests_near.test_texts(top) if code else []
+    return {n: tests for n in code if (tests := tests_near.tests_of(top, top / n, texts))}
 
 
 BACKUP = "ghm-deep-check-backup"
@@ -114,9 +109,8 @@ def restore(top: Path) -> list:
 
 
 def stamp(top: Path, files: list) -> str:
-    text = kit.git(top, "diff", "HEAD") + "".join((top / f).read_text(encoding="utf-8", errors="replace")
-                                                   for f in files)
-    return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:16]
+    text = b"\0".join((top / f).read_bytes() for f in files if (top / f).is_file())
+    return hashlib.sha256(text).hexdigest()[:16]
 
 
 PYTEST: dict = {}      # {folder: has pytest}: asked once per process (the selftest asked 4 times, 2026-12-13)
@@ -157,6 +151,8 @@ def check(top: Path, files: dict, deadline: float) -> list:
         cap = left / (mutate_flip.LIMIT + 3)
         if cap < 1:
             found.append(f"(time budget spent: {rel} and later files not checked)")
+            for later in list(files)[list(files).index(rel):]:
+                del files[later]          # not checked, so not marked as checked
             break
         command = f'"{sys.executable}" -m pytest -q -p no:cacheprovider ' + " ".join(f'"{t}"' for t in tests)
         here = Path.cwd()
@@ -199,18 +195,25 @@ def reply(ev: dict) -> dict | None:
     if back:
         return kit.block(f"[deep.check] An earlier check was stopped mid-way; {'; '.join(back)}. "
                          "Check those files are as you left them.")
-    files = changed(top)
-    if not files:
+    every = changed(top)
+    if not every:
         return None
-    mark = stamp(top, list(files))
-    if kit.load(top, STATE).get("checked") == mark:
+    done = kit.load(top, STATE).get("done")
+    done = done if isinstance(done, dict) else {}
+    marks = {f: stamp(top, [f, *tests]) for f, tests in every.items()}       # a file and its tests: checked once
+    due = [f for f in every if done.get(f) != marks[f]]
+    files, waiting = {f: every[f] for f in due[:MAX_FILES]}, due[MAX_FILES:]
+    if not files:
         return None
     if not has_pytest(top):                # before the stamp: files skipped now are checked once pytest is installed
         return None
     found = check(top, files, time.time() + BUDGET)
-    kit.save(top, STATE, {"checked": mark})              # after the check: saved before, one that was stopped part way was never made again
+    done = {f: m for f, m in done.items() if f in every} | {f: marks[f] for f in files}
+    kit.save(top, STATE, {"done": done})              # after the check: saved before, one that was stopped part way was never made again
     if not found:
         return None
+    if waiting:
+        found = found[:11] + [f"(not checked yet: {', '.join(waiting[:5])}: at a later stop)"]
     return kit.block("[deep.check] Ran twice.diff and mutate.flip on the tests of your changed files:\n"
                      + "\n".join("  " + f for f in found[:12])
                      + "\nAdd tests that catch these, or say in your reply why a finding needs none. Asked once.")
@@ -292,6 +295,15 @@ def selftest() -> int:
     kit.git(top, "add", "test_dice.py")
     flaky = str((reply(ev) or {}).get("reason") or "")
     bad += [f"unsteady tests not named: {flaky[:200]}"] * ("dice.py: its tests are not steady" not in flaky)
+    top2 = kit.sandbox()
+    for n in "abcd":
+        (top2 / f"{n}.py").write_text("def f(x):\n    return x > 1\n", encoding="utf-8")
+        (top2 / f"test_{n}.py").write_text(f"from {n} import f\n\ndef test_f():\n    f(1)\n", encoding="utf-8")
+    first = str((reply({"cwd": str(top2)}) or {}).get("reason") or "")
+    bad += [f"the file past the cap was not named: {first}"] * ("not checked yet: d.py" not in first)
+    then = str((reply({"cwd": str(top2)}) or {}).get("reason") or "")
+    bad += [f"the file past the cap was not checked at the next stop: {then}"] * ("d.py:2" not in then or "a.py" in then)
+    bad += ["checked again with nothing new"] * (reply({"cwd": str(top2)}) is not None)
     return kit.report("DEEP.CHECK", bad)
 
 

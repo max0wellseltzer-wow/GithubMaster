@@ -42,7 +42,7 @@ def reply(ev: dict) -> dict | None:
         return kit.context("UserPromptSubmit", "[scope.path] " + (
             f"Edits are limited to {scopes[sid]}. `scope: off` lifts it." if sid in scopes else "Scope lifted: edits are not limited."))
     ask, scope = ev.get("tool_input"), scopes.get(sid)
-    path = str(ask.get("file_path") or "") if isinstance(ask, dict) else ""
+    path = str(ask.get("file_path") or ask.get("notebook_path") or "") if isinstance(ask, dict) else ""
     if not scope or not path:
         return None
     base = (top / scope).resolve()
@@ -74,6 +74,9 @@ def selftest() -> int:
     bad += ["refusal lacks scope"] * ("src/app" not in str(edit("a.py")) or "scope: off" not in str(edit("a.py")))
     rel = lambda name: reply({"cwd": str(top), "session_id": "s1", "hook_event_name": "PreToolUse", "tool_input": {"file_path": name}})  # noqa: E731
     bad += ["a relative path inside the scope refused, or outside passed"] * (rel("src/app/y.py") is not None or rel("README.md") is None)
+    book = lambda name: reply({"cwd": str(top), "session_id": "s1", "hook_event_name": "PreToolUse",   # noqa: E731
+                               "tool_name": "NotebookEdit", "tool_input": {"notebook_path": str(top / name)}})
+    bad += ["a notebook outside the scope passed, or one inside refused"] * (book("x.ipynb") is None or book("src/app/x.ipynb") is not None)
     bad += ["off not confirmed"] * ("lifted" not in str(say("scope: off")))
     bad += ["spoke after off"] * (edit("README.md") is not None)
     # 2026-12-24: `scope: Off` and `scope: the store only` limited the session to a folder of that name and locked it out

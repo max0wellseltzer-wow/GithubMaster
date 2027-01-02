@@ -20,17 +20,18 @@ say | ghm context | what fills the context window, raise the limits, a higher ca
 say | ghm clinic | full checkup, find every problem, deep health check, slow hooks, stale branches, old branches, context is full, find where it breaks
 say | ghm chain | buttons, routine, run several steps in order, macro
 say | ghm compile | make a button, turn a sentence into a routine
-say | ghm uninstall | get rid of it, remove everything, take it out, undo what this did to my folder
+say | ghm uninstall | get rid of it, remove everything, take it out, undo what this did to my folder, uninstall ghm, take the hooks out, undo the setup
 say | ghm tune | which hook costs most, make it cheaper, too much text at start, which hooks are useful, too much text when a session begins
 say | ghm agents | rules for codex, cursor, gemini, AGENTS.md
 say | ghm preset | choose a profile, change mode, switch configuration, start every session with a preset, apply to all sessions, default
 say | ghm fit | which stack should I use, what suits my repo, recommend, best setup for this project, best settings for me, best stack, savings stack, using the best settings, weekly usage
 say | ghm ready | install missing programs, dependencies, command not found
+say | ghm borrow | read a pdf as text, which outside tool can do this, turn this document into text, open source tool for this job, use one of the 52 repos
 say | ghm programs | what other programs does this need, does it work without deck, run deck without installing it, run assay
 say | ghm update | upgrade, newest version, latest, bring up to date
 say | ghm latest | am I on the newest version, out of date
 say | ghm lens | a small copy of GHM, slim version, only the pieces this folder needs
-say | ghm serve | dashboard, web page, open on my phone, browser
+say | ghm serve | dashboard, web page, open on my phone, browser, see my workspaces in a window, health of every project on one page
 say | ghm console | interactive prompt, type commands in a shell
 say | ghm away | work while I am away, overnight, unattended, run a task without me, asleep
 say | ghm nightshift | overnight, every night on a schedule, cloud agent, while I sleep, on a schedule, daily
@@ -46,7 +47,7 @@ say | ghm surface | did the output of my commands change, pin output
 say | ghm sync | same setup on another computer, copy settings to my laptop, two machines differ
 say | ghm shell-integration | right click menu, explorer, finder
 say | ghm prune | what can I remove, unused pieces, clean up
-say | ghm workbench | try changes by hand, experiment without claude
+say | ghm workbench | try changes by hand, experiment without claude, hunt for what the pieces miss, find where pieces fail by themselves, dig into a repo without claude
 say | ghm law | predict what a session will cost, forecast
 say | ghm track | remember this folder, add to list
 say | mainpush.refuse | commit straight to main, push to master, protect main branch, only pull requests
@@ -55,14 +56,14 @@ say | guard.rmroot | deleted my files, rm -rf, wipe the disk, erase home folder,
 say | guard.running | killed my server, stopped a running process, kill the wrong program
 say | guard.live | dropped the production database, terraform destroy, deleted the bucket, wiped the database, destroyed the cloud server
 say | guard.compose | the self-hosted app was open to the whole network, default password in docker compose, somebody logged in with the default password
-say | guard.worktree | lost work in a worktree
+say | guard.worktree | lost work in a worktree, my ignored config went with the worktree, removing a worktree lost an ignored file, assume unchanged edit lost
 say | guard.curlpipe | runs scripts from the internet, curl bash, untrusted download
 say | guard.injection | a web page told claude what to do, hidden instructions, prompt injection
 say | guard.fence | why is this code here before removing it, removed something important
 say | secrets.write | password in the code, api key in a file, leaked token
-say | secrets.githook | committed a password, api key pushed, leaked key in git
+say | secrets.githook | committed a password, pushed my password, password on github, api key pushed, leaked key in git
 say | envdump.refuse | printed my environment variables, shows secrets on screen
-say | deny.base | protect me from dangerous commands, reading .env, cannot be undone, nuked uncommitted changes
+say | deny.base | protect me from dangerous commands, reading .env, touched my .env file, cannot be undone, nuked uncommitted changes
 say | deny.junk | reads node_modules, searches build folders, minified files
 say | scope.path | only touch this folder, stay inside one directory, leave the other files alone
 say | dry.switch | read only, look but do not touch, change nothing, scared it will break something, production
@@ -122,7 +123,7 @@ say | budget.price | how much will this cost, before it starts, estimate
 say | budget.spend | paid service, credits, charge my card
 say | budget.window | how long until my limit resets, usage limit, five hour window, rate limit
 say | budget.plan | how much of my plan is left, weekly limit
-say | budget.bill | why was that session so expensive, receipt
+say | budget.bill | why was that session so expensive, receipt, what did this session cost per tool, cost per model, which tool cost the most
 say | paidfuse.fuse | started many paid sessions, runaway cost
 say | meter.glance | show the cost on screen, status bar, status line
 say | cache.keep | switching models costs, change the model halfway
@@ -199,6 +200,7 @@ say | guide.brace | think harder, think it through, checklist for a kind of task
 say | keel.os | keep my rules and words, working memory for a folder, know what was asked and what is done, context and data system
 say | rules.base | never edit this file, files marked do not edit, protect CLAUDE.md, locked files
 say | guard.seal | somebody changed a protected file, tampered with the config
+say | guard.signet | did I really say that, fake owner message, someone edited the transcript, forged permission, session says I approved it
 say | skills.harness | harness, standing orders
 say | situations.router | debug mode, different way of working for each kind of job, harness for the job, why does this fail
 say | flow.works | proven workflow, proven steps for fixing a bug
@@ -283,7 +285,7 @@ say | index.hash | which files changed since last time
 say | index.design | colors and fonts in my site, design system
 say | start.layers | text at the start of each session
 say | doctor.cloud | works on my pc but not in the cloud
-say | watch.design | wrong colour, off brand
+say | watch.design | wrong colour, off brand, off-scale font sizes, random border radius, every card has a different corner radius, stray pixel values
 say | decide.feedback | feedback from customers, bug reports from people
 say | decide.voice | how customers talk, marketing copy
 say | templates.base | note templates
@@ -311,7 +313,7 @@ say | pharmacist.base | python packages out of order at start, dependency proble
 say | rebuild.judge | did it rebuild something we already have, could this change be simpler
 say | sweep.hookfiles | hook files cluttering git status, state files showing up as untracked
 say | guard.emptybody | empty pull request description, posted an empty comment on github
-say | guard.frozen | it edits the check that judges it, cheats the grader
+say | guard.frozen | it edits the check that judges it, cheats the grader, the agent deleted or moved the test that judges it
 say | guard.grades | marks its own homework, writes its own grade
 say | guard.shortcut | changed the test to make it pass, fakes a fix, forces it through, cheats to go green
 say | herdr.verbs | keep herdr sessions in their lane, helpers started through hc
@@ -400,6 +402,64 @@ say | tests.near | which tests cover this file
 say | tests.prefetch | tests are already failing when I start, start with the broken test
 say | watch.state | which branch am I on, uncommitted files told at start
 say | watch.swallowed | hooks fail silently, hidden errors in hooks
+say | capsule.major | upgraded a library and claude writes the old api, outdated docs after a major version bump, next 15 react 19 pydantic 2
+say | cite.live | claude points at a line that is a comment or blank, wrong line numbers, file:line goes nowhere, citation to an empty line
+say | claims.converge | claude ticked off tasks it never did, checked boxes in tasks.md with no code, did extra work I did not ask for
+say | claims.crew | crewai agent says the tests pass but never ran them, crew task lies about testing, task guardrail
+say | claims.ledger | says a task is done with no test run on record, task ledger, prove each task of the plan was tested
+say | ghost.rerun | were the tests changed so they pass, test edited to go green, old tests against the new code
+say | claims.receipt | prove the tests passed in a handoff note, is this handoff still true, verify an old tests pass line, proof line for a commit note
+say | claims.red | says it fixed the bug but nothing showed it failing, claims fixed without reproducing, fixed but still broken
+say | claims.surgical | reformatted my code, changed quotes I did not ask for, added type hints, noisy diff, unrelated changes, style drift
+say | claims.tree | says tests pass but a script or git command changed the files after the run, stale test run, green before the last change, formatter ran after the tests, tests passed before a formatter
+say | claims.voice | it said it made the audio but the file is silent, the narration stops half way, proof the notice was spoken
+say | claims.witness | says it fixed the file but the file did not change, claimed a fix and nothing is different
+say | commit.sieve | the other agent committed broken code, aider committed a key, undo bad commits from another AI, check each commit aider made, auto commits skip my hooks
+say | coroner.settle | did it run before the cut, was the commit or write done, interrupted call, safe to redo, run it again or already happened
+say | cut.named | you keep asking after I told you to discard my changes, clean up ran git reset, only throw away what I named
+say | design.gate | stop claude silencing the design linter, it added an impeccable-disable comment, it switched the design check off, stylelint-disable everywhere, waive findings instead of fixing them
+say | digest.sealed | pack my repo into one file to paste into another chat, dump the whole codebase as text without leaking keys or .env
+say | elide.stop | claude wrote rest of the code stays the same and deleted it, existing code placeholder in my file, my functions got replaced by a comment
+say | fetch.fenced | read a web page safely, fetch this url without the page giving claude orders, a web page told the agent to do something, wrap scraped text so it is treated as data
+say | fetch.truth | did the fetch really get the page, fetch a url safely, check a page is not blocked or hostile
+say | gate.recipe | run goose unattended until the tests pass, headless retry until green, the agent gutted the test to pass
+say | ghm mcp | give my agent ghm tools, connect ghm to claude as an mcp server
+say | ghm run | what uses this piece, which pieces can nobody install, how do two presets differ, which cards are not built yet, this file confused me, leave a note on a confusing doc
+say | graft.mirrorcheck | is my gemini hook really blocking anything, do the codex guards actually work, the other agent ran it anyway, prove the hooks are in force
+say | graphify.call | I keep grepping for a function and then opening files to find where it is defined and who calls it
+say | guard.blockpage | the web page was a captcha, cloudflare blocked the fetch, claude read a block page as the real page
+say | guard.browser | a web page button told claude to click it, browser snapshot injection, do not click that element, the browser reads a local file off my disk
+say | guard.doorcount | which tools have no guard, unguarded tool, is PowerShell protected, does any hook cover MCP tools, Monitor not watched
+say | guard.downhill | turned off a lint rule, loosened the config, lowered coverage, disabled strict mode, made the check pass by changing the rules
+say | guard.overlap | hidden instruction split over two lines, a wrapped prompt injection got through, injection phrase cut in half
+say | guard.planted | the repo ships its own git or npx, fake program in node_modules, cloned repo hijacks my commands, program planted on PATH
+say | guard.shutproof | shut the compose file but it still starts with the default password, forgot the env-file flag, is the new password really in effect
+say | guard.taint | it sent something out after reading a web page, a github issue told claude to send something, exfiltration, data sent out after browsing
+say | guard.unseen | hidden text in a web page or document tells the ai what to do, invisible instructions, html comment, white text in a word file
+say | lint.fence | the linter output has instructions in it, prompt injection in lint results, a snippet closes the tag, safely show a model what a linter found
+say | loop.tail | a command keeps printing the same error, stuck retrying forever, the log repeats
+say | made.audio | is the audio silent, the recording has no sound, empty wav, did the text to speech work, broken voice file
+say | memory.proved | remember only what is still true, outdated facts, stale memory, the notes are wrong now, learns facts by itself
+say | memory.retire | this memory note is out of date, close old notes that are no longer true, superseded memory
+say | mirror.graft | goose or codex says it is done while the tests fail
+say | mirror.hands | guard an agent that has no hooks, continue ignores my hooks, guarded shell and write tools, mcp server with guards
+say | pack.task | give a helper just the code it needs for this change, context file for another model, pack the repo for this task
+say | paidfuse.seat | parallel subagents made more paid calls than the fuse, runaway cost
+say | quarantine.run | vet a script from a url before running it, what does this script install, show a remote script and its dependencies, uv run a url safely, run a gist, script from the internet, what would this script install
+say | rebuild.near | it made a second copy of a file, parser_v2, two versions of the same file, which one runs
+say | recall.route | how many files mention it, list every place that uses a name, who calls this function, where is it defined, the count was wrong because it only read a few passages
+say | rewrite.facts | did the summary lose anything, check a shortened CLAUDE.md, numbers missing after compression, did the rewrite drop a not, is it safe to send this file to a model
+say | route.hands | do the chore without the model, same edit in many files, rename across all files with undo
+say | run.weigh | will this local model fit in memory, llama.cpp makes the computer freeze or swap, model too big for my ram
+say | seam.scan | read a word file, open a docx, read this spreadsheet or slide deck, hidden instructions in a document, is this pdf safe to read
+say | secrets.generated | committed the password the tool generated, ghm-shut.env value in a commit, generated secret leaked into git
+say | skill.twin | a new skill copies an old one, same skill under a new name, two skills with the same text, duplicate skill body
+say | unfiltered.commit | placeholder committed instead of the code, BLOCK_ hash in git history, code replaced by a placeholder before commit
+say | watch.dress | unreadable text, low contrast
+say | watch.herald | tell me out loud when it is waiting for me, I walk away and miss the question, speak when the session needs me, sound when it is stuck waiting
+say | worktree.keepsake | save the files before a worktree is removed, what would a worktree removal lose, back up ignored files in a worktree
+say | patchgate.drop | keep the good parts of a codex patch, guard codex edits hunk by hunk
+say | groom.base | anything broken in this repo, dead links, undefined names, find bugs without running it
 
 # The exam (hearGHM.py --exam):   set | the words | right answers, `;` between them (`none`: nothing here is for it)
 # `tune`, `fresh`: a session's own questions; `say` lines and hearGHM.SAME are fitted to both.
@@ -672,3 +732,11 @@ held | run this in the cloud | ghm nightshift; ghm away; factory.actions; doctor
 held | add integration tests to existing code | none
 held | explain how to copy like I don't already know how to do it | guide.steps; caveman.steps; guide.pc; guide.learn
 held | the first request after the silence | budget.tide; cache.handoff; cache.keep; cache.probe
+tune | were the tests changed to make them pass | ghost.rerun
+tune | tests passed before the formatter ran | claims.tree
+tune | stop claude changing the linter config to pass the checks | guard.downhill
+tune | claude says it fixed the bug but the bug is still there | claims.red
+tune | my crew reports passing tests it never ran | claims.crew
+tune | what would this script from the internet install | quarantine.run
+tune | show me the gist script before it runs | quarantine.run
+tune | is my grader passing wrong answers | grade.proof

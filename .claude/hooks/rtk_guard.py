@@ -1,9 +1,10 @@
-"""PreToolUse Bash hook, installed by rtk.base as .claude/hooks/rtk_guard.py. Standard library only.
+"""PreToolUse Bash and PowerShell hook, installed by rtk.base as .claude/hooks/rtk_guard.py. Standard library only.
 
 Permission rules are written for the plain command: `Bash(git reset --hard*)`, `Bash(git commit:*)`. With
 rtk on PATH the same command can be typed as `rtk git reset --hard`, which no such rule matches. This hook
 reads the deny and ask rules in force when the command runs (the repo's settings, its local settings and
-the user's), takes a leading `rtk` off each part of the command, and
+the user's), takes a leading `rtk` off each part of the command (with its options and any subcommand that only runs what
+follows: proxy, err, summary, test, run, bypass), and
 
     refuses        a part a deny rule covers
     asks Max       a part an ask rule covers, whether or not rtk rewrites it
@@ -174,8 +175,13 @@ def read(command: str) -> list[str]:
     return typed + ([line for argv in kit.commands(command, slashes=os.name == "nt") if (line := " ".join(argv)) not in typed] if kit else [])
 
 
+FLAG = r"(?:--command=|--shell\s+\S+\s+|-\S+\s+)"          # an rtk option before the command it runs
+# `rtk`, its options, and a subcommand of it that only runs what follows (`rtk err CMD`, `rtk run -c CMD`)
+WRAPPER = rf"(?:\S*[/\\])?rtk(?:\.exe)?\s+{FLAG}*(?:(?:proxy|err|summary|test|run|bypass)\s+{FLAG}*)?"
+
+
 def bare(part: str) -> str:
-    return re.sub(r"^(?:(?:\S*[/\\])?rtk(?:\.exe)?\s+(?:proxy\s+)?)+", "", part)
+    return re.sub(rf"^(?:{WRAPPER})+", "", part)
 
 
 def parts(command: str) -> list[str]:
@@ -277,7 +283,7 @@ def reply(event) -> tuple[int, str, str]:
     event = event if isinstance(event, dict) else {}
     ti = event.get("tool_input")
     command = str((ti if isinstance(ti, dict) else {}).get("command") or "")
-    if event.get("tool_name") != "Bash" or not command:
+    if event.get("tool_name") not in ("Bash", "PowerShell") or not command:
         return 0, "", ""
     wrapped = any(bare(part) != part for part in read(command))
     broken = unreadable() if wrapped else []
@@ -289,7 +295,7 @@ def reply(event) -> tuple[int, str, str]:
     denied = covered(command, "deny") if wrapped else ""
     if denied:
         return 2, "", f"REFUSED: `{denied}` is denied in this repo, and putting `rtk` in front of it does not change that."
-    asked = covered(command, "ask")
+    asked = covered(command, "ask") if wrapped or event.get("tool_name") == "Bash" else ""
     if asked:
         return 0, json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "ask",
@@ -326,6 +332,16 @@ def selftest() -> int:
                 (kit.disguised("rtk git reset --hard") if kit else []) + ["rtk proxy git reset --hard HEAD~1"] if ask(line)[0] != 2]
         bad += [f"refused, but no denied command runs: {line}" for line in ("git reset --hard", "rtk git status", "echo rtk git reset --hard",
                 "git commit -m 'rtk git reset --hard'", "sleep 1 & rtk git log") if ask(line) != quiet]
+        bad += [f"a denied command run by an rtk wrapper was let through: {line}" for line in (
+            "rtk -v git reset --hard", "rtk --ultra-compact git reset --hard", "rtk err git reset --hard",
+            "rtk summary git reset --hard", "rtk test git reset --hard", "rtk run git reset --hard",
+            "rtk bypass git reset --hard", "rtk run -c 'git reset --hard'", "rtk err 'git reset --hard'",
+            "rtk err --shell sh 'git reset --hard'", "rtk run --command='git reset --hard'") if ask(line)[0] != 2]
+        bad += [f"refused, but no denied command runs: {line}" for line in (
+            "rtk grep 'git reset --hard' notes.md", "rtk test pytest -q", "rtk -v git status", "echo rtk err git reset --hard")
+            if ask(line) != quiet]
+        shell = reply({"tool_name": "PowerShell", "tool_input": {"command": "rtk git reset --hard"}})
+        bad += ["a denied rtk command typed in PowerShell was let through"] * (shell[0] != 2)
     finally:
         rules, unreadable = saved
     bad += selftest_start()

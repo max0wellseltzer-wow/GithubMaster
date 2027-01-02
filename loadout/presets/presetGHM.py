@@ -160,6 +160,9 @@ def drop(pieces: list, repo: Path, root: Path) -> list[str]:
     return said
 
 
+WRITTEN = ".claude/state/preset-limits.json"      # the values the last apply wrote into this clone's settings.local.json
+
+
 def limits(name: str, repo: Path, preset: dict | None = None) -> list[str]:
     """Write a preset's limits, settings and steps into the workspace: .claude/settings.local.json, preset.md and
     the record preset.txt. No installer is run."""
@@ -168,22 +171,41 @@ def limits(name: str, repo: Path, preset: dict | None = None) -> list[str]:
     claude.mkdir(exist_ok=True)
     record, local = claude / "preset.txt", claude / "settings.local.json"
     before = record.read_text(encoding="utf-8").splitlines() if record.is_file() else []
-    ours = json.loads(before[1]) if len(before) > 1 else []
+
+    def listed(line: int) -> list:      # a line someone added by hand is no list: it claims no key
+        try:
+            value = json.loads(before[line])
+        except (IndexError, ValueError):
+            return []
+        return value if isinstance(value, list) else []
+
+    # What was written into this clone's settings.local.json. A key that no longer holds it was changed by hand.
+    written = repo / WRITTEN
+    try:
+        wrote = json.loads(written.read_text(encoding="utf-8"))
+        old_env, old_set = dict(wrote["env"]), dict(wrote["settings"])
+    except (OSError, ValueError, KeyError, TypeError):      # applied before this file was kept: nothing to compare
+        old_env, old_set = {}, {}
+    ours = listed(1)
     settings = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
-    env = {key: value for key, value in settings.get("env", {}).items() if key not in ours}
+    env = {key: value for key, value in settings.get("env", {}).items() if key not in ours or old_env.get(key, value) != value}
     kept = [key for key in preset["env"] if key in env]      # a limit Max set by hand is his: it is not overwritten
     env.update({key: value for key, value in preset["env"].items() if key not in kept})
     settings["env"] = env
-    wanted, owned = preset.get("settings", {}), json.loads(before[2]) if len(before) > 2 else []
-    for key in owned:                                       # the previous preset's settings go with it
-        settings.pop(key, None)
+    wanted = preset.get("settings", {})
+    for key in listed(2):                                   # the previous preset's settings go with it
+        if key in settings and old_set.get(key, settings[key]) == settings[key]:
+            settings.pop(key)
     held = [key for key in wanted if key in settings]       # a setting Max set by hand is his
     settings.update({key: value for key, value in wanted.items() if key not in held})
     local.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     if (repo / ".git").exists():        # this clone's own file: git must not offer it for a commit
         sys.path.insert(0, str(G))
         import settings_merge
-        settings_merge.ignore(repo, [".claude/settings.local.json"], "a preset: its limits are this clone's own, put back by readyGHM")
+        settings_merge.ignore(repo, [".claude/settings.local.json", WRITTEN], "a preset: its limits are this clone's own, put back by readyGHM")
+    written.parent.mkdir(exist_ok=True)
+    written.write_text(json.dumps({"env": {k: v for k, v in preset["env"].items() if k not in kept},
+                                   "settings": {k: v for k, v in wanted.items() if k not in held}}) + "\n", encoding="utf-8")
     (claude / "preset.md").write_text("\n".join(preset["workflow"]) + "\n", encoding="utf-8")
     record.write_text(name + "\n" + json.dumps([key for key in preset["env"] if key not in kept]) + "\n"
                       + json.dumps([key for key in wanted if key not in held]) + "\n", encoding="utf-8")
@@ -641,6 +663,27 @@ def selftest() -> int:
     bad += ["a piece's installer did not run"] * (not (repo / "got-kits-a.base").is_file() or not (repo / "got-guards-b.base").is_file())
     bad += ["a limit Max set by hand was overwritten"] * (local()["env"].get("X") != "mine")
     bad += ["the preset's limit was not set"] * (local()["env"].get("Y") != "2")
+    edited = tmp / "edited"
+    edited.mkdir()
+    at = edited / ".claude" / "settings.local.json"
+    limits("one", edited)
+    hand = json.loads(at.read_text(encoding="utf-8"))
+    hand["env"]["Y"], hand["model"] = "by hand", "by hand"
+    at.write_text(json.dumps(hand), encoding="utf-8")
+    for turn in range(2):
+        told = limits("one", edited)
+        now = json.loads(at.read_text(encoding="utf-8"))
+        bad += [f"apply {turn + 2} overwrote a value changed by hand since the first, or did not say it kept it"] * (
+            now["env"]["Y"] != "by hand" or now["model"] != "by hand" or now["env"]["X"] != "1"
+            or sum(line.startswith("kept yours") for line in told) != 2)
+    limits("two", edited)
+    now = json.loads(at.read_text(encoding="utf-8"))
+    bad += ["another preset took a value changed by hand"] * (now["env"]["Y"] != "by hand" or now["model"] != "by hand")
+    (edited / ".claude" / "preset.txt").write_text("one\nmy note\n", encoding="utf-8")
+    try:
+        limits("one", edited)
+    except ValueError as why:
+        bad.append(f"a hand-written second line in preset.txt stops the apply: {why}")
     bad += ["another key of the local settings was lost"] * (local().get("permissions") != {"deny": ["x"]})
     apply("two", repo, root)
     bad += ["the second preset did not replace the first one's limit"] * (local()["env"] != {"X": "mine", "Y": "9", "Z": "3"})

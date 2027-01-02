@@ -9,6 +9,9 @@
 # refs, and what could not be named is said (unsaved.push). No saving measured.
 guards/mainpush/mainpush.githook
 guards/secrets/secrets.githook
+# what guard.compose --shut generated, and a placeholder where hidden code belongs, are not committed (same git hook, chained)
+guards/secrets/secrets.generated
+guards/unfiltered/unfiltered.commit
 checks/gate/gate.base --commits
 guards/secrets/secrets.write
 guards/bigwrite/bigwrite.cap

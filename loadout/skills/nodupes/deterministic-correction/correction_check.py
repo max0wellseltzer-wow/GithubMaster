@@ -69,8 +69,8 @@ def write(repo: Path, name: str, regex: str, glob: str, why: str) -> Path:
     dest = repo / ".claude" / "hooks" / f"{name.replace('-', '_')}_check.py"
     header = f"PATTERN = {regex!r}\nGLOB = {glob!r}\nNAME = {name!r}\nWHY = {why!r}\nSKIP = set({sorted(SKIP)!r})\n"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text('"""Check: ' + why.replace('"', "'") + '. Written by correction_check.py."""\nimport re\nimport sys\nfrom pathlib import Path\n\n'
-                    + header + TEMPLATE, encoding="utf-8", newline="\n")
+    dest.write_text(repr(f"Check: {why}. Written by correction_check.py.")     # the docstring; repr: a \\U in it is text
+                    + "\nimport re\nimport sys\nfrom pathlib import Path\n\n" + header + TEMPLATE, encoding="utf-8", newline="\n")
     settings_merge.check(repo, [f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{dest.name}"'], by="correction_check")
     return dest
 
@@ -91,6 +91,11 @@ def selftest() -> int:
         (repo / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
         if subprocess.run([sys.executable, "-B", str(dest), str(repo)], capture_output=True).returncode != 0:
             bad.append("written check did not pass once fixed")
+        hard = 'no C:\\Users paths \\N or """ here'
+        dest2 = write(repo, "no-users", r"Users", "*.py", hard)
+        ran = subprocess.run([sys.executable, "-B", str(dest2), str(repo)], capture_output=True, text=True)
+        if ran.returncode != 0:
+            bad.append("a reason with a backslash or quotes breaks the written check: " + ran.stderr.strip()[-80:])
         if "no_eval_check.py" not in (repo / "config" / "checks.txt").read_text(encoding="utf-8"):
             bad.append("gate list not updated")
         print("selftest:", "PASS" if not bad else "FAIL " + ", ".join(bad))

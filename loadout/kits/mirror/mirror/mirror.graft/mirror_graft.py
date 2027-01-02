@@ -23,7 +23,11 @@ In Python, for a framework that has no settings file (import this file from .ghm
     crewai()           registers a hook that stands before every tool of every crew
     adk()              a before_tool_callback: LlmAgent(..., before_tool_callback=adk())
 
-Three things are translated: the tool's name, the argument that holds the command or the text, and the answer. A tool
+Continue loads the hook from its settings and never calls it (seen in its source): it is wired for the day it does, and
+until then install.py and mirrorcheck say NOT IN FORCE.
+
+Three things are translated: the tool's name, the argument that holds the command or the text, and the answer. An
+apply_patch text becomes one write or edit per file; a tool that reads a file is judged as Read or Grep. A tool
 nobody here knows is read by its arguments: one named command, cmd, script or code is a shell command; a path with a text is a
 written file. A guard that crashes, or cannot be found, is put to the person: a guard that is silently missing looks like a
 safe command.
@@ -33,16 +37,22 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
+import shlex
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-GUARDS = ("guard_rmroot", "guard_forcepush", "guard_curlpipe", "guard_worktree", "guard_live", "envdump_refuse", "secrets_write", "cut_ask")
+# named as files, so a folder that takes only some pieces (lensGHM) brings them along
+GUARDS = tuple(name[:-3] for name in ("guard_rmroot.py", "guard_forcepush.py", "guard_curlpipe.py", "guard_worktree.py", "guard_live.py", "envdump_refuse.py", "secrets_write.py", "cut_ask.py", "guard_frozen.py", "elide_stop.py"))
 SHELL = ("command", "cmd", "script", "code", "shell_command", "commands")
-PATHS = ("file_path", "filePath", "path", "absolute_path", "filename", "target_file")
-TEXTS = ("content", "new_string", "newString", "file_text", "text", "new_str", "contents", "patch", "input")
+PATHS = ("file_path", "filePath", "filepath", "path", "absolute_path", "filename", "target_file", "notebook_path")
+TEXTS = ("content", "new_string", "newString", "file_text", "text", "new_str", "contents", "new_source", "patch", "input")
 OLD = ("old_string", "before", "old_str", "oldString")          # goose says before and after
 NEW = ("new_string", "after", "new_str", "newString")
+READS = {"read", "read_file", "read_many_files", "read_text_file", "view"}       # they put a file into the transcript
+GREPS = {"grep", "grep_search", "search_file_content"}
+PATCHED = re.compile(r"^\*\*\* (Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$")
 ASKS = {"qwen", "continue", "gemini"}                       # the ones that put an `ask` to the person; the rest would run the tool or drop it
 LOADED: list = []
 
@@ -72,44 +82,86 @@ def guards() -> list:
     return LOADED
 
 
-def translate(tool: str, given, cwd: str = "", session: str = "") -> dict | None:
-    """The call as Claude Code would have told it; None when it neither runs a command nor writes a file."""
+def patched(text: str) -> list:
+    """An apply_patch text (Codex's apply_patch, OpenCode's patch) as one Claude Code call per file. Only removed lines
+    go in old_string and only added ones in new_string, so taking a key out is not read as writing one."""
+    files: list = []
+    for line in text.splitlines():
+        head = PATCHED.match(line.rstrip())
+        if head and head[1]:
+            files.append([head[1], head[2].strip(), [], [], ""])
+        elif head and files:
+            files[-1][4] = head[3].strip()
+        elif files and line[:1] in ("+", "-"):
+            files[-1][3 if line[0] == "+" else 2].append(line[1:])
+    calls = []
+    for kind, path, was, now, moved in files:
+        if kind == "Add":
+            calls.append(("Write", {"file_path": path, "content": "\n".join(now)}))
+        elif kind == "Delete":                               # told twice: as the rm it is, and as the file left empty, which guard.frozen reads
+            calls += [("Bash", {"command": "rm -- " + shlex.quote(path)}), ("Write", {"file_path": path, "content": ""})]
+        else:
+            calls.append(("Edit", {"file_path": path, "old_string": "\n".join(was), "new_string": "\n".join(now), "replace_all": False}))
+            if moved:
+                calls.append(("Bash", {"command": f"mv -- {shlex.quote(path)} {shlex.quote(moved)}"}))
+    return calls
+
+
+def events(tool: str, given, cwd: str = "", session: str = "") -> list:
+    """The call as Claude Code would have told it, one event per file it touches; [] when it neither runs a command,
+    writes a file nor reads one."""
     if isinstance(given, str):
         try:
             given = json.loads(given)
         except ValueError:
-            given = {"command": given} if "shell" in tool.lower() or tool.lower() in ("bash", "exec") else {}
+            given = ({"patch": given} if given.lstrip().startswith("*** Begin Patch") else
+                     {"command": given} if "shell" in tool.lower() or tool.lower() in ("bash", "exec") else {})
     if not isinstance(given, dict):
-        return None
+        return []
     ev = {"hook_event_name": "PreToolUse", "session_id": session or "graft", "cwd": str(cwd or os.getcwd()), "transcript_path": ""}
+    name = tool.lower().rsplit("__", 1)[-1]
+    call = lambda kind, ask: {**ev, "tool_name": kind, "tool_input": ask}          # noqa: E731
+    patch = next((given[k] for k in ("patchText", "patch", "command", "input") if isinstance(given.get(k), str) and given[k].lstrip().startswith("*** Begin Patch")), None)
+    if patch is not None or name in ("apply_patch", "patch") and "patchText" in given:
+        calls = patched(patch or "")
+        return [call(*c) for c in calls] or [call("Unread", {})]
+    if name in READS | GREPS:
+        paths = [given[k] for k in (*PATHS, "include", "include_pattern", "glob", "paths") if given.get(k)]
+        paths = [str(p) for one in paths for p in (one if isinstance(one, list) else [one])]
+        return [call("Read", {"file_path": p}) if name in READS else call("Grep", {"path": p, "output_mode": "content"}) for p in paths]
     order = next((given[k] for k in SHELL if k in given and given[k]), None)
     if order is not None:
         line = order if isinstance(order, str) else " ".join(map(str, order)) if isinstance(order, list) else str(order)
         if isinstance(order, list) and len(order) > 2 and order[1] in ("-c", "-lc", "-Command"):     # ["bash", "-lc", "<line>"]
             line = str(order[2])
-        return {**ev, "tool_name": "PowerShell" if "powershell" in tool.lower() or "pwsh" in tool.lower() else "Bash", "tool_input": {"command": line}}
+        return [call("PowerShell" if "powershell" in name or "pwsh" in name else "Bash", {"command": line})]
     where = next((given[k] for k in PATHS if isinstance(given.get(k), str)), "")
     was, now = (next((given[k] for k in keys if isinstance(given.get(k), str)), None) for keys in (OLD, NEW))
     if where and was is not None and now is not None:        # told as a Write, one changed line would read as the whole file cut to one line
-        return {**ev, "tool_name": "Edit", "tool_input": {"file_path": where, "old_string": was, "new_string": now, "replace_all": bool(given.get("replace_all"))}}
+        every = any(given.get(k) for k in ("replace_all", "replaceAll", "allow_multiple"))
+        return [call("Edit", {"file_path": where, "old_string": was, "new_string": now, "replace_all": every})]
+    if "new_source" in given:                                # one cell: told as a Write, it would read as the whole notebook
+        return [call("NotebookEdit", {"notebook_path": where, "new_source": str(given["new_source"] or "")})]
     text = next((given[k] for k in TEXTS if isinstance(given.get(k), str)), None)
     if text is not None:
-        return {**ev, "tool_name": "Write", "tool_input": {"file_path": where or "patch", "content": text}}
-    return None
+        return [call("Write", {"file_path": where or "patch", "content": text})]
+    return []
 
 
 def verdict(tool: str, given, cwd: str = "", session: str = "") -> tuple:
     """("allow" | "ask" | "deny", why). The strictest guard speaks; a call put to the person is not also let by."""
-    ev = translate(tool, given, cwd, session)
-    if ev is None:
+    calls = events(tool, given, cwd, session)
+    if not calls:
         return "allow", ""
     if not guards():
         return "ask", "GithubMaster's guards are missing from .ghm/graft: install mirror.graft again"
     kept = os.environ.get("CLAUDE_PROJECT_DIR")
-    os.environ["CLAUDE_PROJECT_DIR"] = ev["cwd"]
+    os.environ["CLAUDE_PROJECT_DIR"] = calls[0]["cwd"]
     worst = ("allow", "")
     try:
-        for name, reply in guards():
+        for ev, (name, reply) in [(ev, guard) for ev in calls for guard in guards()]:
+            if ev["tool_name"] == "Unread":
+                return "deny", "GithubMaster's guards could not read this patch, so nothing checked it. Write each file on its own."
             try:
                 said = (reply(json.loads(json.dumps(ev))) or {}).get("hookSpecificOutput", {})
             except Exception as error:
@@ -134,12 +186,21 @@ def firm(how: str, why: str) -> tuple:
 
 def answer(agent: str, ev: dict) -> dict | None:
     """The agent's own shape. None says nothing, which every one of them reads as a yes."""
+    gate = HERE.parent / "patchgate" / "patchgate.py"
+    if agent == "codex" and ev.get("tool_name") == "apply_patch" and gate.is_file():      # patchgate.drop keeps the good hunks; a deny here would win over it
+        spec = importlib.util.spec_from_file_location("ghm_patchgate", gate)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.reply(ev)
     given = ev.get("tool_input", ev.get("args", {}))
     how, why = verdict(str(ev.get("tool_name") or ev.get("tool") or ""), given, ev.get("cwd") or ev.get("working_dir") or "", str(ev.get("session_id") or ""))
     if agent not in ASKS:
         how, why = firm(how, why)
-    if how == "allow":
-        return None
+    return None if how == "allow" else shaped(agent, how, why)
+
+
+def shaped(agent: str, how: str, why: str) -> dict:
+    """A refusal or a question, in the words this host reads."""
     if agent == "gemini":
         return {"decision": how, "reason": why, **({"systemMessage": why} if how == "ask" else {})}
     if agent == "goose":
@@ -200,10 +261,13 @@ def status(repo: Path) -> str:
     here = [a for a, marks in MARKS.items() if any((repo / m).exists() for m in marks)]
     grafted = (repo / ".ghm" / "graft" / "mirror_graft.py").is_file()
     return (f"Other agents this repo has files for: {', '.join(here) or 'none'}. GithubMaster's guards are {'in .ghm/graft' if grafted else 'not given to them yet'}.\n"
-            "Give them: `python <GithubMaster>/loadout/kits/mirror/mirror/mirror.graft/install.py <repo>`; take them back with --undo.")
+            "Give them: `python <GithubMaster>/loadout/kits/mirror/mirror/mirror.graft/install.py <repo>`; take them back with --undo."
+            + ("\nContinue never calls its hooks: NOT IN FORCE there. Use mirror.hands (kits/mirror/mirror/mirror.hands) there." if "continue" in here else "")
+            + ("\nDo the hooks really stop a call? `python .ghm/graft/mirrorcheck.py .`" if grafted else ""))
 
 
 def selftest() -> int:
+    import subprocess
     import tempfile
     bad = []
     push = "git push --force origin main"                    # refused outright by guard.forcepush
@@ -223,6 +287,9 @@ def selftest() -> int:
         bad += ["a key written into a file was let by"] * (verdict("write_file", {"file_path": "a.py", "content": f"k = '{key}'"}, t)[0] == "allow")
         bad += ["a plain file was stopped"] * (verdict("write_file", {"file_path": "a.py", "content": "k = 1"}, t)[0] != "allow")
         bad += ["status saw an agent in an empty repo"] * ("none" not in status(Path(t)))
+        (Path(t) / ".continue").mkdir()
+        bad += ["status called Continue guarded"] * ("never calls" not in status(Path(t)) or "mirror.hands" not in status(Path(t)))
+        (Path(t) / ".continue").rmdir()
         (Path(t) / ".codex").mkdir()
         bad += ["status missed .codex"] * ("codex" not in status(Path(t)) or "not given" not in status(Path(t)))
         long = Path(t) / "long.py"
@@ -231,10 +298,37 @@ def selftest() -> int:
             bad += [f"one line changed by {a} was stopped"] * (verdict("replace", {"path": str(long), a: "x5 = 5", b: "x5 = 6"}, t)[0] != "allow")
             bad += [f"a file's body cut by {a} was let by"] * (verdict("edit", {"path": str(long), a: long.read_text(encoding="utf-8"), b: "pass\n"}, t)[0] == "allow")
             bad += [f"a key written by {a} was let by"] * (verdict("edit", {"path": str(long), a: "x5 = 5", b: f"k = '{key}'"}, t)[0] == "allow")
+        begin = lambda body: f"*** Begin Patch\n{body}\n*** End Patch\n"          # noqa: E731
+        add_key, drop_key = begin(f"*** Add File: k.py\n+T = '{key}'"), begin(f"*** Update File: long.py\n@@\n-x5 = '{key}'\n+x5 = env()")
+        for tool, field in (("apply_patch", "command"), ("patch", "patchText")):
+            bad += [f"{tool}: a patch that writes a key was let by"] * (verdict(tool, {field: add_key}, t)[0] == "allow")
+            bad += [f"{tool}: a patch that takes a key out was stopped"] * (verdict(tool, {field: drop_key}, t)[0] != "allow")
+            bad += [f"{tool}: a harmless patch was stopped"] * (verdict(tool, {field: begin("*** Update File: long.py\n@@\n-x5 = 5\n+x5 = 6")}, t)[0] != "allow")
+        bad += ["a patch nobody could read was let by"] * (verdict("patch", {"patchText": "nonsense"}, t)[0] != "deny")
+        bad += ["a key in a notebook cell was let by"] * (verdict("notebook_edit", {"notebook_path": "a.ipynb", "new_source": f"k = '{key}'"}, t)[0] == "allow")
+        bad += ["a plain notebook cell was stopped"] * (verdict("notebook_edit", {"notebook_path": "a.ipynb", "new_source": "k = 1"}, t)[0] != "allow")
+        for tool, ask in (("read_file", {"file_path": ".env"}), ("read", {"path": "app/.env"}), ("read_many_files", {"include": ["a.py", ".env"]}),
+                          ("grep_search", {"pattern": "KEY", "include_pattern": ".env"})):
+            bad += [f"{tool} of a .env file was let by"] * (verdict(tool, ask, t)[0] == "allow")
+        bad += ["a grep of code was stopped"] * (verdict("grep_search", {"pattern": "x", "dir_path": "src"}, t)[0] != "allow")
+        bad += ["a placeholder in place of code was let by"] * (verdict("edit", {"path": str(long), "oldString": "x5 = 5", "newString": "# ... existing code ..."}, t)[0] == "allow")
+        (Path(t) / "big.ipynb").write_text("{}\n" * 100, encoding="utf-8")
+        bad += ["one small cell read as the whole notebook cut"] * (verdict("notebook_edit", {"notebook_path": "big.ipynb", "new_source": "k = 1"}, t)[0] != "allow")
+        run = Path(t) / ".flow" / "r1"                        # a running flow has locked check.py: a patch may not change or delete it
+        run.mkdir(parents=True)
+        (run.parent / "current").write_text("r1", encoding="utf-8")
+        (run / "state.json").write_text('{"status": "running"}', encoding="utf-8")
+        (run / "frozen.json").write_text('{"check.py": "0"}', encoding="utf-8")
+        for body in ("*** Update File: check.py\n@@\n-a\n+b", "*** Delete File: check.py"):
+            bad += [f"a patch reached a frozen file: {body.split()[1]}"] * (verdict("apply_patch", {"command": begin(body)}, t)[0] != "deny")
+        bad += ["deleting a file is not told as the rm it is"] * (("Bash", {"command": "rm -- a.py"}) not in patched(begin("*** Delete File: a.py")))
         LOADED.append(("broken", lambda ev: 1 / 0))
         bad += ["a guard that broke counted as a yes"] * (verdict("bash", {"command": "ls"}, t)[0] != "ask")
         LOADED.pop()
         bad += ["a tool that only reads was stopped"] * (verdict("read_file", {"path": "a.py"}, t)[0] != "allow")
+        for agent in ("gemini", "codex", "goose"):           # a call that is not JSON at all reaches main(), not answer()
+            ran = subprocess.run([sys.executable, "-B", __file__, agent], input="{oops", capture_output=True, text=True, cwd=t)
+            bad += [f"{agent}: a call nobody could read was let by"] * (not ran.stdout.strip())
         bad += [f"a guard is missing: {n}" for n in GUARDS if not find(n)]
         full, names = LOADED[:], GUARDS
         LOADED.clear()
@@ -262,9 +356,9 @@ def main(argv: list) -> int:
     try:
         ev = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")
         said = answer(argv[0], ev if isinstance(ev, dict) else {})
-    except Exception as error:
+    except Exception as error:                               # saying nothing is a yes to every host: a call nobody could read is refused
         print(f"ghm graft: {error}", file=sys.stderr)
-        said = {"decision": "block", "reason": f"ghm graft could not read this call: {error}"} if argv[0] == "goose" else None
+        said = shaped(argv[0], "deny", f"ghm graft could not read this call: {error}")
     if said:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
         print(json.dumps(said))

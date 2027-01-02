@@ -305,3 +305,37 @@ test('every module loads against the vscode stub, and activate and deactivate ru
   for (const d of context.subscriptions) if (d && typeof d.dispose === 'function') d.dispose();
   await new Promise((resolve) => setTimeout(resolve, 20));
 });
+
+test('update changes every tracked workspace: it asks first, and not at all in an untrusted folder', async () => {
+  const vscode = require('vscode');
+  const status = require('../src/vscStatus');
+  const terminal = require('../src/vscTerminal');
+  const kept = [status.vscCurrentCli, terminal.vscRunInTerminal, vscode.window.showWarningMessage];
+  const ran = [];
+  let asked = 0;
+  let answer;
+  status.vscCurrentCli = () => ({ exe: 'ghm', args: [] });
+  terminal.vscRunInTerminal = (name) => ran.push(name);
+  vscode.window.showWarningMessage = async () => { asked += 1; return answer; };
+  delete require.cache[require.resolve('../src/vscActions')];
+  const registered = {};
+  const register = vscode.commands.registerCommand;
+  vscode.commands.registerCommand = (id, fn) => { registered[id] = fn; return { dispose() {} }; };
+  try {
+    require('../src/vscActions').vscRegisterCommands({ subscriptions: [] });
+    await registered['githubmaster.update']();
+    assert.deepEqual([asked, ran], [1, []], 'asked, answered nothing, ran nothing');
+    answer = 'Update';
+    vscode.workspace.isTrusted = false;
+    await registered['githubmaster.update']();
+    assert.deepEqual(ran, [], 'an untrusted folder runs nothing');
+    vscode.workspace.isTrusted = true;
+    await registered['githubmaster.update']();
+    assert.deepEqual(ran, ['update']);
+  } finally {
+    [status.vscCurrentCli, terminal.vscRunInTerminal, vscode.window.showWarningMessage] = kept;
+    vscode.commands.registerCommand = register;
+    vscode.workspace.isTrusted = true;
+    delete require.cache[require.resolve('../src/vscActions')];
+  }
+});

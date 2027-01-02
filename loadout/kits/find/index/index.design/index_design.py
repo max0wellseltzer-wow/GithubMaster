@@ -10,6 +10,8 @@ beside #1b1b1b and six font sizes where three were meant. This reads every style
 TSX, Vue, Svelte) under a folder, skipping dependencies and builds, and counts each colour (hex, rgb, hsl), font
 family, font size, radius and shadow, in CSS (`font:` too) and in a React file's styles (fontSize, fontFamily,
 borderRadius; a bare number is px). A # that is an anchor (href="#add") or an id (#add {}) is no colour. Tokens are the colours named by a CSS custom property (`--brand: #e0442c`).
+A DESIGN.md at the folder's root (front matter `colors:`) names tokens too, before any style sheet has them.
+A name defined more than once (a light and a dark theme) keeps every value; the first is the one shown.
 Drift: two different colours closer than NEAR (distance in RGB), and more font families or sizes than a system
 usually holds. The page shows each token as a swatch, so the owner sees the system the code already has.
 """
@@ -97,9 +99,30 @@ def family(name: str) -> str:
     return ", ".join(" ".join(part.split()) for part in name.split(",") if part.strip())
 
 
+def front(path: Path) -> dict:
+    """A DESIGN.md's front matter as nested dicts of strings ({} when there is none). Keys and values only."""
+    try:
+        block = re.match(r"\ufeff?---[ \t]*\n(.*?)\n---", path.read_text(encoding="utf-8", errors="replace"), re.S)
+    except OSError:
+        return {}
+    top: dict = {}
+    open_maps = [(-1, top)]
+    for line in block[1].split("\n") if block else []:
+        got = re.match(r"""( *)(["']?)([\w.-]+)\2:(?:[ \t]+(?:"([^"]*)"|'([^']*)'|(.*)))?[ \t]*(?:#.*)?$""", line)
+        if not got:
+            continue
+        depth, key, value = len(got[1]), got[3], next((v.strip() for v in got.group(4, 5, 6) if v is not None), "")
+        while depth <= open_maps[-1][0]:
+            open_maps.pop()
+        open_maps[-1][1][key] = value if value else {}
+        if not value:
+            open_maps.append((depth, open_maps[-1][1][key]))
+    return top
+
+
 def scan(folder: Path) -> dict:
     """Everything the folder's styles use, counted."""
-    found = {"colours": Counter(), "tokens": {}, "font families": Counter(), "font sizes": Counter(),
+    found = {"colours": Counter(), "tokens": {}, "shades": {}, "unsure": [], "doc": [], "font families": Counter(), "font sizes": Counter(),
              "radii": Counter(), "shadows": 0, "files": 0}
     for path in styled(folder):
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -111,14 +134,29 @@ def scan(folder: Path) -> dict:
         for name, value in TOKEN.findall(text):
             colour = COLOUR.search(value)
             if colour:
-                found["tokens"][name] = canon(colour.group(0))
+                define(found, name, canon(colour.group(0)))
+            if not colour or colour.group(0) != re.sub(r"!\s*important", "", value).strip():
+                found["unsure"].append(name)
         short = FONT.findall(text)
         px = lambda size: size if re.search(r"[a-z%]$", size) else size + "px"  # noqa: E731
         found["font families"].update(family(f) for f in FAMILY.findall(text) + [f for _, _, f in short] + [f for _, f in JS_FAMILY.findall(text)])
         found["font sizes"].update(SIZE.findall(text) + [size for _, size, _ in short] + [px(size) for size in JS_SIZE.findall(text)])
         found["radii"].update([r.strip() for r in RADIUS.findall(text)] + [said.strip() or px(bare) for said, bare in JS_RADIUS.findall(text)])
         found["shadows"] += len(re.findall(r"box-shadow\s*:", text, re.I))
+    named = front(folder / "DESIGN.md").get("colors")
+    for key, value in named.items() if isinstance(named, dict) else []:
+        if isinstance(value, str) and COLOUR.fullmatch(value) and "--" + key not in found["tokens"]:
+            define(found, "--" + key, canon(value))
+            found["doc"].append("--" + key)
     return found
+
+
+def define(found: dict, name: str, colour: str) -> None:
+    """A later value of a name (a dark theme) adds to it and never replaces the first."""
+    found["tokens"].setdefault(name, colour)
+    values = found["shades"].setdefault(name, [])
+    if colour not in values:
+        values.append(colour)
 
 
 def drift(found: dict) -> list:
@@ -201,6 +239,14 @@ def selftest() -> int:
         set(seen["colours"]) != {"#ff0000", "#11111180"})
     out = page(found, "t")
     bad += ["page lacks a swatch"] * ("background:#e0442c" not in out or "--brand" not in out)
+    themed = kit.sandbox()
+    (themed / "t.css").write_text(":root{--bg:#fbfaf7}\n@media (prefers-color-scheme:dark){:root{--bg:#171614}}", encoding="utf-8")
+    (themed / "DESIGN.md").write_text('---\nname: x\ncolors:\n  # brand\n  ink: "#0d253d"\n  bg: "#000000"\n'
+                                      'typography:\n  body:\n    fontSize: 16px\n---\n## Colors\n', encoding="utf-8")
+    got = scan(themed)
+    bad += [f"the dark value overwrote the light one: {got['tokens']}"] * (got["tokens"].get("--bg") != "#fbfaf7")
+    bad += ["a theme's value is gone"] * (got.get("shades", {}).get("--bg") != ["#fbfaf7", "#171614"])
+    bad += [f"DESIGN.md not read: {got['tokens']}"] * (got["tokens"].get("--ink") != "#0d253d" or got.get("doc") != ["--ink"])
     return kit.report("index.design", bad)
 
 

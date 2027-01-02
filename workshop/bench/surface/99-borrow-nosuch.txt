@@ -1,0 +1,3 @@
+# command: ghm borrow nosuch README.md
+no tool does `nosuch`; jobs: ask, browse, code, design, diagram, docs, eval, fetch, flow, index, lint, memory, pack, python, read, review, skill, speak, spec, trace
+[exit 2]

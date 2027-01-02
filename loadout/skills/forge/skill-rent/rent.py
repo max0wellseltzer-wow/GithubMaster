@@ -62,10 +62,14 @@ def uses(files: list[Path], since: float) -> dict[str, list[float]]:
 
 def report(repo: Path, days: int, every: bool) -> list[str]:
     since = time.time() - days * 86400
-    used = uses(transcripts(repo, every), since)
+    read = [f for f in transcripts(repo, every) if f.stat().st_mtime >= since]
+    used = uses(read, since)
     rows = [cost.measure(p) for p in cost.listed(repo)]
+    if not read:      # nothing to count from: a skill is not idle because no record of it is here
+        return [f"RENT: {len(rows)} listed; no transcript of {'any project' if every else 'this repo'} from the last "
+                f"{days} days under {cost.HOME / 'projects'}, so use is unknown and nothing is called idle"]
     idle = [r for r in rows if r["name"] not in used]
-    lines = [f"RENT: {len(rows)} listed, {len(rows) - len(idle)} used in {days} days, {len(idle)} idle "
+    lines = [f"RENT: from {len(read)} transcript{'s' * (len(read) > 1)}: {len(rows)} listed, {len(rows) - len(idle)} used in {days} days, {len(idle)} idle "
              f"(idle listing ~{sum(r['listing'] for r in idle) // 4:,} tokens per request)"]
     for r in sorted(rows, key=lambda r: (-len(used.get(r["name"], [])), r["name"])):
         hits = used.get(r["name"], [])
@@ -85,6 +89,14 @@ def selftest() -> int:
     ]), encoding="utf-8")
     seen = uses([log], 0)
     bad = [f"expected tdd and grill-me once each, got {seen}"] * (sorted(seen) != ["grill-me", "tdd"])
+    global transcripts
+    real, transcripts = transcripts, lambda repo, every: []
+    told = report(folder, 30, False)
+    transcripts = lambda repo, every: [log]
+    seen_all = report(folder, 30, False)
+    transcripts = real
+    bad += [f"no transcript read, yet skills are called idle: {told[0]}"] * ("unknown" not in told[0] or "idle (" in told[0])
+    bad += [f"the count of transcripts read is not said: {seen_all[0]}"] * ("1 transcript" not in seen_all[0])
     print("\n".join(bad) or "selftest: ok")
     return 1 if bad else 0
 

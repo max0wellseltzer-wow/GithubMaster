@@ -52,7 +52,11 @@ CLOSE = re.compile(r"\b(can (i|we) (close|end|stop)( (it|this|the session|now))?
                    r"(close( out)?|archive) (the|this) (session|sesh))\b|"             # archive: closing it too
                    r"\b((can|should|shall) (i|we)|(i|we) can|(ready|time) to) (just )?archive( (it|this|now|soon))?\s*([^\w\s]|$)|"
                    r"(?<!the )(?<!an )(?<!our )(?<!your )\barchive\s*\?", re.I)
-STARTED = re.compile(r"agentId: ([0-9a-z]{8,})|running in background with ID: ([0-9a-z]{6,})")
+# how a launch reads: it opens the tool's own result, so the same words inside a file that was read are no worker
+LAUNCH = re.compile(r"Command [^\n]{0,160}?\bwith ID: ([0-9a-z]{6,})|"
+                    r"Async agent launched successfully\b.{0,400}?\bagentId: ([0-9a-z]{8,})", re.S)
+MARKS = ("agentId", "with ID: ", "backgroundTaskId")
+ABOUT_MERGE = re.compile(r"\bmerg(?:e|es|ed|ing)\b", re.I)        # a word: "emergency" is not about merging
 # a real notification: task-id, then tool-use-id, then a final status (a quote of the tag in code is not one)
 ENDED = re.compile(r"<task-id>([0-9a-z]{6,})</task-id>(?:\\n|\n)<tool-use-id>[^<]{0,80}</tool-use-id>.{0,600}?"
                    r"<status>(?:completed|failed|killed|stopped|cancelled)</status>", re.S)
@@ -69,6 +73,26 @@ def asked(args: list):
         return None
 
 
+def launched(line: str) -> set:
+    """The ids of the background agents and commands one transcript line says were started."""
+    try:
+        row = json.loads(line)
+        extra, content = row.get("toolUseResult"), row["message"]["content"]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return set()
+    extra = extra if isinstance(extra, dict) else {}
+    found = {extra.get("backgroundTaskId"), extra.get("agentId") if extra.get("isAsync") else None}
+    for block in content if isinstance(content, list) else []:
+        if isinstance(block, dict) and block.get("type") == "tool_result":
+            text = block.get("content")
+            if isinstance(text, list):
+                text = "\n".join(str(p.get("text") or "") for p in text if isinstance(p, dict))
+            said = LAUNCH.match(str(text).lstrip())
+            if said:
+                found.add(said[1] or said[2])
+    return {str(i) for i in found if i}
+
+
 def workers(ev: dict) -> int:
     """Background agents and commands the session started that have not reported back (transcript's last 64 MB:
     a worker started hours ago is still a worker)."""
@@ -79,7 +103,10 @@ def workers(ev: dict) -> int:
             text = f.read().decode("utf-8", "replace")
     except OSError:
         return 0
-    started = {a or b for a, b in STARTED.findall(text)}
+    started = set()
+    for line in text.split("\n"):
+        if any(mark in line for mark in MARKS):        # only these lines are parsed: the rest of 64 MB is not
+            started |= launched(line)
     return len(started - set(ENDED.findall(text)))
 
 
@@ -87,7 +114,7 @@ def owner_items(top, merge: bool = False) -> list:
     """Open 👉 YOU items (owner.todo's state): about merging when `merge`, else the others."""
     items = kit.load(top, "owner-todo.json").get("items", [])
     return [i for i in items if isinstance(i, dict) and not i.get("done") and
-            ("merge" in str(i.get("text")).lower()) == merge]
+            bool(ABOUT_MERGE.search(str(i.get("text")))) == merge]
 
 
 def ships(top, pr: dict) -> str:
@@ -195,11 +222,12 @@ def ci(owner: str, repo: str, head: str, top, pr: dict) -> tuple:
         if skipped == len(runs):
             return NO, line + ": nothing was tested: Claude looks why"
         return OK, line
-    notes = asked(["api", f"repos/{owner}/{repo}/check-runs/{failed[0].get('id')}/annotations"])
-    notes = " ".join(str(n.get("message")) for n in notes if isinstance(n, dict)) if isinstance(notes, list) else ""
-    if BILLING.search(notes):
-        return OK, "CI: did not run (GitHub Actions billing), so not a code failure; the local checks are the proof"
-    return NO, f"CI: {len(failed)} of {len(runs)} jobs failed, first: {failed[0].get('name')}: Claude fixes it"
+    for run in failed[:10]:                    # one job stopped for billing says nothing about the others
+        notes = asked(["api", f"repos/{owner}/{repo}/check-runs/{run.get('id')}/annotations"])
+        notes = " ".join(str(n.get("message")) for n in notes if isinstance(n, dict)) if isinstance(notes, list) else ""
+        if not BILLING.search(notes):
+            return NO, f"CI: {len(failed)} of {len(runs)} jobs failed, first: {run.get('name')}: Claude fixes it"
+    return OK, "CI: did not run (GitHub Actions billing), so not a code failure; the local checks are the proof"
 
 
 def held_back(owner: str, repo: str, pr: dict) -> tuple:
@@ -447,7 +475,18 @@ def selftest() -> int:
     bad += ["no runs without workflows not told"] * (reply(ev) is None)
     kit.save(top, STATE, {})
     # a worker still running waits; its notification ends the wait
-    log.write_text('{"x":"agentId: f00dfeed0000beef (internal"}\n', encoding="utf-8")
+    def result(text, **more):
+        return json.dumps({"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t",
+                           "content": text}]}, **more}) + "\n"
+    log.write_text(result('     1\tlog.write_text("agentId: f00dfeed0000cafe")\n     2\trunning in background with ID: abc123def')
+                   + '{"x":"agentId: f00dfeed0000dead"}\n', encoding="utf-8")
+    bad += [f"a quoted launch line counted as a worker: {workers(ev)}"] * (workers(ev) != 0)
+    for text, more in (("Command running in background with ID: bk12345. Output is being written to: /t", {}),
+                       ([{"type": "text", "text": "Async agent launched successfully.\nagentId: a1b2c3d4e5 (int"}], {}),
+                       ("moved on", {"toolUseResult": {"backgroundTaskId": "bk99999"}})):
+        log.write_text(result(text, **more), encoding="utf-8")
+        bad += [f"a launched worker not counted: {text}"] * (workers(ev) != 1)
+    log.write_text(result("Async agent launched successfully.\nagentId: f00dfeed0000beef (internal"), encoding="utf-8")
     bad += ["running worker told ready"] * (reply(ev) is not None)
     bad += ["worker not in checklist"] * ("1 still running" not in said(ask))
     log.write_text(log.read_text(encoding="utf-8") + '{"x":"<task-id>f00dfeed0000beef</task-id>"}\n', encoding="utf-8")
@@ -461,7 +500,20 @@ def selftest() -> int:
                                                 {"n": 2, "text": "👉 YOU: merge #12", "done": False}]})
     bad += ["open owner item told ready"] * (reply(ev) is not None)
     bad += ["owner item not in checklist"] * ("1 other 👉 YOU items" not in said(ask))
+    kit.save(top, "owner-todo.json", {"items": [{"n": 3, "text": "👉 YOU: call the emergency vet", "done": False}]})
+    bad += ["'emergency' was read as an item about merging"] * (len(owner_items(top)) != 1 or owner_items(top, merge=True) != [])
     kit.save(top, "owner-todo.json", {})
+    # 3: the first failed job is billing, the second is real: CI is not green
+    answers["check-runs?"] = json.dumps({"check_runs": [{"status": "completed", "conclusion": "failure", "id": 71, "name": "a"},
+                                                       {"status": "completed", "conclusion": "failure", "id": 72, "name": "unit"}]})
+    answers["71/annotations"] = json.dumps([{"message": "The job was not started: spending limit"}])
+    answers["72/annotations"] = json.dumps([{"message": "assert 1 == 2"}])
+    got = ci("acme", "app", head, top, pr)
+    bad += [f"a real failure behind a billing one was passed: {got}"] * (got[0] != NO or "unit" not in got[1])
+    answers["72/annotations"] = answers["71/annotations"]
+    bad += ["all jobs stopped for billing were not passed"] * (ci("acme", "app", head, top, pr)[0] != OK)
+    del answers["71/annotations"], answers["72/annotations"]
+    answers["check-runs?"] = json.dumps({"check_runs": [green]})
     answers["pulls/12"] = json.dumps(dict(pr, mergeable=None))
     bad += ["unknown mergeable told ready"] * (reply(ev) is not None)
     answers["pulls/12"] = json.dumps(dict(pr, mergeable=False))

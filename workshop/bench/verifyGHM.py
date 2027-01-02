@@ -1,4 +1,4 @@
-"""verifyGHM: changed GithubMaster? One command for the seven proofs a change must pass, run side by side.
+"""verifyGHM: changed GithubMaster? One command for the nine proofs a change must pass, run side by side.
 
     gate     config/checks.txt, as the pre-commit hook runs it (check_gate.py --run)
     checkup  workshop/bench/checkupGHM.py: GithubMaster's own parts and whole, `0 faults`
@@ -12,6 +12,8 @@
              written (a wire cut by a rename or a typo)
     recycled smallestGHM.py --recycled: the 194 harmful calls that ranked 828 versions of GHM are still stopped and the
              90 ordinary ones still pass, but for the rows marked `known` in recycled.jsonl
+    looser   workshop/bench/looserGHM.py --gate: no shell guard this branch changed lets a push reach main or crashes;
+             with no origin/master it says NOT CHECKED and passes
     strain   workshop/bench/strainGHM.py: no piece this branch changed is asleep (a tool's old name) or breaks on a huge
              input. Run last and alone: it times hooks
 
@@ -40,6 +42,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "loadout"))
+import warmrun  # noqa: E402
+
 PROOFS = (
     ("gate", [sys.executable, "-S", "-B", "loadout/checks/gate/gate.base/check_gate.py", "--run"]),
     ("checkup", [sys.executable, "-B", "workshop/bench/checkupGHM.py"]),
@@ -48,6 +53,7 @@ PROOFS = (
     ("start", [sys.executable, "-B", "workshop/bench/benchGHM.py", "--startgate", "--budgeted"]),
     ("blocks", [sys.executable, "-B", "workshop/bench/blocksGHM.py", "check"]),
     ("recycled", [sys.executable, "-B", "workshop/bench/smallestGHM.py", "--recycled"]),
+    ("looser", [sys.executable, "-B", "workshop/bench/looserGHM.py", "--gate"]),
     ("strain", [sys.executable, "-B", "workshop/bench/strainGHM.py"]),      # last: main() runs it after the others
 )
 TAIL = 15   # lines of a failed proof's output shown
@@ -65,6 +71,8 @@ NEXT = {    # what to do when a proof fails
               "that stack, or mend the name",
     "recycled": "each NEW line is a harmful call the guards now let through, or an ordinary one they now stop: mend the guard; "
                 "only a miss that is meant gets a `known` reason in recycled.jsonl",
+    "looser": "each HOLE or CRASH line is a command the changed guard no longer stops, or dies on: mend the guard, then "
+              "looserGHM.py --only <name>",
     "strain": "EMPTY: make the installer bring its file; ASLEEP: name the tool as Claude Code does today, beside the old name; BREAKS: feed the named hook that shape "
               "(strainGHM.py <piece>) and make it answer within ten seconds",
 }
@@ -78,7 +86,11 @@ def run(command: list[str], temp: str = "") -> tuple[int, list[str]]:
     env = {**os.environ, "GHM_GATE_JOBS": os.environ.get("GHM_GATE_JOBS") or "8"}
     if temp:
         env.update(TMPDIR=temp, TMP=temp, TEMP=temp)
-    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+    limit = int(os.environ.get("GHM_VERIFY_TIMEOUT") or "2400")         # per proof; a hung one is stopped with its children
+    try:
+        done = warmrun.limited(command, limit, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+    except subprocess.TimeoutExpired:
+        return 124, [f"stopped after {limit} s (GHM_VERIFY_TIMEOUT)"]
     return done.returncode, (done.stdout + done.stderr).strip().splitlines() or ["(no output)"]
 
 
@@ -165,6 +177,10 @@ def selftest() -> int:
     bad += ["--json lacks the finding"] * (code != 0 or [x["lines"] for x in json.loads(text)["informs"]] != [[found]])
     code, text = told(["--help"], (0, [found]), gate=1)
     bad += ["--help ran the proofs"] * (code != 0 or text.strip() != __doc__.strip())
+    os.environ["GHM_VERIFY_TIMEOUT"] = "1"
+    code, lines = run([sys.executable, "-c", "import time; time.sleep(30)"])
+    del os.environ["GHM_VERIFY_TIMEOUT"]
+    bad += [f"a hung proof was not stopped: {code} {lines}"] * (code != 124 or "stopped after 1 s" not in lines[-1])
     for item in bad:
         print("  " + item)
     print("VERIFYGHM SELFTEST " + ("FAILED" if bad else "OK"))

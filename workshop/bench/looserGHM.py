@@ -3,6 +3,7 @@
     python -B workshop/bench/looserGHM.py [REF]          every guard that differs from REF (default: where this branch left
                                                          origin/master), old against new, on the same lines
     python -B workshop/bench/looserGHM.py REF --to REF2  two commits, nothing of the working tree
+    python -B workshop/bench/looserGHM.py --gate         as verifyGHM runs it: no commit to compare with is not a failure
     python -B workshop/bench/looserGHM.py --only WORD    only guards whose name holds WORD
     python -B workshop/bench/looserGHM.py --selftest
 
@@ -69,6 +70,11 @@ def guards(old: str, new: str, only: str = "") -> list:
         if before is not None and (shared or before != body):
             out.append(path)
     return out
+
+
+def uncompared(differ: list, compared: list) -> list:
+    """Names of the changed guard programs this tool cannot ask: they have no reply(ev) over a shell command."""
+    return [Path(p).stem for p in differ if p.endswith(".py") and Path(p).name != "install.py" and p not in compared]
 
 
 def own_lines(source: str) -> list:
@@ -159,8 +165,12 @@ def main(argv: list) -> int:
     old = plain[0] if plain else kit.git(GHM, "merge-base", "HEAD", "origin/master").strip()
     if not old or text_at(old, KIT) is None or to and text_at(to, KIT) is None:
         print(f"NOT CHECKED: no commit {old or 'origin/master'!r} or {to!r} here. Fetch it, or name one.")
-        return 2
+        return 0 if "--gate" in argv else 2
     changed, bad = guards(old, to, only), False
+    differ = [p for p in kit.git(GHM, "ls-files", "loadout/guards").split()
+              if p.endswith(".py") and only in p and text_at(old, p) is not None and text_at(old, p) != text_at(to, p)]
+    if unseen := uncompared(differ, changed):
+        print(f"not compared, changed with no shell reply(ev): {', '.join(unseen)}")
     for path in changed:
         got = compare(Path(path).stem, (text_at(old, path), text_at(old, KIT)), (text_at(to, path), text_at(to, KIT)))
         print(f"{Path(path).stem}: {got['lines']} lines, {len(got['looser'])} looser ({got['run']} run for real), {got['tighter']} tighter")
@@ -193,6 +203,7 @@ def selftest() -> int:
     bad += [f"would run {x!r}" for x in ("rm -rf x; git push", "git -C /etc push", "git push https://x.y/z main", "git push $R main", "git -c a=b push", "") if tame(x)]
     bad += ["would not run a plain git line"] * (not tame("git switch nosuch || true; git push origin HEAD"))
     bad += ["read no lines from a selftest"] * (own_lines("def selftest():\n    x = ['git push origin main', 'word']\n") != ["git push origin main"])
+    bad += ["a changed guard it cannot ask is not named"] * (uncompared(["a/x_guard.py", "a/install.py", "a/y.py", "a/README.md"], ["a/y.py"]) != ["x_guard"])
     return kit.report("LOOSER", bad)
 
 
