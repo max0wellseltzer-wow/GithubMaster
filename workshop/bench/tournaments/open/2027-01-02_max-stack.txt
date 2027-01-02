@@ -9,17 +9,17 @@ series: --sheet workshop/vaults/wayfinder/first-whole-preset/headroom-task/headr
 verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
 
 <!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
-status at 2027-01-02T03:47Z
+status at 2027-01-02T04:41Z
 long-cloud-exam.toml (sonnet, 5 runs an arm, since 2026-12-18T00:00):
-  max-nogit-low: 3/5 runs; checks 10/10, 10/10, 10/10; cost $0.71, $0.68, $0.66
+  max-nogit-low: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $0.71, $0.68, $0.66, $0.72, $0.72
   spark-savers-max: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $0.97, $0.69, $0.90, $0.79, $0.66
   max-nogit: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $0.76, $0.75, $0.68, $0.77, $0.77
   max-effort-low: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $0.74, $0.74, $0.73, $0.68, $0.75
-  NO VERDICT YET: under 5 counted runs for max-nogit-low (rule 2)
+  VERDICT: tie at the top: max-nogit-low, spark-savers-max, max-nogit, max-effort-low (the sheet cannot rank them)
 headroom-exam.toml (sonnet, 5 runs an arm, since 2027-01-01T00:00):
-  max-nogit-low: 0/5 runs; checks -; cost -
+  max-nogit-low: 5/5 runs; checks 6/6, 6/6, 6/6, 6/6, 6/6; cost $0.49, $0.62, $0.49, $0.52, $0.51
   spark-savers-max: 5/5 runs; checks 6/6, 6/6, 6/6, 6/6, 6/6; cost $0.76, $0.62, $0.73, $0.86, $0.49
   spark-long: 5/5 runs; checks 6/6, 6/6, 6/6, 6/6, 6/6; cost $1.11, $0.84, $0.84, $0.83, $0.90
-  NO VERDICT YET: under 5 counted runs for max-nogit-low (rule 2)
-OPEN: resume with python -B workshop/bench/seriesGHM.py --tournament <this file>
+  VERDICT: tie at the top: max-nogit-low, spark-savers-max, spark-long (the sheet cannot rank them)
+DONE: write the verdict block in PROOF.md, then git mv this file to tournaments/done/
 <!-- /status -->
