@@ -14,10 +14,13 @@ cloud session ran lean-long without a word. A step here changes with the code it
 
 Steps, in order. Each one is told `ok` or `FAILED` (a step the setup is stopped in is told by the receipt alone); no step stops the next, and the script always exits 0, because a
 failing setup script stops the session from starting at all.
-  1. tools: graphify with its MCP extra (uv), rtk (cargo, only if missing)
+  1. tools: graphify with its MCP extra (uv); rtk (cargo, only if missing) only while something here still runs it
+     (wants_rtk: the preset names an rtk piece, or a repo's settings or switchboard wires an `rtk` hook). The cargo
+     build took 4 min 35 s of every fresh build (2026-12-31), and spark-long leaves rtk out (-5% to +1% in 1,740 runs)
   2. the caveman plugins' files, switched off at user level (a preset that wants one switches it on in its repos):
-     caveman@githubmaster (apps/caveman-plugin, from this checkout; lean-talk's) and the third-party caveman@caveman
-     (bench arms only)
+     caveman@githubmaster (apps/caveman-plugin, from this checkout; lean-talk's) and, only when the preset switches
+     it on (`--on caveman@caveman`), the third-party caveman@caveman: 44 MB and a GitHub fetch each build, and the
+     bench arms that want it carry their own line to install it
   3. GithubMaster's git: its hooks folder (.githooks, made runnable), file modes ignored, generated folders
      in .git/info/exclude (each line added once: the old script added them again at every build)
   4. the preset: the one .claude/preset.txt names (the repo's record, in git). A name no preset file has is told
@@ -33,6 +36,11 @@ failing setup script stops the session from starting at all.
      rule takes a tool's definition out of every request; never written to a tracked file
   7b. the cloud host's environment tools (15 and 14 KB) and its artifact server (claude-artifacts) denied there
      too: sent in full in every request, never needed to code in a repo (config/tools-kept.txt keeps one back)
+  7c. the built-in tools no coding session calls (builtin_cut: tools.lean's lists less tools.unused's KEEP, less
+     Workflow and ReadNotifications), denied there and in every repo of <folder> whose settings.local.json git
+     ignores. tools.unused cuts from a repo's transcripts, and a fresh container has none, so in the cloud it cut
+     nothing: 36 tools rode in every start (2026-12-31: brain, which denies them in git, started at 14.3k tokens;
+     the other workspaces at 23k to 27k). A rule of this cut that config/tools-kept.txt now keeps is taken back out
   8. the doctor's untwin(): a hook settings.local.json runs that settings.json already runs is taken out. The
      setup can run older code than the session; the doctor does the same again at every session start
   8b. the tracked files this setup and the hooks rewrite (REWRITTEN) marked skip-worktree, so the cloud host's
@@ -53,6 +61,7 @@ from __future__ import annotations
 
 import functools
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -64,7 +73,7 @@ LOADOUT = ROOT / "loadout"
 FALLBACK = "lean-long"
 RECEIPT = "cloudGHM.json"     # in GithubMaster's git folder: what the last setup did; doctorGHM reads it at every start
 EXCLUDE = ("graphify-out/", "__pycache__/", ".claude/worktrees/", ".claude/state/")   # state/: what hooks keep for one session
-CAVEMAN = [["claude", "plugin", "marketplace", "add", "JuliusBrussee/caveman"],
+CAVEMAN = [["claude", "plugin", "marketplace", "add", "JuliusBrussee/caveman"],   # only for a preset that turns it on
            ["claude", "plugin", "install", "caveman@caveman"],
            ["claude", "plugin", "disable", "caveman@caveman", "--scope", "user"]]
 
@@ -126,6 +135,47 @@ def preset_pieces(name: str) -> list[str]:
         return []
 
 
+def preset_lines(name: str) -> list[str]:
+    """A preset's piece lines whole, options and all ([] when it cannot be read)."""
+    try:
+        sys.path.insert(0, str(LOADOUT / "presets"))
+        import presetGHM
+        return [str(p) for p in presetGHM.presets().get(name, {}).get("pieces", [])]
+    except Exception:          # a setup step never stops the session
+        return []
+
+
+def runs_rtk(repo: Path) -> bool:
+    """Whether a workspace's own settings still run rtk: a hook command that starts with `rtk ` in settings.json or
+    settings.local.json, or a switchboard slot that runs it and is not switched off. rtk_guard alone does not count:
+    it only reads commands that already start with rtk."""
+    import json
+    hooks: list = []
+    for name in ("settings.json", "settings.local.json"):
+        try:
+            settings = json.loads((repo / ".claude" / name).read_text(encoding="utf-8-sig"))
+            hooks += [h for groups in settings.get("hooks", {}).values() for g in groups for h in g.get("hooks", [])]
+        except (OSError, ValueError, AttributeError, TypeError):
+            continue
+    try:
+        board = json.loads((repo / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig"))
+        hooks += [slot for slot in board.get("slots", []) if slot.get("mode") != "off"]
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+    # the switchboard's bare(): `sh ".../hookrun" rtk hook claude` and `rtk hook claude` are one hook
+    unwrap = re.compile(r'^sh\s+"[^"]*hookrun"\s+')
+    return any(isinstance(h, dict) and unwrap.sub("", str(h.get("command") or "").strip()).startswith("rtk ") for h in hooks)
+
+
+def wants_rtk(preset: str, folder: Path, ghm: Path = ROOT) -> list[str]:
+    """What still runs rtk here ([] for nothing): the preset (a piece of the rtk kit), or GithubMaster, <folder> or a
+    repo in it whose settings wire an `rtk` hook. Without one of these the cargo build is skipped: a hook that calls a
+    missing rtk fails at every Bash call, so a workspace that wires it keeps it until it is unwired."""
+    why = [f"preset {preset}"] * any(line.split()[0].rsplit("/", 1)[-1].startswith("rtk.") for line in preset_lines(preset) if line.split())
+    kids = [p for p in sorted(Path(folder).iterdir()) if p.is_dir() and not p.name.startswith(".")] if Path(folder).is_dir() else []
+    return why + [repo.name or str(repo) for repo in dict.fromkeys(r.resolve() for r in [ghm, Path(folder), *kids]) if runs_rtk(repo)]
+
+
 def steps(folder: Path) -> list[tuple[str, object]]:
     """(what it is, a command list or a function) for every step, in order."""
     py, ghm = sys.executable or "python3", ROOT
@@ -137,9 +187,11 @@ def steps(folder: Path) -> list[tuple[str, object]]:
     out: list[tuple[str, object]] = [] if graphify_ready(settings_merge.find_piece("graphify.base")) else [
         ("graphify (uv)", ["uv", "tool", "install", "--force", "graphifyy[mcp]"]),
     ]
-    if not shutil.which("rtk"):
-        out.append(("rtk (cargo)", ["cargo", "install", "--git", "https://github.com/rtk-ai/rtk", "--locked", "rtk"]))
-    out += [(f"caveman plugin: {' '.join(cmd[2:4])}", cmd) for cmd in CAVEMAN + own_caveman(ghm)]
+    rtk_users = [] if shutil.which("rtk") else wants_rtk(preset, folder, ghm)
+    if rtk_users:
+        out.append((f"rtk (cargo; run by {', '.join(rtk_users)})", ["cargo", "install", "--git", "https://github.com/rtk-ai/rtk", "--locked", "rtk"]))
+    third = CAVEMAN if any("--on caveman@caveman" in line for line in preset_lines(preset)) else []
+    out += [(f"caveman plugin: {' '.join(cmd[2:4])}", cmd) for cmd in third + own_caveman(ghm)]
     out += [("git hooks folder", ["git", "-C", str(ghm), "config", "core.hooksPath", ".githooks"]),
             ("git hooks runnable", lambda: [os.chmod(p, 0o755) for p in (ghm / ".githooks").glob("*") if p.is_file()]),
             ("git ignores file modes", ["git", "-C", str(ghm), "config", "core.fileMode", "false"]),
@@ -155,6 +207,7 @@ def steps(folder: Path) -> list[tuple[str, object]]:
         out.append((f"graphify MCP for {ghm.name}" + (" (off: graphify.nomcp)" if no_mcp else ""), [py, "-B", graph_cloud, str(ghm), *no_mcp]))
     out += [(f"cloud host's unused tools denied in {where.name or where}", lambda where=where: cloud_cut(where))
             for where in dict.fromkeys((folder.resolve(), ghm.resolve()))]
+    out.append((f"unused tools denied in each repo of {folder}", lambda: cut_repos(folder, ghm)))
     out.append(("twin hooks out of settings.local.json", lambda: untwin(ghm)))
     out.append(("files the setup rewrites kept out of git diff (no commit-and-push stop)", lambda: quiet_tree(folder, ghm)))
     # `ghm` on PATH even when the package install failed (2026-12-18: a cloud session got "ghm: command not found").
@@ -175,17 +228,53 @@ def unsigned_env() -> dict:
     return settings_merge.unsigned()
 
 
-def cloud_cut(where: Path) -> str:
-    """tools.connectors' CLOUD_UNUSED as deny rules in <where>/.claude/settings.local.json: the file the preset's
-    --local apply writes, which git never sees. Each rule is added once; everything else in the file is kept."""
-    import json
+# Built-in tools no coding session in the cloud calls: tools.lean's OFF and MORE (never called in 816 long-task
+# turns), less what tools.unused's KEEP protects (plan mode, tasks, messages, files sent, findings) and less two the
+# cloud does use: Workflow (Max runs workflows from /home/user sessions) and ReadNotifications (a session watching a
+# pull request reads its events with it). tools.lean's NEVER (Bash, Read, Edit, Write, Grep, Glob, Task, Skill,
+# ToolSearch...) is never in these lists. config/tools-kept.txt keeps any of them back.
+CLOUD_KEEPS = ("Workflow", "ReadNotifications")
+
+
+def builtin_cut() -> list[str]:
+    sys.path.insert(0, str(LOADOUT))
+    import settings_merge
+    lean = settings_merge.piece(settings_merge.find_piece("tools.lean") / "install.py")
+    unused = settings_merge.piece(settings_merge.find_piece("tools.unused") / "install.py")
+    return [name for name in dict.fromkeys(lean.OFF + lean.MORE) if name not in lean.NEVER and name not in CLOUD_KEEPS
+            and not unused.KEEP.search(name)]
+
+
+def kept_tools(*repos: Path) -> set[str]:
+    """config/tools-kept.txt of GithubMaster and of each repo given: the tools no cut may deny there."""
+    kept: set[str] = set()
+    for repo in (ROOT, *repos):
+        listed = Path(repo) / "config" / "tools-kept.txt"
+        kept |= set(listed.read_text(encoding="utf-8").split()) if listed.is_file() else set()
+    return kept
+
+
+def cut_rules() -> list[str]:
+    """Every rule this setup may write: the cloud host's unused tools, its environment tools and artifact server
+    (tools.connectors), and the built-in tools no coding session calls."""
     sys.path.insert(0, str(LOADOUT))
     import settings_merge
     connectors = settings_merge.piece(settings_merge.find_piece("tools.connectors") / "install.py")
-    kept_file = ROOT / "config" / "tools-kept.txt"
-    kept = set(kept_file.read_text(encoding="utf-8").split()) if kept_file.is_file() else set()
-    rules = [rule for rule in connectors.CLOUD_UNUSED + connectors.CLOUD_ENVIRONMENT + connectors.CLOUD_ARTIFACTS
-             if rule not in kept]
+    return list(dict.fromkeys(connectors.CLOUD_UNUSED + connectors.CLOUD_ENVIRONMENT + connectors.CLOUD_ARTIFACTS
+                              + builtin_cut()))
+
+
+def cloud_cut(where: Path) -> str:
+    """cut_rules() as deny rules in <where>/.claude/settings.local.json: the file the preset's --local apply writes,
+    which git never sees. Each rule is added once; everything else in the file is kept. A rule config/tools-kept.txt
+    keeps is taken back out: until 2026-12-31 the cut only added, and two tools Max had kept stayed denied in every
+    container whose setup ran before he kept them."""
+    import json
+    sys.path.insert(0, str(LOADOUT))
+    import settings_merge
+    kept = kept_tools(where)
+    every = cut_rules()
+    rules = [rule for rule in every if rule not in kept]
     target = Path(where) / ".claude" / "settings.local.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     if not isinstance(settings, dict) or not isinstance(settings.setdefault("permissions", {}), dict) \
@@ -193,10 +282,31 @@ def cloud_cut(where: Path) -> str:
         raise ValueError(f"{target}: the file, its permissions or its deny list is not the kind it must be; nothing written")
     have = settings["permissions"]["deny"]
     new = [rule for rule in rules if rule not in have]
-    have.extend(new)
-    if new:
+    back = [rule for rule in have if rule in kept and rule in every]
+    have[:] = [rule for rule in have if rule not in back] + new
+    if new or back:
+        target.parent.mkdir(parents=True, exist_ok=True)
         settings_merge.save(target, settings)
-    return f"{len(new)} rules added"
+    return f"{len(new)} rules added" + (f", {len(back)} kept tools let back in ({', '.join(back)})" if back else "")
+
+
+def cut_repos(folder: Path, ghm: Path = ROOT) -> str:
+    """cloud_cut in every git repo directly inside <folder> other than GithubMaster (a one-repo session there loads
+    only that repo's settings), when git ignores the repo's .claude/settings.local.json: a file git would offer for a
+    commit is never written (told)."""
+    done, skipped = [], []
+    kids = [p for p in sorted(Path(folder).iterdir()) if p.is_dir() and (p / ".git").exists()] if Path(folder).is_dir() else []
+    for repo in kids:
+        if repo.resolve() in (Path(ghm).resolve(), Path(folder).resolve()):
+            continue
+        ignored = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", ".claude/settings.local.json"],
+                                 capture_output=True).returncode == 0
+        if not ignored:
+            skipped.append(repo.name)
+            continue
+        said = cloud_cut(repo)
+        done += [f"{repo.name}: {said}"] if not said.startswith("0 rules added") or "," in said else []
+    return "; ".join(done + [f"{name}: left alone (git does not ignore its settings.local.json)" for name in skipped])
 
 
 # Tracked files that this setup and GithubMaster's own hooks rewrite in a fresh clone: graphify's hook install (the
@@ -395,6 +505,48 @@ def selftest() -> int:
                 "mcp__claude-code-remote__create_environment", "mcp__claude-code-remote__update_environment", "mcp__claude-artifacts")))
         bad += ["the cloud cut lost what the file held"] * ("Read(.env)" not in deny or kept.get("outputStyle") != "Concise")
         bad += ["the cloud cut wrote a tracked settings.json"] * (repo / ".claude" / "settings.json").exists()
+        builtins = builtin_cut()
+        bad += ["the cloud cut denies no built-in tool (tools.unused cuts nothing in a fresh container)"] * (
+            len(builtins) < 15 or not all(name in deny for name in builtins))
+        bad += [f"the cloud cut denies a tool sessions need: {name}" for name in deny if name in (
+            "Bash", "Read", "Edit", "Write", "Grep", "Glob", "Task", "Agent", "Skill", "ToolSearch", "TaskStop", "SendMessage",
+            "SendUserFile", "ReportFindings", "EnterPlanMode", "ExitPlanMode", "Workflow", "ReadNotifications", "Monitor")]
+        bad += [f"the cloud cut denies a tool config/tools-kept.txt keeps: {name}" for name in deny if name in kept_tools(repo)]
+        kept_one = next(iter(sorted(kept_tools(repo) & set(cut_rules()))), "")
+        if kept_one:                                       # a container set up before a tool was kept: let back in
+            local.write_text(json.dumps({"permissions": {"deny": [kept_one, "Read(.env)"]}}), encoding="utf-8")
+            said = cloud_cut(repo)
+            deny = json.loads(local.read_text(encoding="utf-8"))["permissions"]["deny"]
+            bad += [f"a rule for a tool config/tools-kept.txt keeps stayed in: {kept_one} ({said})"] * (kept_one in deny or "let back in" not in said)
+            bad += ["letting a kept tool back in took the owner's own rule"] * ("Read(.env)" not in deny)
+        many = Path(tmp) / "many"                         # each repo of the folder gets the cut; one git would see is left
+        for name, ignored in (("a", True), ("b", False)):
+            (many / name / ".claude").mkdir(parents=True)
+            subprocess.run(["git", "init", "-q", "--template=", str(many / name)], capture_output=True)
+            if ignored:
+                (many / name / ".git" / "info").mkdir(parents=True, exist_ok=True)
+                (many / name / ".git" / "info" / "exclude").write_text(".claude/settings.local.json\n", encoding="utf-8")
+        said = cut_repos(many, ghm=Path(tmp) / "elsewhere")
+        a_deny = json.loads((many / "a" / ".claude" / "settings.local.json").read_text(encoding="utf-8"))["permissions"]["deny"]
+        bad += ["a repo of the folder did not get the cut"] * (not set(builtins) <= set(a_deny))
+        bad += ["a repo whose settings.local.json git would see was written"] * (many / "b" / ".claude" / "settings.local.json").exists()
+        bad += [f"cut_repos did not say what it left: {said!r}"] * ("b: left alone" not in said)
+        rtk_repo = Path(tmp) / "rtkfolder" / "w"           # rtk is built only while something here runs it
+        (rtk_repo / ".claude").mkdir(parents=True)
+        bad += ["rtk was wanted though nothing runs it"] * bool(wants_rtk("spark-long", rtk_repo.parent, ghm=rtk_repo.parent))
+        (rtk_repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+            {"type": "command", "command": "rtk hook claude"}]}]}}), encoding="utf-8")
+        bad += ["a repo that wires rtk's hook did not keep rtk"] * (wants_rtk("spark-long", rtk_repo.parent, ghm=rtk_repo.parent) != ["w"])
+        (rtk_repo / ".claude" / "settings.json").unlink()
+        (rtk_repo / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [{"command": "rtk hook claude", "mode": "off"}]}), encoding="utf-8")
+        bad += ["a switched-off rtk slot kept the cargo build"] * bool(wants_rtk("spark-long", rtk_repo.parent, ghm=rtk_repo.parent))
+        (rtk_repo / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"command": 'sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" rtk hook claude', "mode": "on"}]}), encoding="utf-8")
+        bad += ["an rtk slot wrapped in hookrun was missed"] * (wants_rtk("spark-long", rtk_repo.parent, ghm=rtk_repo.parent) != ["w"])
+        bad += ["the third-party caveman plugin is installed for a preset that does not switch it on"] * (
+            not any("--on caveman@caveman" in line for line in preset_lines(preset_of(ROOT)[0]))
+            and any(isinstance(do, list) and "JuliusBrussee/caveman" in do for _, do in steps(Path(tmp))))
+        local.write_text('{"permissions": {"deny": ["Read(.env)"]}, "outputStyle": "Concise"}', encoding="utf-8")
         for planted in ('{"permissions": []}', '{"permissions": {"deny": "Read(.env)"}}', '[]'):   # not an object, not a list
             local.write_text(planted, encoding="utf-8")
             try:
