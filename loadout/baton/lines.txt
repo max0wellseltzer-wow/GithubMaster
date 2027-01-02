@@ -113,7 +113,7 @@ line pulls: The open pull requests are counted, and what is stale or a pass shor
 line current: This machine's GHM is made the newest, and its workspace is checked and mended after it.
   machine
   visits 3
-  look = run latest -> clear doctor, found update
+  look = run newest -> clear doctor, found update
   update = run update -> clear doctor
   doctor = run doctor -> clear done, found plan
   plan = run fix-plan -> clear done, found ok

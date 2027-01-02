@@ -291,6 +291,9 @@ def selftest() -> int:
         with contextlib.redirect_stdout(io.StringIO()):
             baton.hold(pc, row)
         ok("a planted row with its own words is refused", "REFUSED" in says("inbox", "--ws", pc)[1] and not baton.held(pc).is_file())
+        newest = baton.stations()["newest"]
+        ok("a workspace fault does not make a newest GHM old", [baton.read_answer(newest, 1, f"GHM {word}: x\nNOT ALIVE: 3 faults")["verdict"]
+                                                               for word in ("OK", "CHECK")] == ["clear", "found"])
         # a step that waits for a mind
         (Path(cloud) / "new.txt").write_text("x", encoding="utf-8")
         ok("loose work is counted", ship_says("loose", cloud)[0] == 1 and ship_says("loose", pc)[0] == 0)

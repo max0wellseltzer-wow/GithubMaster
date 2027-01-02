@@ -263,5 +263,11 @@ ship-pr: load pressGHM.py ship pr {ws}
 button: ghm chain run {1} {ws}
   exit 1 found
 
+# `latest` also exits 1 for a fault of the workspace; this asks only whether GHM itself is the newest
+newest: ghm latest {ws}
+  exit 1 found
+  clear /^GHM OK/
+  say /^GHM (OK|CHECK)/
+
 maps: bench benchGHM.py --map
   writes
