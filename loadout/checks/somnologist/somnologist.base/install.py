@@ -3,10 +3,9 @@
     python <GithubMaster>/loadout/checks/somnologist/somnologist.base/install.py <repo>
     python install.py --selftest
 
-One SessionStart hook that runs loadout/somnologistGHM.py --start on the workspace. It finds worktrees idle for
-days, registered worktrees whose folder is gone, merged branches, branches whose upstream is gone and leftover
-folders under .claude/worktrees/, with one needle, a command, for each. It removes nothing and prints nothing while
-nothing sleeps, so it costs a session no context then; a finding is one line, told to one session and not again
+One SessionStart hook that runs loadout/somnologistGHM.py --start on the workspace. It finds merged branches and
+branches whose upstream is gone, with one needle, a command, for each. Leftover worktrees and folders are not said at
+a start (run the tool by hand for those). It removes nothing and prints nothing while nothing sleeps, so it costs a session no context then; a finding is one line, told to one session and not again
 for a day. It never blocks a session from starting.
 Nothing is copied into the workspace: the hook runs the somnologist where GithubMaster keeps it. Stacks on
 anything. Cost per session: 0 bytes while nothing sleeps; not measured beyond that.

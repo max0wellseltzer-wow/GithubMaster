@@ -1,0 +1,3 @@
+# command: ghm lens
+no small GithubMaster on this PC yet: `ghm go <folder>` or `ghm preset apply <preset> <folder>` makes one
+[exit 0]

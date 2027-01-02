@@ -830,7 +830,8 @@ class Scratch:
         self.pristine = os.path.join(top, "pristine")       # hooks keep state in .git too: the whole clone goes back
         shutil.copytree(self.repo, self.pristine, symlinks=True)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GHM_HOOKD", "CLAUDE_ENV_FILE", "CLAUDE_PID"))}
-        self.env.update(HOME=self.home, TMPDIR=self.tmp, CLAUDE_PROJECT_DIR=self.repo, GHM_HOOKD_IDLE="300")
+        self.env.update(HOME=self.home, TMPDIR=self.tmp, CLAUDE_PROJECT_DIR=self.repo, GHM_HOOKD_IDLE="300",
+                        GHM_MAPS="0")       # the maps are made by a process that outlives its hook: it wrote into a repo being put back
 
     def reset(self) -> None:
         import shutil

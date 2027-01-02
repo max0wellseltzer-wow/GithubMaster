@@ -330,6 +330,11 @@ if __name__ == "__main__":
         sys.exit(selftest())
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
     if "--start" in sys.argv:
+        if (G.parent / "lens.json").is_file():      # a small GithubMaster: current, or the whole one answers (lensGHM.front)
+            import lensGHM
+            answered = lensGHM.front(__file__, sys.argv[1:])
+            if answered is not None:
+                sys.exit(answered)
         try:
             said = start(Path(args[0]).resolve()) if args else ""
         except (Exception, SystemExit) as error:       # never stops a session from starting

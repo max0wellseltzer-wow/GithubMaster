@@ -182,8 +182,8 @@ def former(root: Path, rel: str) -> list[str]:
     return out
 
 
-def versions(root: Path, rel: str) -> list[bytes]:
-    """Every version of root/rel that git holds, newest first, under each name it has had; each once.
+def version_ids(root: Path, rel: str) -> list[str]:
+    """git's blob id of every version of root/rel it holds, newest first, under each name it has had; each once.
 
     A name is kept once it is met, not swapped for the older one. The walk goes by date, not along one line of
     commits, so past a rename both names still turn up: the new one in the branch's commits that are older than the
@@ -199,6 +199,12 @@ def versions(root: Path, rel: str) -> list[bytes]:
             for was in [old] + [path for path in names[new] if (path, path, "0" * len(blob)) in changes]:
                 if was not in names:
                     names[was] = former(root, was)
+    return blobs
+
+
+def versions(root: Path, rel: str) -> list[bytes]:
+    """Every version of root/rel that git holds, newest first, under each name it has had; each once (version_ids)."""
+    blobs = version_ids(root, rel)
     if not blobs:
         return []
     try:
@@ -1059,6 +1065,24 @@ def selftest() -> int:
         commit(ws, "a copy with CRLF line ends")
         sync(ws, source_of, src, write=True, assay=None)
         assert crlf.read_bytes() == v3["level"].replace(b"\n", b"\r\n"), "a CRLF copy was written with LF line ends"
+        merged = Path(tmp) / "merged"            # a version only a merge wrote (a conflict resolved) is a version too
+        (merged / "kit").mkdir(parents=True)
+        (merged / "kit" / "m.py").write_bytes(b"a\n")
+        commit(merged, "base")
+        run = lambda *args: subprocess.run(["git", *calm, *args], cwd=merged, capture_output=True)  # noqa: E731
+        base = run("rev-parse", "--abbrev-ref", "HEAD").stdout.decode().strip()
+        run("checkout", "-q", "-b", "side")
+        (merged / "kit" / "m.py").write_bytes(b"side\n")
+        run("commit", "-q", "-am", "side")
+        run("checkout", "-q", base)
+        (merged / "kit" / "m.py").write_bytes(b"main\n")
+        run("commit", "-q", "-am", "main")
+        run("merge", "-q", "side")
+        (merged / "kit" / "m.py").write_bytes(b"resolved\n")
+        run("commit", "-q", "-am", "merged")
+        (merged / "kit" / "m.py").write_bytes(b"newest\n")
+        run("commit", "-q", "-am", "newest")
+        assert b"resolved\n" in versions(merged, "kit/m.py"), versions(merged, "kit/m.py")
 
         # GithubMaster's own history is not one line of commits as the made-up one above is: a second one with a branch
         # merged in, a rename on the branch, a move that rewrote the file, and a row that two commits print

@@ -43,24 +43,33 @@ and limits.
 
 ## 1. Proven: receipts or 5 v 5 (the best things to install)
 
+Max, 2027-01-01: "Follow the tests". So a piece stands here only when the bench's own rows show it saves with nothing else
+changed (`python -B workshop/bench/receiptsGHM.py`). Six rows moved to section 2 that day (seven pieces) and one came up from it.
+The finder line ("lamp") is no piece the rows name, so they say nothing of it, and it was left where it was.
+
 | Technique | Result | Installed by |
 |---|---|---|
 | lean-long, the whole preset | clean contest -33% vs bare (RECEIPT); t20 finals $0.739 vs $0.971 (-24%), every run under every bare run, 816 rows | preset `lean-long` |
-| 5-minute cache when nobody pauses | race-short -40% vs bare, 5/5 right, lowest median of the clean contest (RECEIPT). With a person who pauses, keep 1 hour: a 5-minute cache would cost 1.261x on 400 of Max's transcripts | preset `race-short` (runs nobody watches) |
+| race-short, the whole preset | -40% vs bare, 5/5 right, lowest median of the clean contest (RECEIPT) | preset `race-short` (runs nobody watches) |
 | heir-all-trimmed | -37% vs bare, 5/5 (RECEIPT) | preset `heir-all-trimmed` |
 | heir-start-small | -28% vs bare, 5/5 (RECEIPT) | preset `heir-start-small` |
 | race-all (everything at once) | -31% vs bare, 5/5 (RECEIPT) | preset `race-all` |
-| lean helpers (lean-reader, lean-worker) | 5/5 right, 3,515 vs 22,708 units (-85%), 5 v 5, haiku | piece `subagents.lean`, in lean-long |
-| tool cut | start 32,998 -> 16,027 tokens; lean-long without it $0.365 vs $0.213 | piece `tools.lean`, in lean-long |
-| cards before files | lean-long $0.16-0.26 every run vs bare $0.36-0.47 every run; haiku input -43% | pieces `fractal.base` + `fractal.rules`, in lean-long |
 | one finder line instead of listing skills ("lamp") | -32% median, 5 v 5 haiku (-47% in E6); 60 installed skills cost +21% to +56% | skills.base (no `--skill`: prints the finder line alone; `--library <folder>` where the library is not GithubMaster's own) |
-| the one needed skill installed | -57%, 12/12 right; ties the finder | `skills.lang --skill <name>` |
-| recall by question (focus.py) | 30/31 right at 2,675 tokens vs 31/31 at 81,580 (-97%). On Max's 22 brain handoffs it got 28/36 against 31/36, so its own quality floor is NOT met there | piece `recall.focus` (after the first memory note; see stack `memory-lab`) |
+| definitions map | 20/20 names in 2,375 tokens vs the graph map's 6,471; clearly cheaper on 2 of 5 questions, no verdict on the other 3, 14 v 14 haiku, every answer right (RECEIPT, `x-defs-where`) | `index.defs`, now in stack `toolbox` |
 
 ## 2. Leads: promising, not yet receipts
 
+The first six rows were in section 1 until 2027-01-01. Their numbers stand; no test that changes the piece alone has
+decided it yet.
+
 | Technique | Result | Installed by |
 |---|---|---|
+| 5-minute cache when nobody pauses | rides in race-short, which is proven as a whole (section 1); alone, 1 or 2 runs a question. With a person who pauses, keep 1 hour: a 5-minute cache would cost 1.261x on 400 of Max's transcripts | piece `cache.keep`, in race-short (runs nobody watches) |
+| lean helpers (lean-reader, lean-worker) | 5/5 right, 3,515 vs 22,708 units (-85%), 5 v 5, haiku | piece `subagents.lean`, in lean-long |
+| tool cut | start 32,998 -> 16,027 tokens; lean-long without it $0.365 vs $0.213 | piece `tools.lean`, in lean-long |
+| cards before files | lean-long $0.16-0.26 every run vs bare $0.36-0.47 every run; haiku input -43% | pieces `fractal.base` + `fractal.rules`, in lean-long |
+| the one needed skill installed | -57%, 12/12 right; ties the finder | `skills.lang --skill <name>` |
+| recall by question (focus.py) | 30/31 right at 2,675 tokens vs 31/31 at 81,580 (-97%). On Max's 22 brain handoffs it got 28/36 against 31/36, so its own quality floor is NOT met there | piece `recall.focus` (after the first memory note; see stack `memory-lab`) |
 | compaction at a 300k window | fired at 271,080; 60/60 recalled; $5.18 vs $5.94 (-12.9%), n=1 | `compact.window`, in lean-long |
 | compaction at 70% | race-early -40%, 5/5, ties lean-long | preset `race-early` |
 | lead + haiku helper | $0.060 + $0.022 vs $0.206 alone, same 29 answers, n=1 | preset `lead-helpers` |
@@ -72,7 +81,6 @@ and limits.
 | cross-short-wide, cross-small-proven | -32% and -27%, 3/3 | presets of the same names |
 | trim.diff, trim.shell, trim.quiet | 8.3x, 23x and 3.1x fewer bytes; no billed row | preset `ultra-cloud` only (ultra-cloud as a whole cost +46%) |
 | tools.unused | start -54% (one start) | preset `ultra-cloud` only |
-| definitions map | 20/20 names in 2,375 tokens vs the graph map's 6,471 | `index.defs`, now in stack `toolbox` |
 | graph lookups | 10 lookups: 11.2k vs 31.6k chars (-65%); grep wins on rare names | `graphify.base`, in lean-long |
 | tests of changed files only | 0.7 s vs 24.8 s | `lift.changed`, now in stack `quality` |
 

@@ -40,19 +40,20 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 USAGE = HERE / "usage.txt"
 
-# what ticket 23 (every-saver-saved) and TESTS.md say by hand, short piece name -> (hand standing, where it is written)
+# what ticket 23 (every-saver-saved) and TESTS.md say by hand, short piece name -> (hand standing, where it is written).
+# Eight of them follow the rows since 2027-01-01 (Max: "Follow the tests")
 HAND = {
-    "cache.keep": ("RECEIPT", "23 section 1: 5-minute cache when nobody pauses (race-short -40%, contest)"),
-    "tools.lean": ("RECEIPT", "23 section 1: tool cut"),
-    "subagents.lean": ("RECEIPT", "23 section 1: lean helpers, 5 v 5 haiku"),
-    "fractal.base": ("RECEIPT", "23 section 1: cards before files (with fractal.rules)"),
-    "fractal.rules": ("RECEIPT", "23 section 1: cards before files (with fractal.base)"),
-    "skills.lang": ("RECEIPT", "23 section 1: the one needed skill installed"),
-    "recall.focus": ("RECEIPT", "23 section 1: focus.py, quality floor NOT met on brain handoffs"),
+    "cache.keep": ("no receipt yet", "23 section 2: lead, alone 1 or 2 runs a question (race-short as a whole has its receipt)"),
+    "tools.lean": ("no receipt yet", "23 section 2: lead, tool cut"),
+    "subagents.lean": ("no receipt yet", "23 section 2: lead, lean helpers, 5 v 5 haiku"),
+    "fractal.base": ("no receipt yet", "23 section 2: lead, cards before files (with fractal.rules)"),
+    "fractal.rules": ("no receipt yet", "23 section 2: lead, cards before files (with fractal.base)"),
+    "skills.lang": ("no receipt yet", "23 section 2: lead, the one needed skill installed"),
+    "recall.focus": ("never run", "23 section 2: lead, focus.py, quality floor NOT met on brain handoffs; no row of usage.txt"),
     "compact.window": ("no receipt yet", "23 section 2: lead, n=1"),
     "budget.fresh": ("no receipt yet", "23 section 2: lead (ski rule)"),
     "compact.seal": ("no receipt yet", "23 section 2: lead"),
-    "index.defs": ("no receipt yet", "23 section 2: lead"),
+    "index.defs": ("RECEIPT", "23 section 1: definitions map, x-defs-where"),
     "graphify.base": ("no receipt yet", "23 section 2: lead (graph lookups)"),
     "trim.diff": ("no receipt yet", "23 section 2: lead, no billed row"),
     "trim.shell": ("no receipt yet", "23 section 2: lead, no billed row"),
