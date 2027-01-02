@@ -131,11 +131,18 @@ def parse(stdout: str) -> tuple:
     return text, ""
 
 
+def expand_project_dir(command: str, top: Path) -> str:
+    """Windows' cmd.exe leaves `$CLAUDE_PROJECT_DIR` as text, so each hook got a path that does not exist; fill it in."""
+    if os.name != "nt":
+        return command          # sh expands it from env, as Claude Code's own hook runner does
+    return re.sub(r"\$\{CLAUDE_PROJECT_DIR\}|\$CLAUDE_PROJECT_DIR\b|%CLAUDE_PROJECT_DIR%", lambda _m: str(top), command)
+
+
 def run_pack_entry(entry: dict, given: str, top: Path, timeout: float) -> dict:
     began = time.perf_counter()
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(top))
     try:
-        proc = subprocess.Popen(entry["command"], shell=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        proc = subprocess.Popen(expand_project_dir(entry["command"], top), shell=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", cwd=str(top),
                                 env=env, start_new_session=os.name != "nt")
         try:
@@ -237,6 +244,9 @@ def reply(ev: dict) -> dict | None:
     stable = {n: s.get("same", 0) / max(1, s.get("runs", 1) - 1) for n, s in state.items() if isinstance(s, dict)}
     me = Path(__file__).resolve()
     text, full, kept = pack(results, stable, cap(), f"python -S -B {me.as_posix()} show")
+    failed = [f"{r['name']} (exit {r['exit']})" for r in results if r["exit"] not in (0, -1)]
+    if failed:                    # a start check that never ran must not pass as a quiet one
+        text += f"\n[startpack: failed to run: {', '.join(failed)}; run one: python -S -B {me.as_posix()} run NAME]"
     skipped = [e["name"] for e in listed if e["name"] in off]
     if skipped:
         text += f"\n[startpack: off the start (demoted): {', '.join(skipped)}; run one: python -S -B {me.as_posix()} run NAME]"
@@ -527,6 +537,17 @@ def selftest() -> int:
     bad += ["PreCompact rows not under their own tag"] * (len(startpack_rows(top).get("rules.py", [])) != 1)
     configure(".claude/startpack.txt")
     bad += ["spoke with no list file"] * (reply(ev) is not None)
+    real, os.name = os.name, "nt"
+    try:
+        filled = expand_project_dir('python -B "$CLAUDE_PROJECT_DIR/a.py" ${CLAUDE_PROJECT_DIR} %CLAUDE_PROJECT_DIR%', top)
+    finally:
+        os.name = real
+    bad += [f"Windows path not filled in: {filled!r}"] * ("CLAUDE_PROJECT_DIR" in filled or filled.count(str(top)) != 3)
+    bad += ["POSIX command was rewritten"] * (os.name != "nt" and expand_project_dir("$CLAUDE_PROJECT_DIR", top) != "$CLAUDE_PROJECT_DIR")
+    (top / LIST).write_text(f"{py} h/rules.py\n{py} h/missing.py\n", encoding="utf-8")
+    said = ((reply(ev) or {}).get("hookSpecificOutput") or {}).get("additionalContext", "")
+    bad += [f"a hook that failed to run was not named: {said!r}"] * ("failed to run: missing.py" not in said)
+    (top / LIST).unlink()
     return kit.report("cache.startpack", bad)
 
 
