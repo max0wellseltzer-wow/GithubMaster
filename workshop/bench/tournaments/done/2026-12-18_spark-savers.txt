@@ -9,16 +9,16 @@ series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-clou
 verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
 
 <!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
-status at 2026-12-18T19:27Z
+status at 2027-01-01T17:02Z
 long-cloud-exam.toml (sonnet, 5 runs an arm, since 2026-12-18T00:00):
-  spark-savers: 0/5 runs; checks -; cost -
-  spark-long: 0/5 runs; checks -; cost -
-  lean-long: 0/5 runs; checks -; cost -
-  bare: 0/5 runs; checks -; cost -
-  spark-savers-core: 0/5 runs; checks -; cost -
-  spark-savers-skeleton: 0/5 runs; checks -; cost -
-  spark-savers-max: 0/5 runs; checks -; cost -
-  spark-savers-unattended: 0/5 runs; checks -; cost -
-  NO VERDICT YET: under 5 counted runs for spark-savers, spark-long, lean-long, bare, spark-savers-core, spark-savers-skeleton, spark-savers-max, spark-savers-unattended (rule 2)
-OPEN: resume with python -B workshop/bench/seriesGHM.py --tournament <this file>
+  spark-savers: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $1.36, $1.48, $1.40, $0.89, $0.77
+  spark-long: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $0.76, $1.25, $1.41, $1.12, $1.36
+  lean-long: 5/5 runs; checks 10/10, 10/10, 10/10, 9/10, 10/10; cost $0.90, $0.98, $0.97, $0.99, $1.09
+  bare: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $1.39, $1.38, $1.35, $1.34, $1.36
+  spark-savers-core: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $1.03, $1.04, $0.98, $1.02, $1.22
+  spark-savers-skeleton: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $0.74, $0.83, $0.85, $1.10, $0.82
+  spark-savers-max: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $0.97, $0.69, $0.90, $0.79, $0.66
+  spark-savers-unattended: 5/5 runs; checks 10/10, 10/10, 9/10, 10/10, 10/10; cost $0.64, $0.69, $0.55, $0.56, $0.65
+  VERDICT: tie at the top: spark-savers, spark-long, bare, spark-savers-core, spark-savers-skeleton, spark-savers-max, spark-savers-unattended (the sheet cannot rank them)
+DONE: write the verdict block in PROOF.md, then git mv this file to tournaments/done/
 <!-- /status -->

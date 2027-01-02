@@ -5,6 +5,69 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2027-01-02b (branch claude/busy-turing-isyxb6): max-nogit-low, the two savings stacked
+
+Tournament `workshop/bench/tournaments/done/2027-01-02_max-stack.txt`, sonnet, 5 runs an arm. max-nogit-low is spark-savers-max with
+CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1 and CLAUDE_CODE_EFFORT_LEVEL=low (`loadout/presets/experiments/max/max-nogit-low.json`).
+
+| sheet | arm | checks right | mean cost | vs spark-savers-max | vs spark-long |
+|---|---|---|---|---|---|
+| long-cloud | max-nogit-low | 50/50 | $0.70 | -13% | -41% |
+| long-cloud | max-effort-low | 50/50 | $0.73 | -9% | |
+| long-cloud | max-nogit | 50/50 | $0.75 | -7% | |
+| headroom | max-nogit-low | 30/30 | $0.53 | -24% | -42% |
+| headroom | spark-savers-max | 30/30 | $0.69 | 0 | -23% |
+
+- The two changes stack: cheaper than either alone on long-cloud, and effort low held every check on headroom too.
+- max-nogit-low is the cheapest arm right at every check on both sheets: the candidate default. The switch is Max's call.
+- Open: compact-exam-hard (~$3.70 a run), the sheet that ranks memory across compactions; effort low is the change most
+  likely to cost quality there. Real sessions: `bill.py --ledger` (workshop/bench/sessions.csv).
+
+## Round 2027-01-02 (branch claude/busy-turing-isyxb6): spark-savers-max tuned, and tried on a second task
+
+Max: "test and improve and experiment with spark-savers-max". Tournament `workshop/bench/tournaments/done/2027-01-01_max-tune.txt`,
+sonnet, Linux cloud, 5 runs an arm. Variants are spark-savers-max with one change each (`loadout/presets/experiments/max/`).
+
+| sheet | arm | checks right | mean cost | vs spark-savers-max |
+|---|---|---|---|---|
+| long-cloud | spark-savers-max | 50/50 | $0.80 | 0 |
+| long-cloud | max-effort-low (CLAUDE_CODE_EFFORT_LEVEL=low) | 50/50 | $0.73 | -9% |
+| long-cloud | max-nogit (CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1) | 50/50 | $0.75 | -7% |
+| long-cloud | max-lean-reads (tool output caps halved) | 49/50 | $0.78 | -3% |
+| headroom | spark-savers-max | 30/30 | $0.69 | vs spark-long -23% |
+| headroom | spark-long | 30/30 | $0.90 | |
+
+- The win holds on a second kind of work: on headroom (six changes in a real repo) spark-savers-max is right as often as
+  spark-long and 23% cheaper (long-cloud: -32%).
+- max-effort-low and max-nogit each keep every check and cost less; each is one change, so they may stack (untested).
+- max-lean-reads lost a check and saved little: dropped. Halving what a read returns makes the model read again.
+- Open: effort low is the riskier change; it was tried on long-cloud only. compact-exam-hard (~$3.70 a run) is the sheet
+  that ranks memory across compactions and is still unbought for every spark-savers arm.
+
+## Round 2027-01-01 (branch claude/busy-turing-isyxb6): spark-savers, long sessions made cheaper
+
+Max bought it ("Buy the bench run"). Tournament `workshop/bench/tournaments/done/2026-12-18_spark-savers.txt`: 8 arms x 5 runs,
+long-cloud-exam, sonnet, Linux cloud, on master f324fecad. Re-run: `python -B workshop/bench/seriesGHM.py --tournament <that file>`.
+
+| arm | checks right | mean cost | vs spark-long |
+|---|---|---|---|
+| spark-savers-unattended (max + 5-minute cache) | 49/50 | $0.62 | -48% |
+| spark-savers-max (+tools.core, +skills.skeleton) | 50/50 | $0.80 | -32% |
+| spark-savers-skeleton | 50/50 | $0.87 | -26% |
+| lean-long | 49/50 | $0.99 | -16% |
+| spark-savers-core | 50/50 | $1.06 | -10% |
+| spark-long (the default) | 50/50 | $1.18 | 0 |
+| spark-savers | 50/50 | $1.18 | 0 |
+| bare | 50/50 | $1.36 | +15% |
+
+- The sheet's verdict: a tie on checks among every arm but lean-long; the tournament's rule breaks it by cost.
+- Cheapest at every check right: spark-savers-max. It is right as often as spark-long and cheaper, so it meets the
+  tournament's bar to replace it; the switch itself is Max's call (presets in `loadout/presets/experiments/drafts/`).
+- spark-savers alone saves nothing here: the lean-long pieces pay only with tools.core and skills.skeleton on top.
+- spark-savers-unattended: cheapest, but one check lost, and the sheet has no pauses (it flatters a 5-minute cache).
+  At most the unattended slot (batch, away, headless), never the attended default.
+- Open: real sessions on the winner, read with `bill.py --ledger` (workshop/bench/sessions.csv), before trusting -32% outside the exam.
+
 ## Round 2026-12-31 (branch claude/project-thread-2asshg): the sister repos' hybrids, used on GithubMaster
 
 Max: "use the hybrid structures that are most useful on and in GHM". Sixteen hybrids of the sister repos (Forge, dechch, Deck, assay, ember,
