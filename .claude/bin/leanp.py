@@ -17,7 +17,8 @@ What makes it small (each measured as an arm, wave 7, 2026-11-25; see the piece'
 (no hooks, plugins or MCP servers), no skill or slash listing, a 3-sentence system prompt instead of the default
 one, one tool. The repo's own deny rules still apply (read from its settings files, passed with --settings; a canary
 test showed a --settings deny holds with no setting sources), plus FLOOR below; only the named tools are allowed,
-no bypass mode. Run from the repo whose files the task names.
+no bypass mode. A 5-minute prompt cache unless CLAUDE_CODE_PROMPT_CACHE_TTL is set: one run nobody pauses writes the
+cache once, at 1.25x input instead of the 1-hour cache's 2x (ticket 25). Run from the repo whose files the task names.
 Code imports ask() (one task, a dict back: answer, ok, cost_usd, tokens, seconds, turns) and fan() (many at once);
 workshop/bench/hard/run.py is a thin wrapper around them.
 --edit and --check come from budget.lean's lean_p.py (session 4, ticket 23-hard, 2026-11-27, haiku, 5 v 5, a parser
@@ -84,6 +85,8 @@ def ask(task: str, repo: Path = Path("."), model: str = "haiku", tools: str = "b
         more: tuple = (), rethink: bool = False, run=subprocess.run) -> dict:
     """One task, one lean session. think=False sets MAX_THINKING_TOKENS=0. Every run goes to LEANP_LOG if set."""
     env = {**(thinking_on() if rethink else os.environ), **(extra_env or {})}
+    # one run nobody pauses: a 5-minute cache write bills 1.25x input, a 1-hour one 2x (ticket 25); a set value wins
+    env["CLAUDE_CODE_PROMPT_CACHE_TTL"] = env.get("CLAUDE_CODE_PROMPT_CACHE_TTL") or "5m"
     env.pop("CLAUDECODE", None)                   # started from inside a session, it is still its own session
     env["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"     # headless: the idle-handoff timer must not wait on it
     if not think:
