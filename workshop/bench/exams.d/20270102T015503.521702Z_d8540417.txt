@@ -1,0 +1,1 @@
+2027-01-02T01:55 | /home/user/GithubMaster/.claude/worktrees/savers | sonnet | 1/1 right | 0 no key | 0 no answer | 861,353 tokens | 215 s | $0.62 | headroom-exam.toml d0d6ea331103 | arm spark-savers-max
