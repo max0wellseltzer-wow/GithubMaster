@@ -524,8 +524,13 @@ DENY = [
     "Read(**/*.pem)", "Read(**/*.key)", "Read(~/.ssh/**)",
     "Bash(git push --force*)", "Bash(git push -f*)", "Bash(git push * --force*)",
     "Bash(git push * -f*)", "Bash(git push --delete*)", "Bash(git push --mirror*)",
-    "Bash(git reset --hard*)", "Bash(git clean -f*)", "Bash(git checkout -- .*)",
-    "Bash(git restore .*)", "Bash(git stash drop*)", "Bash(git stash clear*)",
+    "Bash(git reset --hard*)", "Bash(git clean -f*)",
+    # the whole folder only, as deny.base writes them: `.*` also refused one file (`git restore .gitignore`)
+    "Bash(git checkout -- .)", "Bash(git checkout -- . *)", "Bash(git checkout -- ./)", "Bash(git checkout -- ./ *)",
+    "Bash(git checkout -- ..)", "Bash(git checkout -- .. *)", "Bash(git checkout -- ../)",
+    "Bash(git restore .)", "Bash(git restore . *)", "Bash(git restore ./)", "Bash(git restore ./ *)",
+    "Bash(git restore ..)", "Bash(git restore .. *)", "Bash(git restore ../)",
+    "Bash(git stash drop*)", "Bash(git stash clear*)",
     "Bash(git filter-branch*)", "Bash(git filter-repo*)", "Bash(gh repo delete*)",
     "Bash(rm -rf*)", "Bash(rmdir /s*)", "Bash(del /f*)",
     # The guard and its lists are the owner's. A protection a session can rewrite is a

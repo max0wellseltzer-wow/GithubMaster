@@ -213,21 +213,24 @@ def register(recs: list, sid: str = "") -> str:
         return use
     lines = [use, ""]
     if earlier:
-        lines.append("OWNER'S WORDS from earlier sessions, oldest first. Where two differ, the LATER one wins:")
-        budget, shown, goals = ASK_BUDGET, [], 3
+        # the command once, in the header and only when an ask was cut; each cut ask says `show N` only: the pointer is
+        # the hook's whole path where it is installed, and once per cut ask it put ~4,000 characters over the budget on
+        # a 120-character path (2027-01-01); said with nothing cut, it cost every start ~64 bytes (dietGHM)
+        head = "OWNER'S WORDS from earlier sessions, oldest first. Where two differ, the LATER one wins"
+        budget, shown, goals, cut = ASK_BUDGET, [], 3, False
         for a in reversed(earlier):                                  # the newest words are kept whole first
             text = a["text"].strip()
             if goals and len(text) <= ASK_CAP and GOAL.search(QUOTED.sub("''", text)):    # the newest few stay whole, however old
                 goals -= 1
                 text = "[reads as their goal, said once more] " + text
             elif budget <= 0:
-                text = f"[{len(a['text'])} chars; {KEEL} show {a['n']}]"
+                text, cut = f"[{len(a['text'])} chars; show {a['n']}]", True
             elif len(text) > max(budget, ASK_CAP):
-                text = text[:ASK_CAP] + f" ... [cut; whole: {KEEL} show {a['n']}]"
+                text, cut = text[:ASK_CAP] + f" ... [cut; whole: show {a['n']}]", True
             entry = f"#{a['n']} ({a['t'][:16]}, session {a.get('sid', '')[:6]}):\n{text}"
             budget -= len(entry)                                     # the header line counts too
             shown.append(entry)
-        lines += list(reversed(shown)) + [""]
+        lines += [head + (f". A cut one whole: `{KEEL} show N`:" if cut else ":"), *reversed(shown), ""]
     busy = live(recs, sid)
     opn = [(n, o) for n, o in obl.items() if o["status"] == "open" and (o["later"] or o["sid"] not in busy)]
     theirs = [n for n, o in obl.items() if o["status"] == "open" and not o["later"] and o["sid"] in busy]
@@ -614,6 +617,15 @@ def selftest() -> int:
         reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s5", "source": "startup"}))
         size = len(reg.replace(KEEL, "keel"))       # each pointer names this file's whole path: a long folder is not a budget overrun
         assert "show 1]" in reg and ("filler ask 29 " + "x" * 50) in reg and size < ASK_BUDGET + 3000, size
+        # and where it is installed: under .claude/hooks the pointer is the file's whole path, as long as the folder
+        # it is in (a 120-character one gave 16,001 characters, 2026-12-31)
+        held = globals()["KEEL"]
+        globals()["KEEL"] = 'python "C:/Users/' + "d" * 160 + '/.claude/hooks/keel.py"'
+        try:
+            reg = register(journal(r), "s5")
+            assert globals()["KEEL"] in reg and "show 1]" in reg and len(reg) < ASK_BUDGET + 3000, len(reg)
+        finally:
+            globals()["KEEL"] = held
         assert "decimal dot" in say(r, "show", "1") and "#1 ask" in say(r, "find", "decimal", "dot")
         assert append(r, kind="note", text="one\u2028two")["text"] == journal(r)[-1].get("text")      # a line break inside a text loses no row
         # the goal said again, with a sorry; and a guess about the owner handed on as their word (made-up sentences)

@@ -310,13 +310,30 @@ def slotted_events(repo: Path) -> set:
         return set()
 
 
+def limit(event: str) -> int:
+    """A hook's time limit, as settings_merge.limit gives it: on a single tool call its TOOL, not the 1800 s other
+    events get, which held an Edit for half an hour where the guard stuck (2027-01-01). A copy with no loadout beside
+    it (a plugin's) takes the same numbers."""
+    loadout = next((p for p in HERE.parents if p.name == "loadout"), None)
+    if loadout is not None and (loadout / "settings_merge.py").is_file():
+        sys.path.insert(0, str(loadout))
+        try:
+            import settings_merge
+            return settings_merge.limit(event, {"command": HOOK})
+        except ImportError:
+            pass
+        finally:
+            sys.path.remove(str(loadout))
+    return 120 if event == "PreToolUse" else 1800
+
+
 def wire(settings: dict, slotted: set = frozenset()) -> dict:
     """Add this guard's three hooks to a settings dict. An earlier copy is replaced where it stands, so a
     second install changes nothing and no other piece's hook moves (bench: rules.base then layout.project)."""
-    limit = {"type": "command", "timeout": 1800}     # three times Claude Code's 600 seconds, as settings_merge.LIMIT
-    mine = {"SessionStart": {"hooks": [{**limit, "command": HOOK + " --start"}]},
-            "PreToolUse": {"matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{**limit, "command": HOOK}]},
-            "Stop": {"hooks": [{**limit, "command": HOOK + " --stop"}]}}
+    mine = {"SessionStart": {"hooks": [{"type": "command", "command": HOOK + " --start", "timeout": limit("SessionStart")}]},
+            "PreToolUse": {"matcher": "Edit|Write|MultiEdit|NotebookEdit",
+                           "hooks": [{"type": "command", "command": HOOK, "timeout": limit("PreToolUse")}]},
+            "Stop": {"hooks": [{"type": "command", "command": HOOK + " --stop", "timeout": limit("Stop")}]}}
     hooks = settings.get("hooks", {})
     for event in list(hooks):
         groups = []
@@ -417,6 +434,9 @@ def selftest() -> int:
                 (repo / "AGENTS.md").write_text(text + "\n", encoding="utf-8")
             got = hook({"stop_hook_active": again}, "--stop").returncode
             bad += [f"send-backs in one turn, step {step}: exit {got}, not {want}"] * (got != want)
+        stamps = {event: groups[0]["hooks"][0]["timeout"] for event, groups in wire({})["hooks"].items()}
+        bad += [f"the per-edit hook kept a 30-minute limit, or a start or stop lost its own: {stamps}"] * (
+            stamps != {"SessionStart": 1800, "PreToolUse": 120, "Stop": 1800})
         held = wire({}, {"PreToolUse", "Stop"})["hooks"]
         bad += [f"a hook a switchboard slot holds was written beside it: {sorted(held)}"] * (sorted(held) != ["SessionStart"])
         (repo / ".claude").mkdir(exist_ok=True)

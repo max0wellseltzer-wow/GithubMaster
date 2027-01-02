@@ -79,14 +79,6 @@
       "PowerShell(git clean -f*)",
       "Bash(git -C * clean -f*)",
       "PowerShell(git -C * clean -f*)",
-      "Bash(git checkout -- .*)",
-      "PowerShell(git checkout -- .*)",
-      "Bash(git -C * checkout -- .*)",
-      "PowerShell(git -C * checkout -- .*)",
-      "Bash(git restore .*)",
-      "PowerShell(git restore .*)",
-      "Bash(git -C * restore .*)",
-      "PowerShell(git -C * restore .*)",
       "Bash(git stash drop*)",
       "PowerShell(git stash drop*)",
       "Bash(git -C * stash drop*)",
@@ -175,7 +167,63 @@
       "mcp__Claude_Docs__read",
       "mcp__claude-code-remote__create_environment",
       "mcp__claude-code-remote__update_environment",
-      "Workflow"
+      "Workflow",
+      "Bash(git checkout -- .)",
+      "PowerShell(git checkout -- .)",
+      "Bash(git -C * checkout -- .)",
+      "PowerShell(git -C * checkout -- .)",
+      "Bash(git checkout -- . *)",
+      "PowerShell(git checkout -- . *)",
+      "Bash(git -C * checkout -- . *)",
+      "PowerShell(git -C * checkout -- . *)",
+      "Bash(git checkout -- ./)",
+      "PowerShell(git checkout -- ./)",
+      "Bash(git -C * checkout -- ./)",
+      "PowerShell(git -C * checkout -- ./)",
+      "Bash(git restore .)",
+      "PowerShell(git restore .)",
+      "Bash(git -C * restore .)",
+      "PowerShell(git -C * restore .)",
+      "Bash(git restore . *)",
+      "PowerShell(git restore . *)",
+      "Bash(git -C * restore . *)",
+      "PowerShell(git -C * restore . *)",
+      "Bash(git restore ./)",
+      "PowerShell(git restore ./)",
+      "Bash(git -C * restore ./)",
+      "PowerShell(git -C * restore ./)",
+      "Bash(git checkout -- ./ *)",
+      "PowerShell(git checkout -- ./ *)",
+      "Bash(git -C * checkout -- ./ *)",
+      "PowerShell(git -C * checkout -- ./ *)",
+      "Bash(git checkout -- ..)",
+      "PowerShell(git checkout -- ..)",
+      "Bash(git -C * checkout -- ..)",
+      "PowerShell(git -C * checkout -- ..)",
+      "Bash(git checkout -- .. *)",
+      "PowerShell(git checkout -- .. *)",
+      "Bash(git -C * checkout -- .. *)",
+      "PowerShell(git -C * checkout -- .. *)",
+      "Bash(git checkout -- ../)",
+      "PowerShell(git checkout -- ../)",
+      "Bash(git -C * checkout -- ../)",
+      "PowerShell(git -C * checkout -- ../)",
+      "Bash(git restore ./ *)",
+      "PowerShell(git restore ./ *)",
+      "Bash(git -C * restore ./ *)",
+      "PowerShell(git -C * restore ./ *)",
+      "Bash(git restore ..)",
+      "PowerShell(git restore ..)",
+      "Bash(git -C * restore ..)",
+      "PowerShell(git -C * restore ..)",
+      "Bash(git restore .. *)",
+      "PowerShell(git restore .. *)",
+      "Bash(git -C * restore .. *)",
+      "PowerShell(git -C * restore .. *)",
+      "Bash(git restore ../)",
+      "PowerShell(git restore ../)",
+      "Bash(git -C * restore ../)",
+      "PowerShell(git -C * restore ../)"
     ],
     "ask": [
       "Bash(claude plugin*)",
@@ -198,7 +246,7 @@
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py\" run PreToolUse",
-            "timeout": 1830
+            "timeout": 150
           }
         ]
       }
@@ -210,17 +258,6 @@
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py\" run Stop",
             "timeout": 1830
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/idle_handoff.py\" --wait",
-            "async": true,
-            "asyncRewake": true,
-            "timeout": 3600
           }
         ]
       }
@@ -243,7 +280,7 @@
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py\" run PostToolUse",
-            "timeout": 1830
+            "timeout": 150
           }
         ]
       }
