@@ -101,9 +101,9 @@ def wakes(repo: Path) -> str:
 
 
 def lost_ideas(repo: Path) -> list:
-    """The paths IDEAS.md names that are not there any more."""
-    page = folder(repo) / "IDEAS.md"
-    return [p for p in re.findall(r"`((?:loadout|workshop|config|\.claude|CON)[\w./+-]*)`", page.read_text(encoding="utf-8") if page.is_file() else "")
+    """The paths IDEAS.md and BEST.md name that are not there any more."""
+    pages = [page for name in ("IDEAS.md", "BEST.md") if (page := folder(repo) / name).is_file()]
+    return [p for page in pages for p in re.findall(r"`((?:loadout|workshop|config|apps|memory|\.claude|CON)[\w./+-]*)`", page.read_text(encoding="utf-8"))
             if not (repo / p).exists()]
 
 
@@ -157,8 +157,9 @@ def selftest() -> int:
         assert "kits/a/a.one" in text(repo), "a map that is behind is read as it was"
         assert "PIECES.md" not in stale(repo), "a map just made is called behind"
         (folder(repo) / "IDEAS.md").write_text("| a | b | `loadout/kits/a/a.one`, `loadout/kits/gone` |\n", encoding="utf-8")
-        assert lost_ideas(repo) == ["loadout/kits/gone"], lost_ideas(repo)
-    assert not lost_ideas(GM), f"IDEAS.md names what is not there: {lost_ideas(GM)}"
+        (folder(repo) / "BEST.md").write_text("`apps/gone`, `loadout/kits/a/a.one` and `red-lock`\n", encoding="utf-8")
+        assert lost_ideas(repo) == ["loadout/kits/gone", "apps/gone"], lost_ideas(repo)
+    assert not lost_ideas(GM), f"IDEAS.md or BEST.md names what is not there: {lost_ideas(GM)}"
     print("mapGHM selftest: OK")
     return 0
 

@@ -636,12 +636,17 @@ def rehearse(repo: Path, folder: Path, lent: set) -> str:
                                              errors="replace", stdin=subprocess.DEVNULL, env=env, timeout=ALONE_TIMEOUT)
             try:
                 done = run(env)
-                if done.returncode and (repo / "README.md").is_file() and not (folder / "README.md").exists():
+                if (done.returncode or "needs README.md" in done.stdout) and (repo / "README.md").is_file() and not (folder / "README.md").exists():
                     shutil.copyfile(repo / "README.md", folder / "README.md")      # recall.situate stops without one
                     lent.add("README.md")
                     done = run(env)
                 if done.returncode:            # a stand-in some installer saw through (graphify.cloud asks for its mcp): with
-                    done = run(None)           # the PC's own programs that piece waits and the rest is written (2026-12-26)
+                    # the PC's own programs that piece waits and the rest is written (2026-12-26). It wants a tracked file too, and
+                    # writes ~/.claude.json: a home of the rehearsal's own, so the person's is not told of a folder soon gone (2027-01-02)
+                    subprocess.run(["git", "-C", str(folder), "add", "-A"], capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
+                    away = Path(bin_dir) / "home"
+                    away.mkdir(exist_ok=True)
+                    done = run({**os.environ, "HOME": str(away), "USERPROFILE": str(away)})
             except subprocess.TimeoutExpired:
                 said.append(f"{Path(step[0]).name} was still running after {ALONE_TIMEOUT} seconds and was stopped")
                 continue
@@ -794,7 +799,30 @@ def own_git_hooks(repo: Path) -> list:
     line = "# GithubMaster: runs the guard copied into the git folder."
     hooks = [path for path in sorted((gitdir / "hooks").glob("pre-*")) if path.is_file()
              and len(text := path.read_text(encoding="utf-8", errors="replace").splitlines()) == 4 and text[1].startswith(line)]
-    return hooks + sorted((gitdir / "ghm-githooks").glob("*.py"))
+    return hooks + graph_git_hooks(gitdir / "hooks") + sorted((gitdir / "ghm-githooks").glob("*.py"))
+
+
+def graph_git_hooks(hooks: Path) -> list:
+    """graphify.base's git hooks, each with nothing in it but graph_fresh.py's guard and graphify's own marked block:
+    `uninstall` left four of them calling a graph_fresh.py it had deleted (2027-01-02). One line of somebody's own keeps the file."""
+    out = []
+    for path in sorted(hooks.glob("post-*")):
+        text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+        rest = re.sub(r"(?ms)^# (graphify-(?:\w+-)*hook)-start$.*?^# \1-end$\n?", "", text)
+        head = [line for line in rest.splitlines() if line.strip()]
+        if rest != text and len(head) == 7 and head[1].startswith("# graph-fresh-guard") and "graph_fresh.py" in head[5] and head[6] == "exit 0":
+            out.append(path)
+    return out
+
+
+def own_graph(repo: Path, written: dict) -> list:
+    """What is in graphify-out/, where GithubMaster brought graphify here and git tracks nothing of the folder: a build of it
+    differs from the rehearsal's by its hours, so `uninstall` kept a few files of it as somebody's edit (2027-01-02)."""
+    if ".claude/hooks/graph_fresh.py" not in written or not (repo / "graphify-out").is_dir() or (repo / "graphify-out").is_symlink():
+        return []
+    tracked = subprocess.run(["git", "-C", str(repo), "ls-files", "--", "graphify-out"], capture_output=True, text=True,
+                             stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
+    return [] if tracked.returncode or tracked.stdout.strip() else sorted(path for path in (repo / "graphify-out").rglob("*") if path.is_file())
 
 
 def take_out(repo: Path, really: bool) -> int:
@@ -820,6 +848,7 @@ def take_out(repo: Path, really: bool) -> int:
     plain = off_the_board(repo)
     board = [repo / ".claude" / name for name in ("hooks/switchboard.py", "switchboard.json")] if plain is not None else []
     delete += [path for path in board if path.is_file()]
+    delete += own_graph(repo, written)
     for rel, content in sorted(written.items()):
         path = repo / rel
         if rel in settings_written or rel == ".mcp.json" or not path.is_file() or path in delete:
@@ -878,6 +907,9 @@ def take_out(repo: Path, really: bool) -> int:
                                      text=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT).stdout.strip() == hooks_path:
         subprocess.run(["git", "-C", str(repo), "config", "--unset", "core.hooksPath"], stdin=subprocess.DEVNULL,
                        timeout=GIT_TIMEOUT)
+    if not (repo / ".gitattributes").is_file():     # the merge driver graphify registered for a line that is gone
+        subprocess.run(["git", "-C", str(repo), "config", "--remove-section", "merge.graphify"], capture_output=True,
+                       stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
     for path in sorted({p.parent for p in delete + shells}, key=lambda p: len(p.parts), reverse=True):
         while path not in (repo, repo / ".git" / "hooks") and path.is_dir() and not any(path.iterdir()):
             path.rmdir()
@@ -2267,6 +2299,12 @@ def selftest() -> int:
             problems.append(f"uninstall's README edit is wrong: {less_added(repo / 'README.md')}")
         if [path.name for path in own_git_hooks(repo)] != ["pre-push", "a.py"]:
             problems.append(f"uninstall's own git hooks are misjudged: {own_git_hooks(repo)}")
+        guard = ("#!/bin/sh\n# graph-fresh-guard: one\n[ x ] && exit 0\nTOP=x\nPY=x\n( y graph_fresh.py & )\nexit 0\n"
+                 "# graphify-merge-hook-start\n(\nfoo\n)\n# graphify-merge-hook-end\n")
+        for name, text in (("post-merge", guard), ("post-commit", guard + "make lint\n"), ("post-checkout", guard.split("# graphify")[0])):
+            (repo / ".git" / "hooks" / name).write_text(text, encoding="utf-8")
+        if [path.name for path in graph_git_hooks(repo / ".git" / "hooks")] != ["post-merge"]:
+            problems.append(f"uninstall's graph hooks are misjudged: {graph_git_hooks(repo / '.git' / 'hooks')}")
         missing = str(repo / "no such")
         for words in (["usage", missing], ["track", missing], ["plan", missing], ["uninstall", missing], ["tune", missing]):
             if not not_a_folder(words):

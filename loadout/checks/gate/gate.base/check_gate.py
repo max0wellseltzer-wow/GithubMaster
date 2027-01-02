@@ -458,6 +458,78 @@ def refuses(cmd: str) -> str:
                     sub == "commit" and re.match(r"-[a-zA-Z]*n", a) and not a.startswith("--") and "n" in re.split("[mFCctuS]", a[1:])[0]):
                 return f"`git {sub}` skips the hook (--no-verify)"
     return ""
+def selftest_git(case, git_run, repo: Path) -> None:
+    """What the ask says, state by state: 23 of 40 planted bugs lived here unseen, the whole Unverified message among them
+    (mutantsGHM, 2027-01-02). The repo comes with `main` pushed and is left on another branch."""
+    global CHECK_TIMEOUT
+    git_run("reset", "-q", "--hard")
+    git_run("clean", "-qfd")
+    git_run("push", "-q", "origin", "main")
+    git_run("remote", "set-head", "origin", "main")  # as a clone has it
+    case("nothing to say of a clean, pushed branch", git_ask() is None, str(git_ask()))
+    (repo / "new.txt").write_text("n\n", encoding="utf-8")
+    case("an untracked file is asked about as one", git_ask() == UNTRACKED, str(git_ask()))
+    (repo / "new.txt").unlink()
+
+    def commit(name: str) -> str:
+        (repo / name).write_text(name, encoding="utf-8")
+        git_run("add", name)
+        git_run("-c", "core.logAllRefUpdates=true", "commit", "-qm", name)
+        return git("rev-parse", "HEAD")
+
+    git_run("checkout", "-q", "-b", "topic")
+    for name in ("t1", "t2"):
+        commit(name)
+    told = git_ask() or ""
+    case("a branch with no remote says so, with its count", "'topic' has 2 unpushed commit(s) and no remote branch" in told, told)
+    git_run("push", "-q", "origin", "topic")
+    case("a pushed branch is silent", unpushed_commits("topic") == 0 and git_ask() is None, str(git_ask()))
+    git_run("checkout", "-q", "-b", "twin")          # its commits are on the remote under another branch's name
+    case("commits the remote has under another name are not unpushed", unpushed_commits("twin") == 0, str(unpushed_commits("twin")))
+    git_run("checkout", "-q", "topic")
+    first = commit("t3")
+    told = git_ask() or ""
+    case("a branch ahead of its remote says by how many", "There are 1 unpushed commit(s) on branch 'topic'" in told, told)
+    git_run("config", "commit.gpgsign", "true")      # read, not used: no commit is made from here on
+    told = git_ask() or ""
+    case("an unsigned commit is named, with the rebase that mends it from its parent",
+         "GitHub will show as Unverified" in told and f"{first[:7]} t@t" in told and f"{first}^" in told and "then push." in told, told)
+    git_run("config", "commit.gpgsign", "false")
+    lone = unverified_message("topic", ["x"], "origin/topic", 99)
+    case("a history a rebase would rewrite gets no rebase", "non-linear" in lone and "--exec" not in lone, lone)
+    git_run("checkout", "-q", "--orphan", "rootless")
+    git_run("commit", "-qm", "root")
+    lone = unverified_message("rootless", ["x"], "origin/HEAD", 1)
+    case("a first commit is rebased from --root", lone.count("--root") == 1, lone)
+
+    case("HEAD moved by a commit of this checkout is no moved branch", branch_moved() is False)
+    git_run("checkout", "-q", "topic")
+    git_run("push", "-q", "origin", "topic")
+    old = git("rev-parse", "HEAD")
+    new = git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "from elsewhere")
+    git_run("push", "-q", "origin", f"{new}:refs/heads/topic")
+    git_run("fetch", "-q", "origin")
+    (repo / ".git" / "refs" / "heads" / "topic").write_text(new + "\n", encoding="utf-8")      # no reflog line: moved under the checkout
+    log = repo / ".git" / "logs" / "refs" / "heads" / "topic"
+    with log.open("a", encoding="utf-8") as rows:
+        rows.write(f"{old} {new} t <t@t> 1700000000 +0000\n")
+    case("a branch moved under the checkout is seen", branch_moved() is True)
+    (repo / "t3").write_text("staged\n", encoding="utf-8")
+    git_run("add", "t3")
+    case("staged work of this session is no moved branch", branch_moved() is False)
+
+    counts = [sent_back({"session_id": "s", "stop_hook_active": on}) for on in (False, True, True, False)]
+    case("a stop that goes on counts up, a new one starts again", counts == [1, 2, 3, 1], str(counts))
+    case("another session's count is its own", sent_back({"session_id": "other", "stop_hook_active": True}) == 1)
+    was, CHECK_TIMEOUT = CHECK_TIMEOUT, 1
+    passed, tail = run(f'"{sys.executable}" -c "import time; time.sleep(20)"')
+    CHECK_TIMEOUT = was
+    case("a check that never ends fails and says so", passed is False and "still running after 1 seconds" in tail, tail)
+    passed, tail = run(f'"{sys.executable}" -c "print(\'x FAILED\'); print(\'y\\n\' * 60); raise SystemExit(1)"')
+    case("a failure above the tail is still named", not passed and tail.startswith("x FAILED") and len(tail.splitlines()) <= TAIL + 1, tail[:80])
+    case("the session is held eight times, as its owner set it", LIMIT == 8)
+
+
 def selftest() -> int:
     """Cases on a throwaway repo with a bare remote. A clean tree is silent. A new dirty state is sent back once.
     The same state again is silent and noticed. A git commit running in the repo is silent and noticed (where there
@@ -583,6 +655,7 @@ def selftest() -> int:
                  code == 0 and not err and "settling" in ledger_text()[len(before):], f"exit {code}, stderr {err[:120]!r}")
         else:
             case("no /proc here, so the commit-running case is skipped", True)
+        selftest_git(case, git_run, repo)
 
     print("GATE SELFTEST PASS" if not failed else f"GATE SELFTEST FAILED: {', '.join(failed)}")
     return 0 if not failed else 1

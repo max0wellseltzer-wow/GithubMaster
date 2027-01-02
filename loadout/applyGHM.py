@@ -206,6 +206,12 @@ def lineup(stacks: list, extra: dict, without: list) -> list[tuple[str, list, st
     return out
 
 
+def files_lacking(repo: Path, arguments: list) -> list[str]:
+    """The files a piece is told to read (`--path`, `--glossary`) that are not in the repo: a stack that names README.md
+    stopped half-way in every folder without one (keepers, lab: 2027-01-02)."""
+    return [path for flag, path in zip(arguments, arguments[1:]) if flag in ("--path", "--glossary") and not (Path(repo) / path).exists()]
+
+
 def plan(rows: list, where: str) -> list[str]:
     """What would be installed, as lines: each piece in order with its arguments, what its own docstring says
     it is, and the piece it refuses to go without when nothing above it installs that."""
@@ -335,7 +341,7 @@ def main(argv: list | None = None, ask=None) -> int:
         print("PLAN ONLY: nothing was installed. The same command without --plan installs these.")
         return 0
     settings_merge.start_hook(repo, ready.G / "readyGHM.py")
-    waits = {}              # piece -> the program it cannot be installed without: said at the end, and the rest goes on
+    waits = {}              # piece -> the program or file it cannot be installed without: said at the end, and the rest goes on
     if (repo / RECORD).is_file():
         remember(repo, recorded, had_extra, had_without)    # one note, and a true one, even if a piece stops below
     with settings_merge.keeping(repo):
@@ -348,7 +354,7 @@ def main(argv: list | None = None, ask=None) -> int:
                 raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds, so it was stopped with "
                                  f"every program it started. {at} of {how_many(len(rows))} installed. Run its install.py "
                                  "yourself to see what it waits for.") from None
-            lacks = [name for name in ready.missing([piece])] if code else []
+            lacks = [*ready.missing([piece]), *files_lacking(repo, arguments)] if code else []
             if lacks:                     # until 2026-12-26 one missing program left the other pieces of the stack out too
                 waits[piece.rsplit("/", 1)[-1]] = lacks[0]
                 continue
@@ -360,9 +366,11 @@ def main(argv: list | None = None, ask=None) -> int:
     settings_merge.name_in_readme(repo, RECORD, "applyGHM.py")
     if waits:
         typed = f'"{repo.as_posix()}"' if " " in repo.as_posix() else repo.as_posix()
-        print("".join(f"WAITS {piece}: it needs {program}, which is not installed\n" for piece, program in waits.items())
-              + f"then: ghm ready {typed} --install-tools, and ghm apply {typed}")
-    print("STACK OK " + ", ".join(stacks) + (f", less {how_many(len(waits))} that {'wait' if len(waits) > 1 else 'waits'} for a program" if waits else ""))
+        programs = [need for need in waits.values() if need in ready.PROGRAMS]
+        print("".join(f"WAITS {piece}: it needs {need}, which is not " + ("installed\n" if need in programs else "in this folder\n")
+                      for piece, need in waits.items())
+              + "then: " + (f"ghm ready {typed} --install-tools, and " if programs else "") + f"ghm apply {typed}")
+    print("STACK OK " + ", ".join(stacks) + (f", less {how_many(len(waits))} that {'wait' if len(waits) > 1 else 'waits'} for {'a program' if all(need in ready.PROGRAMS for need in waits.values()) else 'what it needs'}" if waits else ""))
     return 0
 
 
@@ -429,6 +437,8 @@ def selftest() -> int:
         except SystemExit as refusal:
             if "line 2" not in str(refusal):
                 problems.append("a record line that cannot be read was refused without saying which line")
+        if files_lacking(repo, ["--path", "no.md", "--glossary", RECORD, "x", "no2.md"]) != ["no.md"]:
+            problems.append("the files a piece is told to read and lacks are misjudged")
         try:
             piece_named("rtk.bse")
             problems.append("a misspelt piece was taken")
