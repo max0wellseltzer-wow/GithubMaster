@@ -40,12 +40,17 @@ KIT = "loadout/kits/hookkit.py"
 
 
 def changed(top: Path = ROOT) -> list[str]:
-    """Paths that differ from where this branch left origin/master, the uncommitted and the new ones too."""
+    """Paths that differ from where this branch left origin/master, the uncommitted and the new ones too. In a merge
+    (MERGE_HEAD), a path the tree holds just as the side coming in has it is that side's change, not this branch's:
+    merging master in once blamed the branch for master's pieces (dietGHM, graph_fresh, 2027-01-02)."""
     def git(*args: str) -> list[str]:
         return subprocess.run(["git", "-C", str(top), *args], capture_output=True, text=True, encoding="utf-8").stdout.splitlines()
 
     base = (git("merge-base", "HEAD", "origin/master") or git("rev-parse", "HEAD") or [""])[0]
-    return sorted({*git("diff", "--name-only", base), *git("ls-files", "--others", "--exclude-standard")})
+    paths = set(git("diff", "--name-only", base))
+    if git("rev-parse", "--verify", "-q", "MERGE_HEAD"):
+        paths &= set(git("diff", "--name-only", "MERGE_HEAD"))
+    return sorted({*paths, *git("ls-files", "--others", "--exclude-standard")})
 
 
 def touched(paths: list[str], homes: list[Path]) -> list[Path]:
