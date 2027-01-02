@@ -174,6 +174,20 @@ def status(target: Path | None = None) -> str:
     return f"ON in {target}: {mine[0]}" if mine else f"OFF: no {TAG} hook in {target}"
 
 
+def commits_preset(folder: Path) -> bool:
+    """git tracks this folder's preset record and its settings.json wires hooks: a local apply cannot take those out, so
+    another preset would run on top of them, and again at every start (brain, 2027-01-02: 87 committed hook groups + 23)."""
+    import subprocess
+    listed = subprocess.run(["git", "-C", str(folder), "ls-files", ".claude/preset.txt", ".claude/settings.json"],
+                            capture_output=True, text=True).stdout.split()
+    if len(listed) != 2:
+        return False
+    try:
+        return bool(json.loads((folder / ".claude" / "settings.json").read_text(encoding="utf-8-sig")).get("hooks"))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def is_repo(folder: Path) -> bool:
     import subprocess
     # A repo's own top, or a folder of repos that no checkout holds. A folder inside a checkout is neither: on
@@ -408,6 +422,9 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
     if record.is_file():
         lines = record.read_text(encoding="utf-8", errors="replace").splitlines()
         named = lines[0].strip() if lines else ""
+        if named in REPLACES.get(preset, ()) and commits_preset(folder):
+            return (f"everywhere: this repo commits preset {named}, so {preset} was not stacked on it; to move it, run "
+                    f"`ghm preset apply {preset}` in it and commit")
         if named in REPLACES.get(preset, ()):
             replacing, named = named, ""
         elif named != preset:
@@ -672,6 +689,16 @@ def selftest() -> int:
         bad += ["replace: a second run overwrote the owner's first copy"] * (not first or copy.read_bytes() != first)
         bad += ["replace: a sure-quality-only hook stayed"] * any(name in after for name in ("review_diff", "claims_tests", "decider"))
         bad += ["replace: no copy of the old settings"] * (not local_file.with_name("settings.local.before-sure-quality.json").is_file())
+        own = tmp / "own"                                 # a repo that commits its preset: told, nothing written
+        (own / ".claude").mkdir(parents=True)
+        (own / ".claude" / "preset.txt").write_text("sure-quality\n", encoding="utf-8")
+        (own / ".claude" / "settings.json").write_text('{"hooks": {"Stop": [{"hooks": []}]}}', encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(own)], check=True)
+        bad += ["an untracked preset record counted as committed"] * commits_preset(own)
+        subprocess.run(["git", "-C", str(own), "add", ".claude"], check=True, capture_output=True)
+        said = start("keel", [], own, home, none)
+        bad += [f"a committed preset: not left alone ({said})"] * (
+            "not stacked" not in said or sorted(p.name for p in (own / ".claude").iterdir()) != ["preset.txt", "settings.json"])
         turn = tmp / "turn"                               # keel-harbor and its undo: there, and all the way back
         subprocess.run(["git", "init", "-q", str(turn)], check=True)
         for preset in ("keel", "keel-harbor", "keel"):
