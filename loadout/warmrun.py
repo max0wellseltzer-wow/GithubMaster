@@ -121,6 +121,52 @@ def shell_env(env: dict | None, cwd: str, argv0: str) -> dict:
     return env
 
 
+def stop_tree(job: subprocess.Popen, grace: float = 5) -> None:
+    """Stop a program started in a group of its own (GROUP), and every program it started. First as Ctrl+C would: python
+    then runs its `finally` blocks, so a throwaway worktree or folder goes too; what is left GRACE seconds later is
+    killed. Stopping only the installer left graphify building a huge repo after apply had said STOPPED (2026-12-11)."""
+    import signal
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(job.pid), "/T", "/F"], capture_output=True, timeout=60)
+        else:
+            os.killpg(job.pid, signal.SIGINT)
+            try:
+                job.wait(timeout=grace)
+            except subprocess.TimeoutExpired:
+                pass
+            os.killpg(job.pid, signal.SIGKILL)
+    except OSError:
+        pass                            # nothing of it is left
+    try:
+        job.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        job.kill()
+
+
+GROUP = {"creationflags": 0x200} if os.name == "nt" else {"start_new_session": True}    # CREATE_NEW_PROCESS_GROUP
+
+
+def limited(command, timeout: float | None, grace: float = 5, **how) -> subprocess.CompletedProcess:
+    """subprocess.run(command, timeout=...), but past the time limit (or on Ctrl+C here) everything the program started
+    is stopped with it. subprocess.run stops the program alone: each noargsGHM left metabolismGHM's four workers running
+    for good (2026-12-31)."""
+    given = how.pop("input", None)
+    if how.pop("capture_output", False):
+        how["stdout"] = how["stderr"] = subprocess.PIPE
+    if given is not None:
+        how["stdin"] = subprocess.PIPE
+    with subprocess.Popen(command, **{**GROUP, **how}) as job:
+        try:
+            out, err = job.communicate(given, timeout=timeout)
+        except BaseException as why:
+            stop_tree(job, grace)
+            if os.name == "nt" and isinstance(why, subprocess.TimeoutExpired):      # there it is read only after the end
+                why.stdout, why.stderr = job.communicate()
+            raise
+    return subprocess.CompletedProcess(command, job.returncode, out, err)
+
+
 class Runner:
     """Callable like subprocess.run(command).returncode, with stdin, cwd and a timeout. The server starts on the
     first command it can take, with that command's environment. KIND "script": `python [-B] x.py ...`; "pytest":
@@ -263,9 +309,12 @@ class Runner:
     @staticmethod
     def _cold(command, env, cwd, stdin_null, timeout, capture, new_session, input=None, outs=None) -> subprocess.CompletedProcess:
         where = {"stdout": outs[0], "stderr": outs[1]} if outs and not capture else {}
-        return subprocess.run(command, env=env, cwd=cwd, stdin=subprocess.DEVNULL if stdin_null and input is None else None,
-                              input=input, timeout=timeout, capture_output=capture, start_new_session=new_session, **where,
-                              **({"encoding": "utf-8", "errors": "replace"} if capture or input is not None else {}))
+        where |= {"encoding": "utf-8", "errors": "replace"} if capture or input is not None else {}
+        if new_session or timeout is not None:          # its whole group goes at the limit, as a warm child's does
+            where |= GROUP
+        return (subprocess.run if timeout is None else limited)(
+            command, env=env, cwd=cwd, stdin=subprocess.DEVNULL if stdin_null and input is None else None, input=input,
+            timeout=timeout, capture_output=capture, **where)
 
 
 _SHARED: list = []         # [the thread-local holder, every Runner made], made on the first shared() call
@@ -516,6 +565,20 @@ if what == "module": import settings_merge; print("same", os.path.dirname(settin
 """
 
 
+def running(pid: int) -> bool:
+    """Whether a program runs, given two seconds to go. One that ended and that nobody has collected yet is a zombie: ended."""
+    import time
+    for _ in range(20):
+        if os.name == "nt":
+            alive = f" {pid} " in subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True).stdout
+        else:
+            alive = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()[:1] not in ("", "Z")
+        if not alive:
+            return False
+        time.sleep(0.1)
+    return True
+
+
 def selftest() -> int:
     """Every exit path gives the code `python script` gives, output in order, cwd and stdin as asked, a timeout stops
     the child, and a changed environment or a non-script command takes the plain subprocess."""
@@ -576,6 +639,18 @@ def selftest() -> int:
                 bad.append("a timeout did not stop the child")
             except subprocess.TimeoutExpired:
                 bad += ["the timeout took too long"] * (time.time() - started > 10)
+            kid = "import subprocess, sys, time; print(subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']).pid, flush=True)\n"
+            for limit in (2, 15):   # what it started goes with it, and a `finally` of its own still runs (a worktree taken out)
+                try:
+                    limited([sys.executable, "-c", kid + "try: time.sleep(60)\nfinally: open('tidied', 'w').close()"], limit, cwd=folder, capture_output=True, text=True)
+                    bad.append("limited() did not stop at its limit")
+                except subprocess.TimeoutExpired as late:
+                    pid, tidied = int(late.stdout or 0), os.name == "nt" or os.path.exists(os.path.join(folder, "tidied"))
+                    bad += ["a program stopped at its limit left what it started running"] * bool(pid and running(pid))
+                if pid and tidied:
+                    break           # else a loaded machine had not brought it to its `try` in 2 seconds: once more, with time
+            else:
+                bad.append("a program stopped at its limit had no time to tidy up")
             bad += ["a later run failed after a timeout"] * (runner([sys.executable, "-B", script, "exit3"], cwd=folder) != 3)
             bad += ["a changed environment was run warm"] * bool(usable([sys.executable, "-B", script], dict(env, X="1"), runner.server_env))
             bad += ["a -c command was taken"] * bool(usable([sys.executable, "-c", "pass"], env, None))

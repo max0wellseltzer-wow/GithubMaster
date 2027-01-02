@@ -6,7 +6,8 @@
     python loadout/plugins/pluginGHM.py from-stack <stack> [--name <plugin>] [--plan]   a stack as a plugin
     python loadout/plugins/pluginGHM.py smoke [plugin] [--export] [--native]   every hook run as a plugin runs it, against
                a sandbox repo; --export: from a fresh public copy of each; --native: with the C++ program built first
-    python loadout/plugins/pluginGHM.py threads <file.zip>   the small plugin for Claude Code project threads, to upload
+    python loadout/plugins/pluginGHM.py threads <file.zip>   keel for Claude Code project threads, to upload, and the
+               variables its cloud environment needs
     python loadout/plugins/pluginGHM.py --selftest
 
 A plugin is `loadout/plugins/<plugin>/pieces.txt` (one piece per line, as a stack names it) plus its optional
@@ -555,64 +556,186 @@ def export(plugin: str, dest: Path, say=print) -> list:
     return problems
 
 
-THREADS = ("kits/shrink/trim/trim.pointer",)   # what saves in a project's cloud thread and needs nothing of the repo
+THREADS = ("moments/wake.py", "hooks/keel.py", "hooks/trim_pointer.py")     # the hooks of an installed keel a thread can use
+THREAD_RULES = ("Find with tools", "Stop as soon as", "Reply: ")            # the lines of keel's own start text that hold there
+# GithubMaster's hooks from the repo's settings are at work here: this is no project thread, and its GHM_OWNER is set.
+# A thread applies neither the hooks nor the env of a repo's settings, so a hook FILE in the repo proves nothing there.
+THREAD_ASIDE = ('[ -n "$GHM_OWNER" ] && [ "$CLAUDE_CODE_PROJECTS_SESSION" != 1 ] && '
+                '[ "$CLAUDE_CODE_ENTRYPOINT" != remote_projects ] || ')
+# The packed copy of moments.py finds its scripts in the plugin, not in the repo; counts the plugin's own hooks as the ones
+# at work; and never rewrites a command (auto mode's reviewer refuses a call a hook changed). keel.py does not speak of a
+# Stop hook that is not there. The originals stay as they are.
+THREAD_PATCHES = (
+    ("hooks/keel.py", """Your own open todo holds your stop.""", ""),
+    ("moments/moments.py", """page = next((p for p in (top / ".claude" / "moments" / TABLE, HERE / TABLE) if p.is_file()), None)
+    return json.loads(page.read_text(encoding="utf-8")) if page else {"rows": []}""",
+     """text, packed = (HERE / TABLE).read_text(encoding="utf-8"), HERE.parent.as_posix()
+    for kind in ("moments", "hooks"):
+        text = text.replace(f"$CLAUDE_PROJECT_DIR/.claude/{kind}/", f"{packed}/{kind}/").replace(f" .claude/{kind}/", f" {packed}/{kind}/")
+    return json.loads(text)"""),
+    ("moments/moments.py", """return "\\n".join(h["command"] for h in kit.hooks_in_force(top) if "/moments/wake.py" not in h["command"])""",
+     """return (HERE.parents[1] / "hooks" / "hooks.json").read_text(encoding="utf-8")"""),
+    ("moments/moments.py", """"permissionDecisionReason", "updatedToolOutput")})""",
+     """"permissionDecisionReason", "updatedToolOutput", "updatedInput")})"""),
+)
+# A setting a thread does not read -> the environment variable that does the same
+THREAD_ENV = {"autoCompactWindow": "CLAUDE_CODE_AUTO_COMPACT_WINDOW", "promptCacheTtl": "CLAUDE_CODE_PROMPT_CACHE_TTL"}
+THREAD_SKILLS = "4000"           # characters of skill descriptions a thread's start may hold (Claude Code: 1% of the window)
 
 
-def threads(dest: Path) -> list:
-    """The plugin `ghm-threads` as a zip for claude.ai's Add > Upload plugin. Returns problems.
+def keel_installed(repo: Path) -> dict:
+    """keel put on the empty folder `repo` by its own tool; its settings, the local file's laid over the shared one's."""
+    subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
+    run = subprocess.run([sys.executable, "-B", str(LOADOUT / "presets" / "presetGHM.py"), "apply", "keel", str(repo)],
+                         capture_output=True, text=True, timeout=600)
+    if run.returncode:
+        raise RuntimeError("keel did not install: " + (run.stderr or run.stdout).strip()[-300:])
+    both = [json.loads((repo / ".claude" / name).read_text(encoding="utf-8-sig"))
+            for name in ("settings.json", "settings.local.json") if (repo / ".claude" / name).is_file()]
+    whole = {key: value for page in both for key, value in page.items()}
+    whole["env"] = {key: value for page in both for key, value in page.get("env", {}).items()}
+    whole["hooks"] = both[0]["hooks"]
+    return whole
 
-    A project's cloud thread runs no hooks from a repo's .claude/settings.json, but does load the plugins of the
-    owner's claude.ai account. This repo cannot be such a plugin's source: an account plugin holds at most 5,000
-    files. ghm-lean's Stop hooks are left out on purpose: a thread answers through a tool, not in its last text, so
-    a hook that reads the last text would send it round again. Do not also turn ghm-lean on: both carry these pieces."""
+
+def thread_env(settings: dict) -> dict:
+    """keel's settings as the variables to put in the project's cloud environment: a thread reads no repo's settings."""
+    env = {key: value for key, value in settings["env"].items() if key != "GHM_OWNER"}
+    env.update({name: str(settings[key]) for key, name in THREAD_ENV.items() if key in settings})
+    if settings.get("awaySummaryEnabled") is False:
+        env["CLAUDE_CODE_ENABLE_AWAY_SUMMARY"] = "0"
+    return {**env, "SLASH_COMMAND_TOOL_CHAR_BUDGET": THREAD_SKILLS}
+
+
+def thread_hooks(settings: dict) -> dict:
+    """The installed hooks of THREADS, run from the plugin. No Stop: a thread answers through a tool, not in its last
+    text, so a hook that holds a stop would send it round again and pay for the turn."""
+    hooks: dict = {}
+    for event, groups in settings["hooks"].items():
+        for group in groups:
+            for hook in group["hooks"]:
+                script = re.search(r'"\$CLAUDE_PROJECT_DIR/\.claude/([^"]+)"', hook["command"])
+                if event in ("Stop", "SubagentStop") or not script or script[1] not in THREADS:
+                    continue
+                command = hook["command"].replace(script[0], f'"${{CLAUDE_PLUGIN_ROOT}}/pack/{script[1]}"')
+                command = THREAD_ASIDE + RUN + command.removeprefix("python ")
+                group = {**group, "hooks": [{**hook, "command": command}]}
+                if event == "SessionStart" and script[1] == "hooks/keel.py":
+                    group["matcher"] = "resume|clear|compact"      # a fresh thread's folder is a fresh clone: nothing to recall
+                hooks.setdefault(event, []).append(group)
+    start = {"type": "command", "command": THREAD_ASIDE + 'cat "${CLAUDE_PLUGIN_ROOT}/pack/start.md"'}
+    hooks.setdefault("SessionStart", []).append({"matcher": "startup|clear|compact", "hooks": [start]})
+    return hooks
+
+
+def threads(dest: Path) -> tuple:
+    """The plugin `ghm-threads` as a zip for claude.ai's Add > Upload plugin. Returns (problems, environment variables).
+
+    A project's cloud thread runs no hooks from a repo's .claude/settings.json and applies none of its env, but does load
+    the plugins of the owner's claude.ai account. This repo cannot be such a plugin's source: an account plugin holds at
+    most 5,000 files. So keel is installed in an empty folder, and the files it put there are the plugin. Permission rules
+    cannot travel: a plugin has none. Do not also turn ghm-lean on: both carry trim.pointer."""
     dest = Path(dest).resolve()
     if dest.suffix != ".zip" or dest == ROOT or ROOT in dest.parents:
-        return [f"{dest}: give a .zip outside GithubMaster"]
-    hooks, files = {}, {HERE / "run.sh"}
-    for line in THREADS:
-        kept, why = take(line)
-        if kept is None:
-            return [f"{line} left out: {why}"]
-        for event, groups in kept.items():
-            for group in groups:
-                for hook in group["hooks"]:
-                    files |= {ROOT / rel for rel in re.findall(r"PLUGIN_ROOT\}/([^\"]+)", hook["command"])}
-            hooks.setdefault(event, []).extend(groups)
-    said = ("GithubMaster's saver for Claude Code project threads: a shell command's long output goes to a file and "
-            "the thread gets its head, its tail and the path.")
-    pages_ = {".claude-plugin/plugin.json": json.dumps({"name": "ghm-threads", "version": "1.0.0", "description": said,
+        return [f"{dest}: give a .zip outside GithubMaster"], {}
+    with tempfile.TemporaryDirectory(prefix="threads-keel-") as tmp:
+        try:
+            settings = keel_installed(Path(tmp))
+        except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as wrong:
+            return [str(wrong)], {}
+        packed = {f"pack/{f.relative_to(Path(tmp) / '.claude').as_posix()}": f.read_text(encoding="utf-8")
+                  for kind in ("hooks", "moments") for f in sorted((Path(tmp) / ".claude" / kind).rglob("*"))
+                  if f.is_file() and "__pycache__" not in f.parts and f.name != ".gitignore"}
+    hooks = thread_hooks(settings)
+    text = json.dumps(hooks)
+    problems = [f"keel no longer installs {name}" for name in THREADS if f"pack/{name}" not in text]
+    for name, old, new in THREAD_PATCHES:
+        page = packed.get(f"pack/{name}", "")
+        problems += [f"{name} changed: {old[:60]!r} is there {page.count(old)} times, not once"] * (page.count(old) != 1)
+        packed[f"pack/{name}"] = page.replace(old, new)
+    workflow = json.loads((LOADOUT / "presets/experiments/keel/keel.json").read_text(encoding="utf-8"))["workflow"]
+    rules = [line for line in workflow if line.startswith(THREAD_RULES)]
+    problems += [f"keel's start text has {len(rules)} of the {len(THREAD_RULES)} lines a thread gets"] * (len(rules) != len(THREAD_RULES))
+    said = ("GithubMaster's keel for Claude Code project threads: long outputs cut to head and tail, the owner's words and "
+            "the checks kept through a compaction, and pieces that wake only at their moment.")
+    pages_ = {".claude-plugin/plugin.json": json.dumps({"name": "ghm-threads", "version": "2.0.0", "description": said,
                                                         "author": {"name": OWNER}, "license": "MIT"}, indent=1) + "\n",
-              "hooks/hooks.json": json.dumps({"description": said, "hooks": hooks}, indent=1) + "\n"}
-    pages_.update({f.relative_to(ROOT).as_posix(): f.read_text(encoding="utf-8") for f in files})
-    problems = [f"{name} names a private path or address" for name, text in pages_.items() if SECRET.search(text)]
+              "hooks/hooks.json": json.dumps({"description": said, "hooks": hooks}, indent=1) + "\n",
+              "pack/start.md": "\n".join(rules) + "\n",
+              "loadout/plugins/run.sh": (HERE / "run.sh").read_text(encoding="utf-8"), **packed}
+    # To the owner's own account, never public: the example paths (C:/Users/...) in the pieces' tests may go, an address not
+    problems += [f"{name} names an address" for name, page in pages_.items() if re.search(r"[\w.+-]+@gmail\.com", page, re.I)]
     if problems:
-        return problems
+        return problems, {}
     dest.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as out:
-        for name, text in sorted(pages_.items()):
-            out.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), text.encode("utf-8"), zipfile.ZIP_DEFLATED)
-    return []
+        for name, page in sorted(pages_.items()):
+            out.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), page.encode("utf-8"), zipfile.ZIP_DEFLATED)
+    return [], thread_env(settings)
 
 
 def selftest_threads() -> list:
-    """The zip, unpacked where nothing of GithubMaster is, cuts a long output and leaves a short one alone."""
+    """The zip, unpacked where nothing of GithubMaster is, works in a thread on a repo that has GithubMaster installed
+    (its hook files lie there and do not run), and stands aside in a session where that repo's own hooks do run."""
     with tempfile.TemporaryDirectory(prefix="threads-") as tmp:
         home, repo = Path(tmp) / "plugin", Path(tmp) / "repo"
-        repo.mkdir()
-        bad = threads(Path(tmp) / "t.zip")
+        (repo / ".claude" / "hooks").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
+        for name in ("trim_pointer.py", "keel.py"):
+            (repo / ".claude" / "hooks" / name).write_text("raise SystemExit('the repo copy ran')\n", encoding="utf-8")
+        bad, env = threads(Path(tmp) / "t.zip")
         if bad:
             return bad
         zipfile.ZipFile(Path(tmp) / "t.zip").extractall(home)
         hooks = json.loads((home / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]
-        bad += ["threads: a Stop hook is in it"] * ("Stop" in hooks)
-        command = hooks["PostToolUse"][0]["hooks"][0]["command"]
-        for text, cut in (("x\n" * 9000, True), ("short\n", False)):
-            told = {"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_use_id": "t1", "cwd": str(repo),
-                    "tool_input": {"command": "seq"}, "tool_response": {"stdout": text, "stderr": ""}}
-            run = subprocess.run(["sh", "-c", command], input=json.dumps(told), capture_output=True, text=True,
-                                 timeout=60, cwd=str(repo), env={**os.environ, "CLAUDE_PLUGIN_ROOT": home.as_posix(),
-                                                                 "CLAUDE_PROJECT_DIR": repo.as_posix()})
-            bad += [f"threads: long={cut}: {run.stdout[:80]!r} {run.stderr[-200:]}"] * (("trim.pointer" in run.stdout) != cut)
+        bad += [f"threads: a {event} hook is in it" for event in ("Stop", "SubagentStop") if event in hooks]
+        bad += ["threads: an owner's name is in the variables"] * ("GHM_OWNER" in env)
+        bad += [f"threads: no {name} among the variables" for name in THREAD_ENV.values() if name not in env]
+        marks = ("GHM_OWNER", "CLAUDE_CODE_PROJECTS_SESSION", "CLAUDE_CODE_ENTRYPOINT")
+        plain = {k: v for k, v in os.environ.items() if k not in marks}
+
+        def fire(event: str, more: dict, **session) -> str:
+            told = {"hook_event_name": event, "session_id": "s1", "cwd": str(repo), **more}
+            out, value = "", str(more.get("tool_name") or more.get("source") or "")
+            for group in hooks.get(event, []):
+                if group.get("matcher") and value and not re.fullmatch(group["matcher"], value):
+                    continue
+                for hook in group["hooks"]:
+                    run = subprocess.run(["sh", "-c", hook["command"]], input=json.dumps(told), capture_output=True, text=True,
+                                         timeout=60, cwd=str(repo), env={**plain, **session, "CLAUDE_PLUGIN_ROOT": home.as_posix(),
+                                                                         "CLAUDE_PROJECT_DIR": repo.as_posix()})
+                    bad.extend([f"threads: {event} exit {run.returncode}: {run.stderr[-200:]}"] * (run.returncode not in (0, 2)))
+                    out += run.stdout + run.stderr
+            return out
+
+        def shell(text: str) -> dict:
+            return {"tool_name": "Bash", "tool_use_id": f"t{len(text)}", "tool_input": {"command": "seq"},
+                    "tool_response": {"stdout": text, "stderr": ""}}
+
+        thread = {"CLAUDE_CODE_PROJECTS_SESSION": "1", "GHM_OWNER": "Zed"}     # the environment itself may name the owner
+        for who, session, works in (("a thread", thread, True),
+                                    ("a thread by its entrypoint", {"CLAUDE_CODE_ENTRYPOINT": "remote_projects", "GHM_OWNER": "Zed"}, True),
+                                    ("a session with no GithubMaster", {}, True),
+                                    ("a session whose repo's hooks run", {"GHM_OWNER": "Zed"}, False)):
+            cut = "trim.pointer" in fire("PostToolUse", shell("x\n" * 9000), **session)
+            bad += [f"threads: {who}: a long output {'was not cut' if works else 'was cut a second time'}"] * (cut != works)
+        bad += ["threads: a short output was touched"] * ("trim.pointer" in fire("PostToolUse", shell("short\n"), **thread))
+        began = fire("SessionStart", {"source": "startup"}, **thread)
+        bad += [f"threads: the start text lacks {line!r}" for line in THREAD_RULES if line not in began]
+        bad += ["threads: keel speaks in a fresh thread, which has nothing to recall"] * ("KEEL" in began)
+        bad += ["threads: a session whose repo's hooks run got the start text"] * bool(fire("SessionStart", {"source": "startup"}, GHM_OWNER="Zed"))
+        fire("UserPromptSubmit", {"prompt": "Totals use a decimal comma."}, **thread)
+        again = fire("SessionStart", {"source": "compact"}, **thread)
+        bad += ["threads: the owner's words did not survive a compaction"] * ("decimal comma" not in again)
+        bad += ["threads: keel speaks of a Stop hook that is not there"] * ("holds your stop" in again)
+        bad += ["threads: keel names a command that is not there"] * ("pack/hooks/keel.py" not in again)
+        fire("UserPromptSubmit", {"prompt": "push it"}, **thread)
+        refused = fire("PreToolUse", {"tool_name": "Bash", "tool_use_id": "p1",
+                                      "tool_input": {"command": "git push --force origin main"}}, **thread)
+        bad += [f"threads: no piece of moments woke at a forced push: {refused[:200]!r}"] * ("force" not in refused)
+        bad += ["threads: a hook rewrites a command"] * ("updatedInput" in refused)
+        left = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "-uall"], capture_output=True, text=True).stdout
+        bad += [f"threads: left in the repo: {left}"] * any(".claude/hooks/" not in line for line in left.splitlines())
         return bad
 
 
@@ -626,8 +749,10 @@ def main(argv: list) -> int:
         print(f"EXPORT FAILED ({len(problems)})" if problems else f"EXPORT OK: {argv[2]}")
         return 1 if problems else 0
     if argv[:1] == ["threads"] and len(argv) == 2:
-        problems = threads(Path(argv[1]))
-        print("\n".join(problems) or f"wrote {argv[1]}: upload it at claude.ai/customize/plugins, then start a new thread")
+        problems, env = threads(Path(argv[1]))
+        print("\n".join(problems) or f"wrote {argv[1]}: upload it at claude.ai/customize/plugins, then start a new thread.\n"
+              "Variables for the project's cloud environment (they reach every session in it):\n"
+              + "\n".join(f"{name}={value}" for name, value in sorted(env.items())))
         return 1 if problems else 0
     if argv[:1] == ["from-stack"] and len(argv) >= 2:
         rest = argv[2:]

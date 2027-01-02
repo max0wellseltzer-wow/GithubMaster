@@ -46,7 +46,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(1, str(Path(__file__).resolve().parents[3]))      # loadout/kits, when run from the piece's own folder
-import hookkit  # noqa: E402
+if __name__ != "__main__":        # run as the hook, it is imported below, once idle() found something to do
+    import hookkit
 
 
 def number(name: str, usual: int) -> int:
@@ -212,24 +213,24 @@ def register(recs: list, sid: str = "") -> str:
         return use
     lines = [use, ""]
     if earlier:
-        # the command once, here; each cut ask says `show N` only: the pointer is the hook's whole path where it is
-        # installed, and once per cut ask it put ~4,000 characters over the budget on a 120-character path (2027-01-01)
-        lines.append("OWNER'S WORDS from earlier sessions, oldest first. Where two differ, the LATER one wins. "
-                     f"A cut one whole: `{KEEL} show N`:")
-        budget, shown, goals = ASK_BUDGET, [], 3
+        # the command once, in the header and only when an ask was cut; each cut ask says `show N` only: the pointer is
+        # the hook's whole path where it is installed, and once per cut ask it put ~4,000 characters over the budget on
+        # a 120-character path (2027-01-01); said with nothing cut, it cost every start ~64 bytes (dietGHM)
+        head = "OWNER'S WORDS from earlier sessions, oldest first. Where two differ, the LATER one wins"
+        budget, shown, goals, cut = ASK_BUDGET, [], 3, False
         for a in reversed(earlier):                                  # the newest words are kept whole first
             text = a["text"].strip()
             if goals and len(text) <= ASK_CAP and GOAL.search(QUOTED.sub("''", text)):    # the newest few stay whole, however old
                 goals -= 1
                 text = "[reads as their goal, said once more] " + text
             elif budget <= 0:
-                text = f"[{len(a['text'])} chars; show {a['n']}]"
+                text, cut = f"[{len(a['text'])} chars; show {a['n']}]", True
             elif len(text) > max(budget, ASK_CAP):
-                text = text[:ASK_CAP] + f" ... [cut; whole: show {a['n']}]"
+                text, cut = text[:ASK_CAP] + f" ... [cut; whole: show {a['n']}]", True
             entry = f"#{a['n']} ({a['t'][:16]}, session {a.get('sid', '')[:6]}):\n{text}"
             budget -= len(entry)                                     # the header line counts too
             shown.append(entry)
-        lines += list(reversed(shown)) + [""]
+        lines += [head + (f". A cut one whole: `{KEEL} show N`:" if cut else ":"), *reversed(shown), ""]
     busy = live(recs, sid)
     opn = [(n, o) for n, o in obl.items() if o["status"] == "open" and (o["later"] or o["sid"] not in busy)]
     theirs = [n for n, o in obl.items() if o["status"] == "open" and not o["later"] and o["sid"] in busy]
@@ -423,6 +424,19 @@ def answer(ev: dict):
     return reply
 
 
+def idle(raw: bytes) -> bool:
+    """True for a shell command that runs no check: answer() would keep nothing of it, so the hook ends here, before
+    hookkit is imported (the commonest event of all: 85 ms of processor time each, now 30). Only where Claude Code names
+    the session in the environment, as here() then needs no trace of which session ran last. Unsure is False."""
+    try:
+        ev = json.loads(raw)
+        cmd = ev["tool_input"]["command"]
+        return ev["hook_event_name"] in ("PostToolUse", "PostToolUseFailure") and ev["tool_name"] == "Bash" \
+            and bool(os.environ.get("CLAUDE_CODE_SESSION_ID")) and isinstance(cmd, str) and not CHECK.search(cmd)
+    except (ValueError, KeyError, TypeError, RecursionError):
+        return False
+
+
 # ---------- the command line ----------
 
 def here() -> tuple[Path, str]:
@@ -497,7 +511,8 @@ def selftest() -> int:
 
     def fire(r, ev):
         p = subprocess.run([sys.executable, "-S", "-B", str(me)], input=json.dumps({"cwd": str(r), **ev}),
-                           capture_output=True, text=True, env={**os.environ, "CLAUDE_PROJECT_DIR": str(r)})
+                           capture_output=True, text=True, env={**os.environ, "CLAUDE_PROJECT_DIR": str(r),
+                                                                "CLAUDE_CODE_SESSION_ID": ev.get("session_id", "")})     # as Claude Code does: idle() is on
         assert p.returncode == 0, p.stderr
         return json.loads(p.stdout) if p.stdout.strip() else {}
 
@@ -600,7 +615,8 @@ def selftest() -> int:
         for i in range(30):
             fire(r, {"hook_event_name": "UserPromptSubmit", "session_id": "s4", "prompt": f"filler ask {i} " + "x" * 600})
         reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s5", "source": "startup"}))
-        assert "show 1]" in reg and ("filler ask 29 " + "x" * 50) in reg and len(reg) < ASK_BUDGET + 3000, len(reg)
+        size = len(reg.replace(KEEL, "keel"))       # each pointer names this file's whole path: a long folder is not a budget overrun
+        assert "show 1]" in reg and ("filler ask 29 " + "x" * 50) in reg and size < ASK_BUDGET + 3000, size
         # and where it is installed: under .claude/hooks the pointer is the file's whole path, as long as the folder
         # it is in (a 120-character one gave 16,001 characters, 2026-12-31)
         held = globals()["KEEL"]
@@ -635,15 +651,27 @@ def selftest() -> int:
         reg = ctx(fire(g, {"hook_event_name": "SessionStart", "session_id": "g2", "source": "startup"}))
         assert "said once more] " + told in reg and "invitations in blue [KEEL: none" in reg and "cost [KEEL: none" in reg, reg
         assert not subprocess.run(["git", "-C", str(r), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+    shell = lambda cmd, **more: json.dumps({"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_input": {"command": cmd}, **more}).encode()  # noqa: E731
+    os.environ["CLAUDE_CODE_SESSION_ID"] = "s1"
+    assert idle(shell("ls -la")) and not idle(shell("cd x && pytest -q")) and not idle(shell("ls", tool_name="Edit")), "idle() ended the wrong events"
+    assert not idle(b"{broken") and not idle(shell("ls", hook_event_name="Stop")), "idle() spoke for an event it cannot read"
+    del os.environ["CLAUDE_CODE_SESSION_ID"]
+    assert not idle(shell("ls")), "with no session named, the trace of who ran last is needed"
     print("keel selftest OK")
     return 0
 
 
 if __name__ == "__main__":
+    asked = len(sys.argv) == 1 and sys.stdin is not None and not sys.stdin.isatty()      # by Claude Code, as a hook
+    if asked:
+        given = sys.stdin.buffer.read()
+        if idle(given):
+            sys.exit(0)
+        import io
+        sys.stdin = io.TextIOWrapper(io.BytesIO(given), encoding="utf-8")
+    import hookkit
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) > 1:
+    if not asked:
         sys.exit(command_line(sys.argv[1:]))
-    if sys.stdin is None or sys.stdin.isatty():
-        sys.exit(command_line([]))
     hookkit.run(answer)

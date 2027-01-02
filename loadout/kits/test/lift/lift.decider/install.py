@@ -58,7 +58,7 @@ def quiet(repo: Path, tool: Path, log: Path) -> list:
     (repo / ".gitignore").write_text("build/\n", encoding="utf-8")
     git("add", "-A"), git("commit", "-qm", "base")
     hook({"hook_event_name": "UserPromptSubmit", "prompt": "x"})
-    for name in ("__pycache__/a.cpython-312.pyc", ".pytest_cache/v/cache/nodeids", "sub/__pycache__/b.pyc", "build/out.txt"):
+    for name in ("__pycache__/a.cpython-312.pyc", ".pytest_cache/v/cache/nodeids", "sub/__pycache__/b.pyc", "old.pyc", ".coverage.box", "build/out.txt"):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         (repo / name).write_bytes(b"x")
     events = [{"type": "user", "message": {"content": "what is 2+2?"}},
@@ -76,6 +76,10 @@ def quiet(repo: Path, tool: Path, log: Path) -> list:
     log.write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
     said = hook({"hook_event_name": "Stop", "transcript_path": str(log)})
     bad += [f"a falsifier named before the last prompt was counted: {said!r}"] * ("named no" not in said)
+    events.insert(3, {"type": "user", "message": {"content": "<task-notification>\nFalsifier: `python3 -m pytest -q`\n</task-notification>"}})
+    log.write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
+    said = hook({"hook_event_name": "Stop", "transcript_path": str(log)})
+    bad += [f"a falsifier the session did not write itself was counted: {said!r}"] * ("named no" not in said)
     return bad
 
 
@@ -96,15 +100,18 @@ def selftest() -> int:
                                                          {"type": "assistant", "message": {"content": blocks}}]), encoding="utf-8")
         told = {"hook_event_name": "Stop", "cwd": str(repo), "transcript_path": str(log), "stop_hook_active": active}
         return subprocess.run([sys.executable, "-S", "-B", str(tool)], input=json.dumps(told), capture_output=True,
-                              text=True, cwd=repo).stdout
+                              text=True, cwd=repo.parent).stdout       # the event's cwd is the repo, not the hook's own
 
-    def ask() -> str:
-        return subprocess.run([sys.executable, "-S", "-B", str(tool)], capture_output=True, text=True, cwd=repo,
-                              input=json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(repo), "prompt": "x"})).stdout
+    def ask(hook: Path = tool, at: Path = repo) -> str:
+        return subprocess.run([sys.executable, "-S", "-B", str(hook)], capture_output=True, text=True, cwd=at,
+                              input=json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(at), "prompt": "x"})).stdout
 
     edit = ("Edit", {"file_path": str(repo / "a.py")})
     run = ("Bash", {"command": "cd sub &&  python -m pytest -q tests/test_a.py"})
     bad += ["the prompt was not asked for a falsifier"] * ("Falsifier: <command>" not in ask())
+    with tempfile.TemporaryDirectory() as plain:
+        bad += ["a folder git does not hold was not asked for a falsifier"] * ("Falsifier: <command>" not in ask(at=Path(plain)))
+    bad += ["run from GithubMaster's own folder, not installed, it asks nothing"] * ("Falsifier: <command>" not in ask(HERE / "decider.py"))
     # as the hook on the PC's console: stdin is cp1252 there, the prompt is UTF-8 bytes, and those of a closing curly quote
     # hold 0x9D, which cp1252 cannot read. Read as text that raised, was swallowed, and the prompt was asked for nothing
     told = json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(repo), "prompt": "fix the \u201cparser\u201d"}, ensure_ascii=False)
@@ -113,13 +120,21 @@ def selftest() -> int:
     bad += ["on a cp1252 console a prompt with curly quotes in it was not asked for a falsifier"] * (b"Falsifier: <command>" not in pc.stdout)
     bad += ["an edit with no falsifier was let go"] * ('"block"' not in stop("done", [edit]))
     bad += ["a falsifier named and never run was let go"] * (
-        "ran no command" not in stop("Falsifier: `python -m pytest -q tests/test_b.py`", [edit, run]))
+        "ran no command" not in stop("Falsifier: `python -m pytest -q tests/test_b.py`", [edit, run])
+        or "ran no command" not in stop("Falsifier: run python -m pytest -q tests/test_b.py", [edit, run]))
     bad += ["a falsifier named and run was sent back"] * bool(stop("**Falsifier:** `python -m pytest -q tests/test_a.py`", [edit, run]))
     bad += ["a reply that changed nothing was sent back"] * bool(stop("the answer is 4", [("Bash", {"command": "ls"})]))
+    kept = repo / ".git" / "decider-tree"
+    bad += ["the tree was not kept beside git's own files"] * (not kept.is_file())
+    kept.unlink(missing_ok=True)                                  # a session that began before the piece was installed
+    bad += ["an edit with no falsifier, and no tree kept at the prompt, was let go"] * ('"block"' not in stop("done", [edit]))
     bad += ["a session already sent back was sent back again"] * bool(stop("done", [edit], active=True))
     ask()
     (repo / "b.py").write_text("x = 1\n", encoding="utf-8")       # an edit made by shell: no Edit tool in the transcript
-    bad += ["a change made by shell, with no falsifier, was let go"] * ('"block"' not in stop("done", [("Bash", {"command": "echo x > b.py"})]))
+    bad += ["a change only the tree shows, with no falsifier, was let go"] * ('"block"' not in stop("done", [("Bash", {"command": "python gen.py"})]))
+    ask()
+    bad += ["a write read in the shell command (hookkit's reader), with no falsifier, was let go"] * (
+        '"block"' not in stop("done", [("Bash", {"command": "echo x > build.log"})]))
     test = ("Bash", {"command": "python -m pytest -q tests/test_a.py"})
     for form in ("Falsifier: `python -m pytest -q tests/test_a.py` (fails if a.py is wrong)",
                  "Falsifier: run `python -m pytest -q tests/test_a.py`", "- Falsifier: `python -m pytest -q tests/test_a.py`",

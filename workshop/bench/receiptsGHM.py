@@ -40,19 +40,20 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 USAGE = HERE / "usage.txt"
 
-# what ticket 23 (every-saver-saved) and TESTS.md say by hand, short piece name -> (hand standing, where it is written)
+# what ticket 23 (every-saver-saved) and TESTS.md say by hand, short piece name -> (hand standing, where it is written).
+# Eight of them follow the rows since 2027-01-01 (Max: "Follow the tests")
 HAND = {
-    "cache.keep": ("RECEIPT", "23 section 1: 5-minute cache when nobody pauses (race-short -40%, contest)"),
-    "tools.lean": ("RECEIPT", "23 section 1: tool cut"),
-    "subagents.lean": ("RECEIPT", "23 section 1: lean helpers, 5 v 5 haiku"),
-    "fractal.base": ("RECEIPT", "23 section 1: cards before files (with fractal.rules)"),
-    "fractal.rules": ("RECEIPT", "23 section 1: cards before files (with fractal.base)"),
-    "skills.lang": ("RECEIPT", "23 section 1: the one needed skill installed"),
-    "recall.focus": ("RECEIPT", "23 section 1: focus.py, quality floor NOT met on brain handoffs"),
+    "cache.keep": ("no receipt yet", "23 section 2: lead, alone 1 or 2 runs a question (race-short as a whole has its receipt)"),
+    "tools.lean": ("no receipt yet", "23 section 2: lead, tool cut"),
+    "subagents.lean": ("no receipt yet", "23 section 2: lead, lean helpers, 5 v 5 haiku"),
+    "fractal.base": ("no receipt yet", "23 section 2: lead, cards before files (with fractal.rules)"),
+    "fractal.rules": ("no receipt yet", "23 section 2: lead, cards before files (with fractal.base)"),
+    "skills.lang": ("no receipt yet", "23 section 2: lead, the one needed skill installed"),
+    "recall.focus": ("never run", "23 section 2: lead, focus.py, quality floor NOT met on brain handoffs; no row of usage.txt"),
     "compact.window": ("no receipt yet", "23 section 2: lead, n=1"),
     "budget.fresh": ("no receipt yet", "23 section 2: lead (ski rule)"),
     "compact.seal": ("no receipt yet", "23 section 2: lead"),
-    "index.defs": ("no receipt yet", "23 section 2: lead"),
+    "index.defs": ("RECEIPT", "23 section 1: definitions map, x-defs-where"),
     "graphify.base": ("no receipt yet", "23 section 2: lead (graph lookups)"),
     "trim.diff": ("no receipt yet", "23 section 2: lead, no billed row"),
     "trim.shell": ("no receipt yet", "23 section 2: lead, no billed row"),
@@ -153,14 +154,23 @@ VOID_SPANS = {   # (sheet label, first t, last t): rows of that sheet in that wi
 }
 
 
+VOID_QUESTIONS = {   # (sheet label, question): its key refuses a right answer, so its rows decide nothing for any arm, RIGHT ones too
+    ("caf8bb7bf7b4", "where-rule-names"):
+        "[void-4]: keel installs its own copy of that file (.claude/moments/rule_guard.py), and the key takes the original only (2027-01-01)",
+}
+
+
 def void_row(row: dict) -> str:
-    """Why one usage.txt row cannot decide anything, or "": its sheet is void, it lies in a void window, or the session
+    """Why one usage.txt row cannot decide anything, or "": its sheet or its question is void, it lies in a void window, or the session
     worked in the real checkout instead of its copy (`escaped`, benchGHM.escaped)."""
     sheet, t = str(row.get("sheet") or ""), str(row.get("t") or "")
     if row.get("escaped"):
         return f"[escaped]: {row['escaped']} tool calls named the real checkout"
     for (label, first, last), why in VOID_SPANS.items():
         if label in sheet and first <= t <= last:
+            return why
+    for (label, question), why in VOID_QUESTIONS.items():
+        if label in sheet and row.get("q") == question:
             return why
     return void_reason(sheet)
 
@@ -400,6 +410,9 @@ def selftest(bench) -> int:
           and result["tools.lean"]["named"] == [])
     check("a sheet TESTS.md voids is void; an ordinary one is not",
           bool(void_reason("wide-exam.toml b3d04fd9397b")) and not void_reason("wide-exam.toml c8fc1f123a30"))
+    check("a question whose key refuses a right answer is void for every arm, the sheet's others are not",
+          all(void_row({"sheet": "r.toml caf8bb7bf7b4", "q": "where-rule-names", "arm": a, "verdict": v}) for a, v in (("keel", "WRONG"), ("bare", "RIGHT")))
+          and not void_row({"sheet": "r.toml caf8bb7bf7b4", "q": "where-forms"}))
     check("a row is void by its sheet, its window or its escape; an ordinary row is not",
           bool(void_row({"sheet": "h.toml d0d6ea331103", "t": "2026-12-18T10:03:27"})) and bool(void_row({"escaped": 3}))
           and bool(void_row({"sheet": "wide-exam.toml b3d04fd9397b"})) and not void_row({"sheet": "h.toml d0d6ea331103", "t": "2026-12-18T10:36:13"}))

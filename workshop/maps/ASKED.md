@@ -303,7 +303,7 @@ Rules:
 - answered: partly
 - by: kits/shrink/rtk/rtk.base
 - gap: on where the cloud setup ran or on a PC; absent in project threads on the built-in environment. Outside GithubMaster the default preset leaves it out (-5% to +1% in 1,740 runs).
-- next: ask Max: rtk in every repo through the default preset, though it measured level, or only here?
+- next: settled 2027-01-01 (Max: judge what is not worth it): rtk stays on here and out of the default preset, because it measured level. Reopen on a bench that shows a gain.
 - mapped: 2026-12-26, a session
 - verified:
 
@@ -365,7 +365,7 @@ Rules:
 - answered: partly
 - by: file workshop/research/2026-12-18_burst-control/LEDGER.md
 - gap: its last row is number 24 of 55; nothing was added since 2026-12-19.
-- next: ask Max: still want all 55 counted in that ledger, or drop the count now that later waves log their work elsewhere?
+- next: count dropped 2027-01-01 (Max: judge what is not worth it). Later waves log what they measured in `workshop/bench` and their own research folders; 55 in one ledger proves nothing more.
 - mapped: 2026-12-26, a session
 - verified:
 
@@ -382,12 +382,10 @@ Rules:
 
 - said: handoffs/2026-12-13_1219_47f50522_handoff.md:20
 - kind: wish
-- answered: partly
-- by: file loadout/kits/hookkit.py; recipe distill-source
+- answered: yes
+- by: kits/reflex/route/route.hands; file loadout/kits/hookkit.py; recipe distill-source
 - where: `loadout/kits/hookkit.py::ask`
-- gap: one small-model question can be asked from code; the 38 simple jobs done by code alone are not merged.
-- next: pull request 587 (route.hands, draft): merge it or close it
-- mapped: 2026-12-26, a session
+- mapped: 2026-12-26, a session; looked at again 2027-01-01: route.hands merged (pull request 587), on call, not in the default preset
 - verified:
 
 ## "That's one thing I notice you never go longer or shorter when you need to even when you desperately need to. Its a major weakness I don't think LLMs have come even close to solving on a per token basis."
@@ -397,7 +395,7 @@ Rules:
 - answered: partly
 - by: kits/shrink/caveman/caveman.core; kits/guide/guide/guide.steps
 - gap: replies go shorter, and fuller for "how do I"; nothing makes one longer because the question needs it, and nothing measures a wrong length.
-- next: ask Max: worth a bench of questions whose right length differs, or is the shorter style enough and this can be dropped?
+- next: dropped 2027-01-01 (Max: judge what is not worth it). A length nudge with no bench behind it would be a guess; if it comes back, bench first: questions whose right length differs, graded on facts given and words spent.
 - mapped: 2026-12-26, a session
 - verified:
 
@@ -457,6 +455,6 @@ Rules:
 - answered: no
 - by: preset lean-bone
 - gap: Deck's admin agent (build mode, and run mode on lean-bone) belongs in the deck repo; nothing here can finish it.
-- next: ask Max: start it in a session on the deck repo, or drop it?
+- next: closed here 2027-01-01 (Max: judge what is not worth it). It is deck work; `workshop/vaults/must-do/deck-admin-agent.md` holds the spec for a session on that repo.
 - mapped: 2026-12-26, a session
 - verified:

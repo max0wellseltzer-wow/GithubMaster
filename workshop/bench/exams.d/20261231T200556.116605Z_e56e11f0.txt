@@ -1,0 +1,1 @@
+2026-12-31T20:05 | /home/user/GithubMaster/.claude/worktrees/hook-retest | haiku | 1/1 right | 0 no key | 0 no answer | 5,128,923 tokens | 1918 s | $0.19 | headroom-exam.toml d0d6ea331103 | arm keel~reads.changed

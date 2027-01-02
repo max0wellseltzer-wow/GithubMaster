@@ -218,6 +218,18 @@ def made_of(preset: str) -> str:
                                    if page.is_file())).hexdigest()[:16]
 
 
+def fitted(preset: str, folder: Path) -> str:
+    """What `made` carries besides, where the preset fits plugins to the folder (plugins.lean --fit): it changes when a
+    package.json starts to name expo, or config/plugins-kept.txt gets a line, and the folder gets the preset again."""
+    import presetGHM
+    if not any(piece.split()[0] == "plugins.lean" and "--fit" in piece for piece in presetGHM.presets()[preset]["pieces"]):
+        return ""
+    sys.path.insert(0, str(HERE.parents[1]))
+    import settings_merge
+    lean = settings_merge.piece(settings_merge.find_piece("plugins.lean") / "install.py")
+    return "+" + hashlib.sha256(json.dumps(lean.fit(folder), sort_keys=True).encode()).hexdigest()[:8]
+
+
 def skipped(folder: Path) -> list[str]:
     return [piece for kind in SKIP.values() if (folder / kind["marker"]).is_file() for piece in kind["pieces"]]
 
@@ -442,7 +454,7 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
                     for name in gaps if name in fresh]
             gaps = fresh
         unready = [piece for piece in wanted if any(piece in users for users in gaps.values())]
-        left, made = list(dict.fromkeys([*without, *unready])), made_of(preset)
+        left, made = list(dict.fromkeys([*without, *unready])), made_of(preset) + fitted(preset, folder)
         news = "; ".join(told)
         if named:                                       # already this preset: only what this hook left out may change
             try:
@@ -456,7 +468,7 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
             if before is None or (set(before) == set(left) and not stale and last.get("made") == made):
                 return f"everywhere: {news}" if news else ""
         with quiet(logfile):
-            for line in presetGHM.apply_local(preset, folder, without=tuple(p for p in left if p in pieces)):
+            for line in presetGHM.apply_local(preset, folder, without=tuple(p for p in left if p in pieces)) + presetGHM.settled(folder):
                 print(line)
         state.write_text(json.dumps({"folder": str(folder), "preset": preset, "left": left, "made": made}) + "\n", encoding="utf-8")
         return (f"everywhere: {preset} applied to {folder}" + (f"; left out: {', '.join(left)}" if left else "")

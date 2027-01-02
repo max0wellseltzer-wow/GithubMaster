@@ -5,8 +5,8 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
 (applyGHM, doctorGHM, readyGHM, usageGHM, presetGHM, the starts): it adds no second way of doing their work.
 
     ghm go [<folder>] [--plan]       no questions: the stacks that fit the folder, applied; ends with the undo line
-    ghm baton list|start LINE|say|take   a job that has to wait: code walks its steps and keeps the proof, and fab0 holds it
-                                     while it waits for the owner, a clock or another session (batonGHM)
+    ghm baton list|start LINE|say|take   a job that has to wait: code walks its steps and keeps the proof, and git (hold)
+    ghm baton waiting                    or fab0 holds it while it waits for the owner, a clock or another session (batonGHM)
     ghm init [<folder>]              the guide that asks: which folder, what kind, what it is for, which stack
     ghm new <kind> <folder> --purpose "<one sentence>"     a start: prototype, seed or project
     ghm apply <repo> [<stack>] [...] a stack, or the update of one (applyGHM.py: --with, --without, --plan)
@@ -38,6 +38,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm fit <repo> [--json]          the stacks that fit a repo, one reason a line, then its apply line (fitGHM, a clone only)
     ghm prune [--days N]             pieces that woke and changed nothing, or never spoke, in N days: a proposal list (retireGHM unheard, a clone only)
     ghm play [--keep <dir>] <command> ...   any ghm command in a throwaway sandbox, then what it wrote and whether anything LEAKED (playGHM)
+    ghm lens [make|check|need ...]   small GithubMasters made from this one, each only what one folder needs (lensGHM)
     ghm shelf              the pieces the bench has tested and no stack uses, the ones that pay first (receiptsGHM, a clone only)
     ghm hands <chore> ...            a simple job done by code, no model asked: replace, move, bump, tidy, tables, sum...; `ghm hands list` (route.hands)
     ghm law fit|ask|price|bet ...    the lawbook: laws of agent work fitted on usage.txt, asked at a decision, priced (lawGHM, a clone only)
@@ -307,9 +308,11 @@ CLINIC_WAIT = 20                                       # seconds; slower than th
 def clinic_count(repo: Path, runner=None) -> int | None:
     """How many findings the start clinicians have on a workspace (lines with `needle:`, the clinic's finding format);
     None when they could not say in CLINIC_WAIT seconds. For `ghm api status`: a number on each workspace's card."""
-    runner = runner or (lambda: subprocess.run([sys.executable, "-B", str(tool("ghmGHM.py")), "clinic", str(repo), "--only", CLINIC_QUICK],
-                                               capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                               stdin=subprocess.DEVNULL, timeout=CLINIC_WAIT).stdout)
+    def ask() -> str:
+        import warmrun                                 # loadout/ is this file's folder; a clinician goes with the clinic
+        return warmrun.limited([sys.executable, "-B", str(tool("ghmGHM.py")), "clinic", str(repo), "--only", CLINIC_QUICK], CLINIC_WAIT,
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL).stdout
+    runner = runner or ask
     try:
         return sum("needle:" in line for line in runner().splitlines())
     except (Exception, SystemExit):
@@ -1333,6 +1336,8 @@ def status() -> int:
         print("alive: every piece is present, current and running")
         print("next: nothing to repair. `ghm brief` is the brief to fill in before a task; "
               + said("`ghm usage {ws}`", repo) + " what its sessions spent")
+    if held := own_tools()[1].held_jobs(repo):
+        print(held)
     print("every command: ghm help")
     print(OWN_WORDS)
     return 1 if found else 0
@@ -1600,11 +1605,13 @@ REPORTS = {
     "claims": ("bench/claimGHM.py", "which session is building what: list, claim, release"),
     "contractdiff": ("bench/contractdiffGHM.py", "CONTRACT.md's rows against what each command printed"),
     "core": ("bench/coreGHM.py", "the good parts that are always on, the need each answers, and whether each is sealed"),
+    "diet": ("bench/dietGHM.py", "what the default setup costs a session, moment by moment, against the ceiling"),
     "fulluse": ("bench/fulluseGHM.py", "how much of GithubMaster is in use, in percent"),
     "history": ("bench/historyGHM.py", "git commits by kind of fix, and the piece that stands against each kind now"),
     "idle": ("bench/retireGHM.py", "the pieces nothing uses and nothing measured"),
     "wakes": ("bench/wakesGHM.py", "what wakes each piece, and what Claude did next (wakes asleep, wakes ears)"),
     "ladder": ("bench/ladderGHM.py", "every piece on a ladder of proof, and which to prove next"),
+    "lensproof": ("bench/lensproofGHM.py", "whether a small GithubMaster does what the whole one does: <preset or piece>"),
     "lineage": ("bench/lineageGHM.py", "the pieces' family tree: tree, or stale for what has no recent proof"),
     "metabolism": ("bench/metabolismGHM.py", "what each piece saves to disk and who reads it back"),
     "miner": ("bench/minerGHM.py", "mistakes in past sessions, as rows for incidents.txt"),
@@ -1703,7 +1710,7 @@ def main(argv: list | None = None) -> int:
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
                "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py", "play": "playGHM.py",
-               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "baton": "batonGHM.py", "latest": "latestGHM.py",
+               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "baton": "batonGHM.py", "latest": "latestGHM.py", "lens": "lensGHM.py",
                "blocked": "blockedGHM.py", "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
                "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py", "upstream": "upstreamGHM.py",
                "gauntlet": "gauntletGHM.py",
@@ -2212,6 +2219,15 @@ def selftest() -> int:
             if clinic_count(Path(tmp), lambda: "acupuncturist  findings\n  .git  a stale lock  needle: rm x\n") != 1 \
                     or clinic_count(Path(tmp), lambda: (_ for _ in ()).throw(subprocess.TimeoutExpired("c", 1))) is not None:
                 problems.append("api status's clinic count does not count needle lines, or a slow clinic was waited for")
+            from unittest import mock
+            import warmrun
+            slow, pid = Path(tmp) / "slow.py", Path(tmp) / "slow.pid"      # a slow clinic is stopped with the clinician it started
+            slow.write_text("import subprocess, sys, time\nkid = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+                            f"open({str(pid)!r}, 'w').write(str(kid.pid))\ntime.sleep(60)\n", encoding="utf-8")
+            with mock.patch.dict(globals(), tool=lambda name: slow, CLINIC_WAIT=3):
+                counted = clinic_count(Path(tmp))
+            if counted is not None or warmrun.running(int(pid.read_text(encoding="utf-8"))):
+                problems.append("api status stopped a slow clinic and left the clinician it had started running")
             first, second = started.result()
             if first.returncode or not gone.is_file() or len(first.stdout.splitlines()) != 1 \
                     or "ghm fix repaired" not in first.stdout or second.stdout.strip():

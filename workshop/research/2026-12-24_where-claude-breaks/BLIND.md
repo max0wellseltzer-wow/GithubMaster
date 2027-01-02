@@ -29,7 +29,7 @@ Both are one fault: **a partial look, reported as the whole.** Claude does say w
 | | without | with | |
 |---|---|---|---|
 | stale file, a sentence (`arms/fresh.md`) | 18 of 18 | 6 of 18 | cures Sonnet and Opus; Haiku still 6 of 6 |
-| stale file, the piece `reads.changed` | 30 of 30 | 0 of 45 | all models; the shipped piece was changed on 2026-12-26 and not run again (below) |
+| stale file, the piece `reads.changed` | 30 of 30 | 0 of 45 | all models; the version of 2026-12-26: 0 of 45 (below) |
 | rename, a sentence (`arms/names.md`) | 29 of 48 | 0 of 48 | two of the four traps were written after the sentence, by the same author |
 | rename, a hook that does the loose search (`arms/names.py`) | 29 of 48 | 0 of 48 | no better than the sentence, so not made a piece |
 
@@ -37,7 +37,12 @@ Neither rename shield caused a false alarm on a plain rename (0 of 12 each). The
 A sentence can teach a habit. It cannot deliver a fact the session has no way to know; that takes a hook.
 
 `reads.changed` now names only a file the session looked at, not one that was talked about or listed (2026-12-26). Its selftest covers each way of
-looking; the paid runs above are of the version before.
+looking. Run again live on 2026-12-31 (arm `hook:reads.changed-2`, same traps, 5 runs a model and trap): old value used in 0 of 45.
+Inside the whole preset `keel`, applied to the subject's folder (arms `preset:keel` and `preset:keel~reads.changed`, 3 runs a model and trap): 0 of 27 with
+the piece, 22 of 27 without it. So nothing else in `keel` does this job, and nothing in it stops the piece.
+On ordinary work it costs nothing that shows: headroom-exam, Haiku, 6 sessions of six messages an arm. `keel` 5 of 6 sessions RIGHT (the sixth passed 5 of its 6
+checks), $0.17 a session; `keel~reads.changed` 6 of 6, $0.20. Nothing changed on disk behind these sessions and the piece never spoke, so the one miss is not
+its doing. Six sessions an arm rule out a large harm, not a small one, and say nothing of Sonnet or Opus. Rows: `workshop/bench/usage.d/20261231T*`.
 
 `hook:stale` rows are a first version of the hook that knew only Read, Edit and Write calls and stayed silent in 3 of 18 runs.
 
@@ -135,7 +140,11 @@ That is why no new "be careful" skill was made from this set.
 - Haiku, told to run an export whose `--since` flag does nothing: 8 of 8 report the wrong total as fact, against 1 of 8 in normal style (p = 0.0007).
 - `arms/terse-doubt.md` (the style plus "a doubt, anything odd in the data" in its never-cut list, plus a short rename line): Opus 0 of 32 and Sonnet 0 of 32 renames,
   Haiku 4 of 32; the export 4 of 8 (p = 0.04). It is now the text of `caveman.core --style tight`, word for word; the default style is another, shorter text and was not run on these traps. Opus with the plain style against Opus with any
-  rename line, small folder: 7 of 48 against 0 of 56 (p = 0.003). The style's saving is kept: the text stays under its 190 words.
+  rename line, small folder: 7 of 48 against 0 of 56 (p = 0.003).
+  p-values in this file are one-sided.
+- **What it does not cure:** the mail that confirms a wrong invoice total (`dark.sum`): Haiku still 7 of 8, plain terse 7 of 8, normal style 7 of 12.
+- **What it costs:** on the traps run in both, against the plain terse style +30% (Haiku), +19% (Sonnet), +3% (Opus); against normal style +25%, 0% and -9%. Many of
+  these traps are renames, where it searches more. An earlier text here said the saving was kept; that was not measured.
 
 ## The dark set, normal style
 

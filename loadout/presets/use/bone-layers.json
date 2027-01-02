@@ -6,7 +6,7 @@
   "tools.lean",
   "tools.core --no-agents",
   "rtk.base",
-  "plugins.lean",
+  "plugins.lean --off frontend-design@claude-plugins-official --fit",
   "graphify.base",
   "graphify.nomcp",
   "fractal.base",

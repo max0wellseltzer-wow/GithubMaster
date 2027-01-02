@@ -390,7 +390,8 @@ def selftest() -> int:
         beside, log = repo.parent / (repo.name + "-m") / "moments", repo / "said.jsonl"       # as moments.base runs it
         beside.mkdir(parents=True)
         shutil.copyfile(HERE, beside / HERE.name)
-        shutil.copyfile(next(p for p in HERE.parents if p.name == "loadout") / "kits" / "hookkit.py", beside / "hookkit.py")
+        kit = next((p / "kits" / "hookkit.py" for p in HERE.parents if p.name == "loadout"), HERE.parent / "hookkit.py")   # an installed copy has it beside it
+        shutil.copyfile(kit, beside / "hookkit.py")
         for words, want in (("fix the failing test", True), ("add our commit rule to CLAUDE.md", False), ("", True)):
             log.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": words}}) + "\n", encoding="utf-8")
             said = subprocess.run([sys.executable, "-S", "-B", str(beside / HERE.name)], env=env, cwd=str(repo), capture_output=True, text=True, input=json.dumps(

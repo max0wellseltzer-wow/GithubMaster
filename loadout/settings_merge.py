@@ -21,6 +21,7 @@ another's entries.
                                    .claude/hooks/, then each event's matcher -> hook running the script
     git_hook(repo, name, scripts)  a plain git hook for a person or a tool outside Claude Code: the
                                    scripts copied into the git folder, the hook written only where none is
+    keeping(repo)                  around the installers of a stack or preset: the hook copies kept-local.txt names stay
     find_piece(name)               a piece's folder by its name (`rtk.base`), at any depth under loadout/; the old
                                    path form (`kits/shrink/rtk/rtk.base`) a stack.txt records is read by its last part
     allow_new(repo, patterns)      config/allowed-new.txt: where a kit's files may go, which
@@ -47,6 +48,7 @@ another's entries.
 
 from __future__ import annotations
 
+import contextlib
 import stat
 import json
 import os
@@ -59,7 +61,8 @@ from pathlib import Path
 SCHEMA = "https://json.schemastore.org/claude-code-settings.json"
 CHECKS = "config/checks.txt"
 PROTECTED = "config/do-not-edit.txt"
-PYTHON_FLAGS = re.compile(r"^(?:sh \"\$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" )?python(\s+-[A-Za-z]+)*\s+")
+ASLEEP = '[ -z "$%s" ] || '                         # before a hook that acts only when a setting is on: the shell ends it, no python starts
+PYTHON_FLAGS = re.compile(r"^(?:\[ -z \"\$\w+\" \] \|\| )?(?:sh \"\$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" )?python(\s+-[A-Za-z]+)*\s+")
 WARM_HOOK = 'sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" '    # loadout/hookd: the hook runs in a warm server
 SCRIPT_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')      # "<any folder>/x.py" -> x.py
 # A hook's `timeout`, in seconds. Claude Code gives a command hook 600, and 30 on UserPromptSubmit
@@ -356,7 +359,10 @@ def find_piece(name: str, root: Path = LOADOUT) -> Path:
             return hits[0]
         if len(hits) > 1:
             raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
-    raise LookupError(f"{name}: no piece of that name under {root}")
+    card = root.parent / "lens.json"
+    whole = f" (a small GithubMaster, made for {', '.join(json.loads(card.read_text(encoding='utf-8'))['for'])}: this piece was left out of it. " \
+            f"The whole one: {json.loads(card.read_text(encoding='utf-8'))['source']})" if card.is_file() else ""
+    raise LookupError(f"{name}: no piece of that name under {root}{whole}")
 
 
 def piece(path: Path):
@@ -439,6 +445,34 @@ def place(piece: Path, repo: Path, *names: str) -> Path:
     return dest / names[0]
 
 
+def kept_local(hooks: Path) -> dict:
+    """`.claude/hooks/kept-local.txt`'s lines, file name to the fingerprint of the GithubMaster copy its local edits were merged onto. A copy
+    kept on purpose (brain's owner-only start reports, Max 2026-12-05) is no fault while GithubMaster's copy is still
+    that one; once GithubMaster's changes it is told again, so the newer copy gets merged in, not silently missed."""
+    place = hooks / "kept-local.txt"
+    lines = place.read_text(encoding="utf-8", errors="replace").splitlines() if place.is_file() else []
+    return {parts[0]: parts[1] for parts in (line.split(None, 2) for line in lines if line.strip() and not line.startswith("#"))
+            if len(parts) >= 2}
+
+
+@contextlib.contextmanager
+def keeping(repo: Path):
+    """Around the installers of a stack or a preset: a hook copy the owner keeps different (kept_local) is put back as it
+    was, and said in one line. Installers copy their files in some ninety places of their own, so it is held here: until
+    2026-12-31 `ghm apply` wrote GithubMaster's copy over it without a word, and the doctor called that alive."""
+    hooks = Path(repo) / ".claude" / "hooks"
+    mine = {hooks / name: (hooks / name).read_bytes() for name in kept_local(hooks) if (hooks / name).is_file()}
+    try:
+        yield
+    finally:
+        back = [path for path, held in mine.items() if not path.is_file() or path.read_bytes() != held]
+        for path in back:
+            swap_in(path, mine[path])
+        if back:
+            print(f"KEPT {', '.join(path.name for path in back)}: your own copy, named in .claude/hooks/kept-local.txt "
+                  "(`ghm upstream <folder>` brings GithubMaster's changes into it)")
+
+
 def model_skills(repo: Path) -> dict[str, str]:
     """{skill folder: its frontmatter} for each `.claude/skills/*/SKILL.md` the model is shown at start. Left out: a
     skill whose frontmatter says `disable-model-invocation: true`, and one the repo's settings.json `skillOverrides`
@@ -511,12 +545,13 @@ def rewire(repo: Path, line: str, hooks: dict) -> int:
     return gone + len(old)
 
 
-def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Path:
+def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "", unless: str = "") -> Path:
     """Install a kit built on kits/hookkit.py: copy its script and hookkit beside it, then wire `hooks`
-    ({event: matcher or ""}) to run the script. Returns the copied script."""
+    ({event: matcher or ""}) to run the script. Returns the copied script. `unless`: a variable the script does nothing
+    without on these events; while it is empty the shell that runs every hook line ends there, and python never starts."""
     copied = place(piece, repo, script)
     place(LOADOUT / "kits", repo, "hookkit.py")
-    line = f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"' + (f" {args}" if args else "")
+    line = (ASLEEP % unless if unless else "") + f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"' + (f" {args}" if args else "")
     rewire(Path(repo).resolve(), line, hooks)
     merge(Path(repo).resolve(), {name: [{**({"matcher": match} if match else {}),
                                         "hooks": [{"type": "command", "command": line}]}]
@@ -876,7 +911,7 @@ def hostile(folder: Path, env: dict | None = None) -> dict:
     # A cloud session's own variables can hold an em dash; an ASCII Python raises before it starts any child with one.
     env = {key: value for key, value in env.items() if value.isascii()}
     for key in [key for key in env if key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")) or key in (
-            "GIT_CONFIG_COUNT", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")]:
+            "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")]:
         del env[key]
     env.update(GIT_CONFIG_GLOBAL=str(folder / "gitconfig"), GIT_CONFIG_NOSYSTEM="1", LC_ALL="C", LANG="C", PYTHONUTF8="0")
     env.pop("PYTHONIOENCODING", None)
@@ -1780,7 +1815,9 @@ def selftest() -> int:
                 problems.append("hostile(): no commit can be made at all, so every selftest would fail under it")
         else:
             print("  (no git on PATH: hostile() and unsigned() were not proven against a real commit)")
-        if hostile(Path(tmp) / "machine", {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"}).get("GIT_CONFIG_KEY_0"):
+        passed = hostile(Path(tmp) / "machine", {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x",
+                                                 "GIT_CONFIG_PARAMETERS": "'core.hooksPath'='.githooks'"})   # git -c ... commit: 5 selftests red (2026-12-31)
+        if passed.keys() & {"GIT_CONFIG_KEY_0", "GIT_CONFIG_PARAMETERS"}:
             problems.append("hostile() kept a git key the caller's environment passed")
         if "NOTE" in hostile(Path(tmp) / "machine", {"NOTE": "a \u2014 b"}):
             problems.append("hostile() kept a variable its ASCII locale cannot hand to a child process")

@@ -28,7 +28,7 @@ SKIP = {".git", ".claude", "node_modules", "archive", ".venv"}
 def pinned_text(root: Path) -> str:
     lines = []
     for note in sorted(root.rglob("*.md")):
-        if SKIP & set(note.relative_to(root).parts):
+        if SKIP & set(note.relative_to(root).parts) or not note.is_file():     # a link to a note that is gone
             continue
         for hit in PIN.finditer(note.read_text(encoding="utf-8", errors="replace")):
             lines.append(f"{note.name}: {hit.group(1)}")
