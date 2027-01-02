@@ -314,7 +314,7 @@
   "somnologist.base": {"day": {"start": {"somnologistGHM": [1, 0]}, "start after it": {"somnologistGHM": [1, 0]}, "the next start": {"somnologistGHM": [1, 0]}}, "standing": {"bytes": {"CLAUDE.md": 0, "agents": 0, "rules": 0, "skills": 0}, "denied": [], "limits": {}}},
   "spend.abort": {"day": {"before Bash": {"spend_abort": [1, 0]}, "before Edit": {"spend_abort": [1, 0]}, "before Grep": {"spend_abort": [1, 0]}, "before Read": {"spend_abort": [1, 0]}, "before Write": {"spend_abort": [1, 0]}}, "standing": {"bytes": {"CLAUDE.md": 0, "agents": 0, "rules": 0, "skills": 0}, "denied": [], "limits": {}}},
   "spend.attrib": {"day": {"stop": {"spend_attrib": [1, 0]}}, "standing": {"bytes": {"CLAUDE.md": 0, "agents": 0, "rules": 0, "skills": 0}, "denied": [], "limits": {}}},
-  "start.layers": {"day": {"start": {"layers": [3, 581]}, "start after it": {"layers": [3, 581]}, "the next start": {"layers": [3, 581]}}, "standing": {"bytes": {"CLAUDE.md": 0, "agents": 0, "rules": 0, "skills": 0}, "denied": [], "limits": {}}},
+  "start.layers": {"day": {"start": {"layers": [3, 511]}, "start after it": {"layers": [3, 511]}, "the next start": {"layers": [3, 511]}}, "standing": {"bytes": {"CLAUDE.md": 0, "agents": 0, "rules": 0, "skills": 0}, "denied": [], "limits": {}}},
   "stop.decider": {"day": {"a failed Bash": {"stop_decider": [1, 0]}, "after Bash": {"stop_decider": [1, 0]}}, "standing": {"bytes": {"CLAUDE.md": 0, "agents": 0, "rules": 0, "skills": 0}, "denied": [], "limits": {}}},
   "subagents.base": {"day": {}, "standing": {"bytes": {"CLAUDE.md": 0, "agents": 0, "rules": 0, "skills": 0}, "denied": [], "limits": {}}},
   "subagents.card": {"day": {}, "standing": {"bytes": {"CLAUDE.md": 0, "agents": 0, "rules": 0, "skills": 0}, "denied": [], "limits": {}}},
