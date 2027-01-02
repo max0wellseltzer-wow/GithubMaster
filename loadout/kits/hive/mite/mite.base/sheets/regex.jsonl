@@ -1,0 +1,18 @@
+{"text": "Accept: a time from 00:00 to 23:59, always two digits each", "best": ["([01]\\d|2[0-3]):[0-5]\\d"], "key": {"yes": ["00:00", "23:59", "19:05"], "no": ["24:00", "9:05", "12:60", "12-30"]}}
+{"text": "Accept: a file name ending in .py that does not start with test_", "best": ["(?!test_).+\\.py"], "key": {"yes": ["main.py", "my_test_x.py"], "no": ["test_a.py", "main.pyc", ".py", "main"]}}
+{"text": "Accept: a git short hash: 7 to 12 lowercase hex digits", "best": ["[0-9a-f]{7,12}"], "key": {"yes": ["a1b2c3d", "0123456789ab"], "no": ["a1b2c3", "A1B2C3D", "0123456789abc", "g123456"]}}
+{"text": "Accept: a hex colour: # and exactly 3 or exactly 6 hex digits, any case", "best": ["#([0-9a-fA-F]{3}){1,2}"], "key": {"yes": ["#fff", "#A1b2C3"], "no": ["#ffff", "fff", "#ggg", "#12345"]}}
+{"text": "Accept: a whole number, maybe negative, with no leading zeros; 0 itself is fine, -0 is not", "best": ["0|-?[1-9]\\d*"], "key": {"yes": ["0", "-12", "7"], "no": ["-0", "007", "1.0", "+1"]}}
+{"text": "Accept: a quoted string in double quotes, with any backslash escapes inside, no bare quote inside", "best": ["\"([^\"\\\\]|\\\\.)*\""], "key": {"yes": ["\"a\"", "\"\"", "\"a\\\"b\""], "no": ["\"a", "\"a\"b\"", "'a'", "\"a\\\""]}}
+{"text": "Accept: an even number of the letter a and nothing else, at least two", "best": ["(aa)+"], "key": {"yes": ["aa", "aaaa"], "no": ["", "a", "aaa", "aab"]}}
+{"text": "Accept: a ticket key: 2 to 5 capital letters, a hyphen, a number not starting with 0", "best": ["[A-Z]{2,5}-[1-9]\\d*"], "key": {"yes": ["AB-1", "GHMXY-120"], "no": ["A-1", "AB-01", "ABCDEF-1", "ab-1"]}}
+{"text": "Accept: a log level in square brackets: INFO, WARN or ERROR, then one space and some text", "best": ["\\[(INFO|WARN|ERROR)\\] .+"], "key": {"yes": ["[INFO] x", "[ERROR] a b"], "no": ["[INFO]x", "INFO x", "[DEBUG] x", "[WARN] "]}}
+{"text": "Accept: an IPv4 address, each part 0 to 255 without leading zeros", "best": ["((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(?!$)|$)){4}"], "key": {"yes": ["0.0.0.0", "255.10.1.99"], "no": ["256.1.1.1", "1.1.1", "01.1.1.1", "1.1.1.1."]}}
+{"text": "Accept: a line that is only a Python comment, maybe indented with spaces", "best": [" *#.*"], "key": {"yes": ["# hi", "    #x", "#"], "no": ["x # hi", "", "    "]}}
+{"text": "Accept: a weekday's three-letter English name, first letter capital", "best": ["Mon|Tue|Wed|Thu|Fri|Sat|Sun"], "key": {"yes": ["Mon", "Sun"], "no": ["mon", "Monday", "Mox", ""]}}
+{"text": "Accept: a 24 hour duration like 2h30m, 45m or 3h: hours, minutes or both, in that order, not empty", "best": ["(?=.)(\\d+h)?(\\d+m)?"], "key": {"yes": ["2h30m", "45m", "3h"], "no": ["", "30m2h", "2h30", "h"]}}
+{"text": "Accept: a date like 2025-03-09: four digits, two digits, two digits, with hyphens", "best": ["\\d{4}-\\d\\d-\\d\\d"], "key": {"yes": ["2025-03-09", "1999-12-31"], "no": ["2025-3-9", "25-03-09", "2025/03/09", "2025-03-091"]}}
+{"text": "Accept: a word with at least one capital letter that is not its first letter (letters only)", "best": ["[A-Za-z]+[A-Z][A-Za-z]*"], "key": {"yes": ["gitHub", "NASA", "aB"], "no": ["Git", "git", "A", "gitHub2"]}}
+{"text": "Accept: a percentage from 0% to 100%, whole numbers, no leading zeros", "best": ["(100|[1-9]?\\d)%"], "key": {"yes": ["0%", "100%", "42%"], "no": ["101%", "042%", "5", "5.5%"]}}
+{"text": "Accept: a version like 1.2.3, optionally starting with v", "best": ["v?\\d+\\.\\d+\\.\\d+"], "key": {"yes": ["1.2.3", "v10.0.1"], "no": ["1.2", "vv1.2.3", "1.2.3.4", "1.2.x"]}}
+{"text": "Accept: a Python name: a letter or underscore, then letters, digits or underscores (ASCII)", "best": ["[A-Za-z_][A-Za-z0-9_]*"], "key": {"yes": ["_x1", "abc"], "no": ["1x", "a-b", "", "a b"]}}

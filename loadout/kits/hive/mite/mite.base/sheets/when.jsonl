@@ -1,0 +1,22 @@
+{"text": "Today is Saturday 2026-08-22.\nWhen: in 7 weeks", "best": ["2026-10-10"], "key": "2026-10-10"}
+{"text": "Today is Saturday 2025-03-22.\nWhen: Sunday of next week", "best": ["2025-03-30"], "key": "2025-03-30"}
+{"text": "Today is Tuesday 2027-06-01.\nWhen: the last day of next month", "best": ["2027-07-31"], "key": "2027-07-31"}
+{"text": "Today is Tuesday 2027-03-23.\nWhen: 10 days ago", "best": ["2027-03-13"], "key": "2027-03-13"}
+{"text": "Today is Saturday 2027-01-16.\nWhen: the first Friday of next month", "best": ["2027-02-05"], "key": "2027-02-05"}
+{"text": "Today is Saturday 2026-08-22.\nWhen: 3 working days from now (Monday to Friday, today not counted)", "best": ["2026-08-26"], "key": "2026-08-26"}
+{"text": "Today is Wednesday 2026-06-03.\nWhen: Thursday of last week", "best": ["2026-05-28"], "key": "2026-05-28"}
+{"text": "Today is Monday 2026-06-15.\nWhen: the day before the first of next month", "best": ["2026-06-30"], "key": "2026-06-30"}
+{"text": "Today is Friday 2027-02-26.\nWhen: in 6 weeks", "best": ["2027-04-09"], "key": "2027-04-09"}
+{"text": "Today is Thursday 2026-03-19.\nWhen: Tuesday of next week", "best": ["2026-03-24"], "key": "2026-03-24"}
+{"text": "Today is Wednesday 2026-08-12.\nWhen: the last day of next month", "best": ["2026-09-30"], "key": "2026-09-30"}
+{"text": "Today is Friday 2026-05-08.\nWhen: 35 days ago", "best": ["2026-04-03"], "key": "2026-04-03"}
+{"text": "Today is Thursday 2027-01-07.\nWhen: the first Friday of next month", "best": ["2027-02-05"], "key": "2027-02-05"}
+{"text": "Today is Friday 2025-05-30.\nWhen: 3 working days from now (Monday to Friday, today not counted)", "best": ["2025-06-04"], "key": "2025-06-04"}
+{"text": "Today is Saturday 2027-06-19.\nWhen: Thursday of last week", "best": ["2027-06-10"], "key": "2027-06-10"}
+{"text": "Today is Thursday 2026-09-03.\nWhen: the day before the first of next month", "best": ["2026-09-30"], "key": "2026-09-30"}
+{"text": "Today is Saturday 2025-11-22.\nWhen: in 6 weeks", "best": ["2026-01-03"], "key": "2026-01-03"}
+{"text": "Today is Monday 2027-06-07.\nWhen: Sunday of next week", "best": ["2027-06-20"], "key": "2027-06-20"}
+{"text": "Today is Sunday 2027-01-24.\nWhen: the last day of next month", "best": ["2027-02-28"], "key": "2027-02-28"}
+{"text": "Today is Friday 2027-05-07.\nWhen: 10 days ago", "best": ["2027-04-27"], "key": "2027-04-27"}
+{"text": "Today is Saturday 2025-02-08.\nWhen: the first Sunday of next month", "best": ["2025-03-02"], "key": "2025-03-02"}
+{"text": "Today is Wednesday 2026-05-13.\nWhen: 3 working days from now (Monday to Friday, today not counted)", "best": ["2026-05-18"], "key": "2026-05-18"}
