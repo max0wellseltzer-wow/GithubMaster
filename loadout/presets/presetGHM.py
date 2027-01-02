@@ -134,12 +134,17 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
     # the preset's env is in each installer's shell: limits() writes it to settings.local.json only after them, and an
     # installer that reads one (cache.handoff's GHM_HANDOFF_WAKE) saw it missing on a first apply
     shell = {**os.environ, **{key: str(value) for key, value in preset.get("env", {}).items() if key not in os.environ}}
-    with warmrun.Runner(settings_merge.unsigned(shell)) as run:   # kept-local copies: kept_copies() and keep_kept() around it
-        for folder, options in found:
-            # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
-            if run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options]):
-                raise SystemExit(f"STOPPED at {folder.relative_to(root).as_posix()}: fix what it says and apply again; nothing is installed twice.")
-            said.append(f"installed  {folder.relative_to(root).as_posix()}")
+    try:    # kept-local copies: kept_copies() and keep_kept() around it, put back on a STOPPED apply too
+        with warmrun.Runner(settings_merge.unsigned(shell)) as run:
+            for folder, options in found:
+                # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
+                if run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options]):
+                    raise SystemExit(f"STOPPED at {folder.relative_to(root).as_posix()}: fix what it says and apply again; nothing is installed twice.")
+                said.append(f"installed  {folder.relative_to(root).as_posix()}")
+    except BaseException:
+        for line in keep_kept(repo, held):      # an earlier installer's copy over one is not left: the ruling in it is kept
+            print(line)
+        raise
     said += keep_kept(repo, held)
     said += drop(preset.get("dropped", []), repo, root)
     sys.path.insert(0, str(G))
@@ -290,7 +295,7 @@ def keep_kept(repo: Path, held: dict) -> list[str]:
     hooks, said = Path(repo) / ".claude" / "hooks", []
     for name, data in held.items():
         if not (hooks / name).is_file() or (hooks / name).read_bytes() != data:
-            (hooks / name).write_bytes(data)
+            settings_merge.swap_in(hooks / name, data)     # whole, and never through a link at the copy's place
             said.append(f"kept       .claude/hooks/{name}: kept-local.txt keeps it, so the preset's copy was not written over it. "
                         f"`ghm upstream {Path(repo).as_posix()} --write` merges GithubMaster's copy in, ruling kept")
     return said
@@ -734,7 +739,21 @@ def selftest() -> int:
                                     "two": {"pieces": ["a.base"], "env": {"Y": "9", "Z": "3"}, "workflow": ["TWO"]},
                                     "gap": {"pieces": ["a.base", "nope.base"], "env": {"Q": "1"}, "workflow": ["GAP"]},
                                     "dup": {"pieces": ["c.base"], "env": {}, "workflow": ["DUP"]},
-                                    "keep": {"pieces": ["k.base"], "env": {}, "workflow": ["KEEP"]}}
+                                    "keep": {"pieces": ["k.base"], "env": {}, "workflow": ["KEEP"]},
+                                    "keepfail": {"pieces": ["k.base", "f.base"], "env": {}, "workflow": ["KEEPFAIL"]}}
+    (root / "kits" / "f" / "f.base").mkdir(parents=True)       # a piece whose installer fails after k.base wrote its copy
+    (root / "kits" / "f" / "f.base" / "install.py").write_text("raise SystemExit(1)\n", encoding="utf-8")
+    ws = tmp / "kept-stopped"
+    (ws / ".claude" / "hooks").mkdir(parents=True)
+    (ws / ".claude" / "hooks" / "k.py").write_text("mine\n", encoding="utf-8")
+    (ws / ".claude" / "hooks" / "kept-local.txt").write_text("k.py 0123456789ab owner-only line\n", encoding="utf-8")
+    try:
+        apply("keepfail", ws, root)
+        bad.append("an apply whose installer failed was not STOPPED")
+    except SystemExit:
+        pass
+    got = (ws / ".claude" / "hooks" / "k.py").read_text(encoding="utf-8")
+    bad += [f"a STOPPED apply left a kept-local copy written over: k.py is {got!r}"] * (got != "mine\n")
     for ruled in (True, False):                                   # kept-local.txt names it: put back and told; else written
         ws = tmp / f"kept-{ruled}"
         (ws / ".claude" / "hooks").mkdir(parents=True)

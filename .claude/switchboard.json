@@ -660,7 +660,7 @@
       "event": "PreToolUse",
       "matcher": "Bash|PowerShell|Monitor",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/checks/gate/gate.base/check_gate.py\" --guard",
-      "timeout": 1800,
+      "timeout": 120,
       "mode": "on",
       "cap": 0,
       "guard": true
