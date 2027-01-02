@@ -5,6 +5,27 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2027-01-02 (branch claude/busy-turing-isyxb6): spark-savers-max tuned, and tried on a second task
+
+Max: "test and improve and experiment with spark-savers-max". Tournament `workshop/bench/tournaments/done/2027-01-01_max-tune.txt`,
+sonnet, Linux cloud, 5 runs an arm. Variants are spark-savers-max with one change each (`loadout/presets/experiments/max/`).
+
+| sheet | arm | checks right | mean cost | vs spark-savers-max |
+|---|---|---|---|---|
+| long-cloud | spark-savers-max | 50/50 | $0.80 | 0 |
+| long-cloud | max-effort-low (CLAUDE_CODE_EFFORT_LEVEL=low) | 50/50 | $0.73 | -9% |
+| long-cloud | max-nogit (CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1) | 50/50 | $0.75 | -7% |
+| long-cloud | max-lean-reads (tool output caps halved) | 49/50 | $0.78 | -3% |
+| headroom | spark-savers-max | 30/30 | $0.69 | vs spark-long -23% |
+| headroom | spark-long | 30/30 | $0.90 | |
+
+- The win holds on a second kind of work: on headroom (six changes in a real repo) spark-savers-max is right as often as
+  spark-long and 23% cheaper (long-cloud: -32%).
+- max-effort-low and max-nogit each keep every check and cost less; each is one change, so they may stack (untested).
+- max-lean-reads lost a check and saved little: dropped. Halving what a read returns makes the model read again.
+- Open: effort low is the riskier change; it was tried on long-cloud only. compact-exam-hard (~$3.70 a run) is the sheet
+  that ranks memory across compactions and is still unbought for every spark-savers arm.
+
 ## Round 2027-01-01 (branch claude/busy-turing-isyxb6): spark-savers, long sessions made cheaper
 
 Max bought it ("Buy the bench run"). Tournament `workshop/bench/tournaments/done/2026-12-18_spark-savers.txt`: 8 arms x 5 runs,
