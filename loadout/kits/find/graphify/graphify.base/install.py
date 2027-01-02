@@ -16,6 +16,10 @@ servers from. It names a program that is started with every session, so sessions
 on it; only this installer (settings_merge.mcp_server) changes it. The program it names is graph_serve.py,
 copied beside the other hooks: it finds the python graphify was installed with on this PC, so the same .mcp.json
 works for any user, on Windows, Linux and in a cloud session (it named C:/Users/Max/... until 2026-11-24).
+No server is written where the workspace's recorded preset (.claude/preset.txt) holds graphify.nomcp (no_server):
+a stack applied again over that preset put it back at every session start. A preset that wants the server, applied
+over one that holds graphify.nomcp, writes preset.txt only after its pieces: apply it once more to get the server.
+A server and graph_serve.py already written back there are taken out again (graphify.nomcp's install).
 """
 
 import argparse
@@ -40,11 +44,33 @@ ARCHIVES = ["archived/", "archive/", "90-archive/"]
 WAIT = 300        # seconds the install waits for the first graph; a longer build goes on in the background
 
 
+def no_server(repo: Path) -> str:
+    """The preset the workspace records (.claude/preset.txt) when it holds graphify.nomcp, else ''. A stack applied
+    again over such a preset (`ghm fix` at a session start re-applies config/stack.txt) wrote the server back, and
+    every later session loaded graphify's 15 tools (2026-12-31: brain, maestro-companions, skill-maestro and
+    science-personas, all spark-long). A preset that holds graphify.nomcp has the last word on the server."""
+    record = Path(repo) / ".claude" / "preset.txt"
+    try:
+        name = record.read_text(encoding="utf-8").splitlines()[0].strip()
+        sys.path.insert(0, str(G / "presets"))
+        import presetGHM
+        pieces = presetGHM.presets().get(name, {}).get("pieces", [])
+    except (OSError, IndexError, ValueError, SystemExit, ImportError):
+        return ""
+    return name if any(str(piece).split()[:1] == ["graphify.nomcp"] or str(piece).split()[0].endswith("/graphify.nomcp")
+                       for piece in pieces if str(piece).split()) else ""
+
+
 def install(repo: Path, build: bool = True) -> None:
     repo = settings_merge.repo_folder(repo).resolve()
     (repo / ".claude" / "hooks").mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(HERE / "graph_serve.py", repo / ".claude" / "hooks" / "graph_serve.py")
-    settings_merge.mcp_server(repo, "graphify", SERVER)
+    held = no_server(repo)
+    if held:                           # and one written back before this fix is taken out again (graphify.nomcp's own)
+        gone = settings_merge.piece(HERE.parent / "graphify.nomcp" / "install.py").install(repo)
+        print(f"graphify.base: no MCP server{' (taken back out)' * gone}: this workspace's preset {held} holds graphify.nomcp")
+    else:
+        shutil.copyfile(HERE / "graph_serve.py", repo / ".claude" / "hooks" / "graph_serve.py")
+        settings_merge.mcp_server(repo, "graphify", SERVER)
     settings_merge.ignore(repo, ["graphify-out/"], "graphify.base: the graph is rebuilt, never committed")
     # .gitattributes: graphify's hook install writes it (its merge driver), at install or at a later session start
     settings_merge.allow_new(repo, [".mcp.json", ".graphifyignore", ".gitattributes"], "graphify.base")

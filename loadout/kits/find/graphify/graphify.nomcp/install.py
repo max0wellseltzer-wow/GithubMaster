@@ -55,6 +55,23 @@ def selftest() -> int:
     bad += ["the first run did not say it removed it, or the second said it did"] * (not first or again)
     bad += ["graph_serve.py is still there"] * (repo / ".claude/hooks/graph_serve.py").exists()
     bad += ["the graph hook went too"] * ("graph_fresh.py" not in hooks or not (repo / ".claude/hooks/graph_fresh.py").is_file())
+    # a stack applied again over a preset that holds this piece (`ghm fix` at a session start) must not bring the
+    # server back (2026-12-31, four workspaces); one whose preset does not hold it still gets the server
+    for name, want in (("spark-long", False), ("frugal", True)):
+        held = Path(tempfile.mkdtemp())
+        (held / ".claude").mkdir()
+        (held / ".claude" / "preset.txt").write_text(name + "\n", encoding="utf-8")
+        base.install(held, build=False)
+        mcp = held / ".mcp.json"
+        got = mcp.is_file() and NAME in json.loads(mcp.read_text(encoding="utf-8")).get("mcpServers", {})
+        bad += [f"graphify.base over preset {name}: server {'missing' if want else 'written back'}"] * (got != want)
+        bad += [f"graphify.base over preset {name}: graph_serve.py {'missing' if want else 'copied'}"] * (
+            (held / ".claude/hooks/graph_serve.py").is_file() != want)
+    # a server a stack already wrote back (before graphify.base knew) is taken out by the next apply over spark-long
+    (held / ".claude" / "preset.txt").write_text("spark-long\n", encoding="utf-8")
+    base.install(held, build=False)
+    bad += ["a server written back before the fix stayed"] * (NAME in json.loads((held / ".mcp.json").read_text(encoding="utf-8")).get("mcpServers", {}))
+    bad += ["graph_serve.py written back before the fix stayed"] * (held / ".claude/hooks/graph_serve.py").is_file()
     bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
