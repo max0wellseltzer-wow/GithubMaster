@@ -115,14 +115,16 @@ and the first draft's shelf and merge lines never arrived. Not known: whether th
 
 Fixed in the draft the same day, not in plain keel: `start.layers --with steps,shelf` shows the steps at every start and
 names the skills that are on the machine (2.4 KB of start text here, all 22 found). A container without the brain repo
-beside it lacks most of them and is told so. Leaving keel-harbor for keel does not remove the two hooks.
+beside it lacks most of them and is told so.
 
 ## Rolled out, 2027-01-01
 
 Max: "every new session and most old sessions must have the new default preset applied at your will". So a PC
 turns it on with `everywhereGHM.py on keel-harbor`. The default in the code, which the cloud follows, stays keel: checkupGHM
 faults a default no bench rows prove, and that rule is Max's (2026-12-18). Its saving is not known. What it costs over keel: about 2 KB of start text, and the web tools' definitions (about
-1,000 tokens a request) that keel leaves out. Undo: `everywhereGHM.py on`, tested there and back.
+1,000 tokens a request) that keel leaves out. Undo: `everywhereGHM.py on`. It takes
+out keel-harbor's hooks and style and puts keel's web block back. A web block in a repo's shared `.claude/settings.json`
+(brain has one) is the repo's own and stays. A PC on the default moves a keel-harbor folder back to keel, so switch on each PC.
 
 Added the same day, from PR 735's tournament (long-cloud-exam, sonnet, 5 runs a preset): `skills.skeleton`. With it
 spark-savers-core went from $1.06 to $0.80 and spark-savers from $1.18 to $0.87, each 50 of 50 right both ways. Whether

@@ -682,6 +682,8 @@ def selftest() -> int:
                 (turn / ".claude" / "preset.txt").read_text(encoding="utf-8").split()[:1] != [preset])
             bad += [f"there and back: {preset}: keel-harbor's own hooks or style are {'missing' if harbor else 'left'}"] * (
                 ("layers.py" in local) != harbor or ("Skeleton" in local) != harbor)
+            bad += [f"there and back: {preset}: web search is {'still denied' if harbor else 'not denied'}"] * (
+                ("WebSearch" in json.loads(local)["permissions"]["deny"]) == harbor)
             bad += [f"there and back: {preset}: keel's hook is not wired"] * ("keel.py" not in local)
         # strip_old alone, on wiring no apply recorded: judged by each script's text, not its name
         bare = tmp / "bare"
