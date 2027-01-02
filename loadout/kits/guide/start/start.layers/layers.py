@@ -1,6 +1,6 @@
 """Start layers: a few lines added to a session's start context, one SessionStart hook each.
 
-    python -S -B layers.py atlas|ledger|proof|recap     (as a hook: prints the layer for the session to read)
+    python -S -B layers.py atlas|ledger|proof|recap|finish|steps|shelf     (as a hook: prints the layer for the session to read)
     python -S -B layers.py --selftest
 
 atlas   the repo's files and their top-level defs (git ls-files *.py), at most 6,000 characters; a big repo gets
@@ -8,6 +8,11 @@ atlas   the repo's files and their top-level defs (git ls-files *.py), at most 6
 ledger  rulings, decisions and corrections go word for word to .claude/LEDGER.md; the file is shown at every start.
 proof   reproduce red before an edit, the same command green after.
 recap   git log -8 and git status at start.
+steps   the preset's own steps (.claude/preset.md), at every start. Without it, and without fractal.base, only the
+        session that installs a preset is shown them (found 2027-01-01 on keel).
+shelf   which of SHELF's skills are on this machine, and where: read from disk when one fits, so the Skill tool
+        and its listing can stay off. A skill that is not here is not named, only counted (a cloud container
+        without the brain repo beside it lacks most). Beside means beside the main checkout too, for a worktree.
 Measured 2026-12-17 (workshop/research/2026-12-17_start-layers): on lean-bone, atlas+ledger+proof held 9/9 on all
 3 runs of a three-session held-out exam (haiku) where lean-bone alone fell to 7/9 once, for 1.5k start tokens.
 """
@@ -67,14 +72,70 @@ def finish() -> str:
             "a handoff or a plan) before you stop, and run the tests after the last one. Stop early only where the owner said to.")
 
 
-LAYERS = {"atlas": atlas, "ledger": ledger, "proof": proof, "recap": recap, "finish": finish}
+def steps() -> str:
+    path = os.path.join(os.environ.get("CLAUDE_PROJECT_DIR") or ".", ".claude", "preset.md")
+    if not os.path.isfile(path):
+        return ""
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return fh.read()[:CAP].strip()
+
+
+SHELF = {"Work": ("systematic-debugging test-driven-development writing-plans code-review verification-before-completion "
+                  "webapp-testing frontend-design deep-research humanizer merge-queue already-done bet-first "
+                  "beginner-steps librarian").split(),
+         "Odd angles, when stuck or asked": ("steelman what-if-oracle dream-recombination chaos-sensitivity-check "
+                                             "attention-residue mycologist audiologist primordial-soup-other-side").split()}
+
+
+MISSING = "Most come with the brain repo, the rest with GithubMaster, checked out beside this one."
+
+
+def shelf_roots() -> list:
+    here = os.path.abspath(os.environ.get("CLAUDE_PROJECT_DIR") or ".")
+    roots = [os.path.join(here, ".claude", "skills"), os.path.join(here, "skill-library")]
+    try:
+        common = git("-C", here, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+    except OSError:                                    # no git on this machine: only the folders beside this one
+        common = ""
+    common = common if os.path.isabs(common) else ""   # a git older than --path-format echoes the flag
+    for repo in dict.fromkeys([here] + ([os.path.dirname(os.path.normpath(common))] if common else [])):
+        beside = os.path.dirname(repo)
+        roots += [os.path.join(beside, "brain", "skill-library"), os.path.join(beside, "GithubMaster", ".claude", "skills")]
+    roots.append(os.path.join(os.path.expanduser("~"), ".claude", "skills"))
+    return roots + (["C:/brain/skill-library", "C:/GithubMaster/.claude/skills"] if os.name == "nt" else [])
+
+
+def shelf(roots=None) -> str:
+    used, out, gone = [], [], 0
+    roots = shelf_roots() if roots is None else roots
+    for group, names in SHELF.items():
+        found = []
+        for name in names:
+            root = next((r for r in roots if os.path.isfile(os.path.join(r, name, "SKILL.md"))), None)
+            gone += root is None
+            if root:
+                if root not in used:
+                    used.append(root)
+                found.append(f"{name}[{chr(65 + used.index(root))}]")
+        if found:
+            out.append(f"{group}: " + ", ".join(found))
+    if not out:
+        return f"SHELF: none of its {gone} skills are on this machine. {MISSING}"
+    where = "; ".join(f"{chr(65 + i)} = {r.replace(os.sep, '/')}" for i, r in enumerate(used))
+    if gone:
+        out.append(f"{gone} more are not on this machine. {MISSING}")
+    return f"SHELF: when a skill fits the task, Read <folder>/<name>/SKILL.md and follow it. {where}\n" + "\n".join(out)
+
+
+LAYERS = {"atlas": atlas, "ledger": ledger, "proof": proof, "recap": recap, "finish": finish, "steps": steps,
+          "shelf": shelf}
 
 
 def selftest() -> int:
     import tempfile
     bad = []
     with tempfile.TemporaryDirectory() as tmp:
-        here = os.getcwd()
+        here, project = os.getcwd(), os.environ.pop("CLAUDE_PROJECT_DIR", None)
         os.chdir(tmp)
         try:
             subprocess.run(["git", "init", "-q"], check=True)
@@ -90,9 +151,48 @@ def selftest() -> int:
             bad += ["ledger does not show the file"] * ("R1: separator is ;" not in ledger())
             bad += ["proof is empty"] * ("red" not in proof())
             bad += ["finish is empty"] * ("open item" not in finish())
+            bad += ["steps speaks with no preset"] * (steps() != "")
+            with open(".claude/preset.md", "w", encoding="utf-8") as fh:
+                fh.write("PRESET x\nlast step\n")
+            bad += ["steps does not show the preset"] * (steps() != "PRESET x\nlast step")
+            bad += ["an empty shelf does not say so"] * ("none of its 22 skills" not in shelf(["none"]))
+            os.makedirs("lib/steelman")
+            with open("lib/steelman/SKILL.md", "w", encoding="utf-8") as fh:
+                fh.write("x")
+            bad += ["shelf does not name just the one that is here"] * (
+                "steelman[A]" not in shelf(["none", "lib"]) or "A = lib" not in shelf(["none", "lib"]) or "librarian" in shelf(["lib"]))
+            bad += ["shelf does not count what is missing"] * ("21 more are not" not in shelf(["lib"]))
+            os.makedirs("lib2/librarian")
+            with open("lib2/librarian/SKILL.md", "w", encoding="utf-8") as fh:
+                fh.write("x")
+            two = shelf(["lib2", "lib"])
+            bad += ["a second folder gets the wrong letter"] * ("librarian[A]" not in two or "steelman[B]" not in two or "B = lib" not in two)
+            os.makedirs("all/repo")
+            as_user = ["git", "-C", "all/repo", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath="]
+            subprocess.run(["git", "init", "-q", "all/repo"], check=True)
+            subprocess.run([*as_user, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+            subprocess.run([*as_user, "worktree", "add", "-q", "deep/er/tree"], check=True, capture_output=True)
+            os.environ["CLAUDE_PROJECT_DIR"] = os.path.abspath("all/repo/deep/er/tree")
+            near = {os.path.realpath(r) for r in shelf_roots()}
+            bad += ["a worktree misses the repos beside its main checkout"] * (
+                os.path.realpath("all/brain/skill-library") not in near)
+            bad += ["steps reads the folder it runs in, not the project"] * (steps() != "")
+            del os.environ["CLAUDE_PROJECT_DIR"]
+            real = git
+            try:
+                globals()["git"] = lambda *a: (_ for _ in ()).throw(FileNotFoundError("git"))
+                bad += ["no git: the shelf has no folders to look in"] * (not shelf_roots())
+            except OSError:
+                bad.append("no git on the machine stops the shelf")
+            finally:
+                globals()["git"] = real
+            bad += ["the shelf is not 22 skills"] * (len({n for g in SHELF.values() for n in g}) != 22)
             bad += ["recap misses the tree"] * ("uncommitted" not in recap() and "clean tree" not in recap())
         finally:
             os.chdir(here)
+            os.environ.pop("CLAUDE_PROJECT_DIR", None)
+            if project is not None:
+                os.environ["CLAUDE_PROJECT_DIR"] = project
     for item in bad:
         print("  " + item)
     print("START LAYERS FAILED" if bad else "START LAYERS OK")
