@@ -4180,6 +4180,7 @@
   ".claude/moments/__pycache__/",
   ".claude/sessions.sqlite",
   ".claude/state/",
+  "graphify-out-*/",
   "scratch/blob/",
   "scratch/cited.jsonl",
   "scratch/json/",

@@ -41,6 +41,9 @@ GRAPHIFY_PY = Path.home() / "AppData/Roaming/uv/tools/graphifyy/Scripts/python.e
 SERVER = {"command": "python", "args": ["-B", "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/graph_serve.py"]}
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/graph_fresh.py"'
 ARCHIVES = ["archived/", "archive/", "90-archive/"]
+# a kept copy of the graph (graphify-out-old/, 2027-01-02): 1,934 of 40,084 nodes were the old graph read as code,
+# it stood untracked at the root, and `git stash -u` hung walking it
+COPIES = ["graphify-out-*/"]
 WAIT = 300        # seconds the install waits for the first graph; a longer build goes on in the background
 
 
@@ -71,10 +74,10 @@ def install(repo: Path, build: bool = True) -> None:
     else:
         shutil.copyfile(HERE / "graph_serve.py", repo / ".claude" / "hooks" / "graph_serve.py")
         settings_merge.mcp_server(repo, "graphify", SERVER)
-    settings_merge.ignore(repo, ["graphify-out/"], "graphify.base: the graph is rebuilt, never committed")
+    settings_merge.ignore(repo, ["graphify-out/", *COPIES], "graphify.base: the graph is rebuilt, never committed")
     # .gitattributes: graphify's hook install writes it (its merge driver), at install or at a later session start
     settings_merge.allow_new(repo, [".mcp.json", ".graphifyignore", ".gitattributes"], "graphify.base")
-    settings_merge.append_lines(repo / ".graphifyignore", ARCHIVES, "# added by graphify.base: not in the graph", repo=repo)
+    settings_merge.append_lines(repo / ".graphifyignore", ARCHIVES + COPIES, "# added by graphify.base: not in the graph", repo=repo)
     dest = repo / ".claude" / "hooks" / "graph_fresh.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "graph_fresh.py", dest)
