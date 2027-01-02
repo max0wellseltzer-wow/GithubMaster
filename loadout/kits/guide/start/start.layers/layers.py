@@ -33,6 +33,8 @@ def atlas() -> str:
     files = [f for f in git("ls-files", "*.py").split() if "/tests/" not in "/" + f and not f.rsplit("/", 1)[-1].startswith("test")]
     out = []
     for f in files:
+        if os.path.exists(f) and os.path.samefile(f, __file__):    # this hook's own copy is setup, not the repo's code
+            continue
         try:
             with open(f, encoding="utf-8", errors="replace") as fh:
                 tree = ast.parse(fh.read())
@@ -167,7 +169,7 @@ def selftest() -> int:
             two = shelf(["lib2", "lib"])
             bad += ["a second folder gets the wrong letter"] * ("librarian[A]" not in two or "steelman[B]" not in two or "B = lib" not in two)
             os.makedirs("all/repo")
-            as_user = ["git", "-C", "all/repo", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath="]
+            as_user = ["git", "-C", "all/repo", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath="]
             subprocess.run(["git", "init", "-q", "all/repo"], check=True)
             subprocess.run([*as_user, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
             subprocess.run([*as_user, "worktree", "add", "-q", "deep/er/tree"], check=True, capture_output=True)
