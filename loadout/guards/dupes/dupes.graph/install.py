@@ -79,6 +79,18 @@ def selftest() -> int:
         else:
             raise AssertionError("a path that is no folder was not refused")
         assert not ghost.exists() and tree() == made
+        # a name graphify's graph holds: a function inside a function is no name of the file
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("guard_in_test", repo / ".claude" / "hooks" / "dupes_guard.py")
+        guard = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(guard)
+        (repo / "one.py").write_text("def outer_one():\n    def inner_one():\n        pass\n", encoding="utf-8")
+        (repo / "graphify-out").mkdir()
+        (repo / "graphify-out" / "graph.json").write_text(json.dumps({"nodes": [
+            {"label": f"{name}()", "file_type": "code", "source_file": "one.py"} for name in ("outer_one", "inner_one")]}), encoding="utf-8")
+        guard.ROOT = repo
+        found = guard.index()
+        assert "outer_one" in found and "inner_one" not in found, dict(found)
     print("selftest ok")
     return 0
 

@@ -3829,6 +3829,75 @@
    }
   },
   {
+   "piece": "maps.base",
+   "kind": "auto",
+   "moment": "a request names something in this repo or is clearly about it; a search finds nothing, or four in a row get nowhere; a new code file is written; a file or definition others use is about to change; a compaction in a session that was changing files",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    },
+    {
+     "event": "SessionStart"
+    },
+    {
+     "event": "PostToolUse",
+     "matcher": "Grep|Glob"
+    },
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash",
+     "when": {
+      "command": "\\b(grep|rg|find|fd)\\b"
+     }
+    },
+    {
+     "event": "PostToolUseFailure",
+     "matcher": "Bash",
+     "when": {
+      "command": "\\b(grep|rg|find|fd)\\b"
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Edit|MultiEdit|Write"
+    }
+   ],
+   "does": "hands over where a name is, who uses it, its tests, and the files that answer to the words, each once; refuses once a new file that copies a function of this repo, body and all; a session's start only brings the map up to date, without a word",
+   "timeout": 4,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Grep|Glob|Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/maps.py\" --hook \"$GHM/loadout\""
+     }
+    ],
+    "PostToolUseFailure": [
+     {
+      "matcher": "Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/maps.py\" --hook \"$GHM/loadout\""
+     }
+    ],
+    "PreToolUse": [
+     {
+      "matcher": "Edit|MultiEdit|Write",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/maps.py\" --hook \"$GHM/loadout\""
+     }
+    ],
+    "SessionStart": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/maps.py\" --hook \"$GHM/loadout\""
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/maps.py\" --hook \"$GHM/loadout\""
+     }
+    ]
+   }
+  },
+  {
    "piece": "watch.todos",
    "kind": "request",
    "moment": "the owner asks which TODO or FIXME marks the newest commits left in the code",
@@ -3983,6 +4052,7 @@
   ".claude/hooks/lift_tests.py": "kits/test/lift/lift.tests/lift_tests.py",
   ".claude/hooks/lift_todo.py": "kits/test/lift/lift.todo/lift_todo.py",
   ".claude/hooks/loop_cycle.py": "guards/loop/loop.cycle/loop_cycle.py",
+  ".claude/hooks/maps.py": "kits/find/maps/maps.base/maps.py",
   ".claude/hooks/mirror_agents.py": "kits/mirror/mirror/mirror.agents/mirror_agents.py",
   ".claude/hooks/moments.py": "kits/reflex/moments/moments.base/moments.py",
   ".claude/hooks/nap_links.py": "checks/nap/nap.links/nap_links.py",

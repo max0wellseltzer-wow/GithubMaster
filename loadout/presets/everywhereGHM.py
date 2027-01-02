@@ -12,6 +12,9 @@ exam (7, 9, 7 both) at less cost (GHM proof 0.53x bare against 0.61x), so it is 
 Max, 2026-12-18 ("yes", if it passes the default bar): keel is the preset now. Eight paired rounds of the three-session
 exam: keel 9,9,9,9,8,9,8,9 at $0.023 against bone-ledger 9,7,7,9,6,9,9,9 at $0.029
 (workshop/research/2026-12-18_keel/RESULTS.md); bone-ledger, bone-layers, soup-champion, frugal and sure-quality folders move.
+Max, 2027-01-01: "every new session and most old sessions must have the new default preset applied at your will":
+`on keel-harbor` puts that preset on a PC and moves its keel folders too; `on` with no name moves them back. keel stays
+the default here until keel-harbor is proven by bench rows (checkupGHM's rule; workshop/research/2027-01-01_one-preset/).
 
     python <GithubMaster>/loadout/presets/everywhereGHM.py on [<preset>] [--without <piece>]...
         puts one SessionStart hook in the user's own settings (~/.claude/settings.json): every session, in any folder
@@ -58,7 +61,9 @@ HERE = Path(__file__).resolve()
 # A preset that replaces another (Max, 2026-12-10: "yes replace", frugal for sure-quality): a folder that records the
 # old one is moved, not left alone. Its GithubMaster hooks and the old preset's settings come out of
 # .claude/settings.local.json first (a copy is kept beside it), because a local apply never overwrites what is there.
-REPLACES = {"keel": ("bone-ledger", "bone-layers", "soup-champion", "frugal", "sure-quality"),
+REPLACES = {"keel-harbor": ("keel", "bone-ledger", "bone-layers", "soup-champion", "frugal", "sure-quality"),
+            "keel": ("keel-harbor", "bone-ledger",     # keel-harbor: so that `on` with no name undoes it in every folder
+                     "bone-layers", "soup-champion", "frugal", "sure-quality"),
             "bone-ledger": ("bone-layers", "soup-champion", "frugal", "sure-quality"),
             "bone-layers": ("soup-champion", "frugal", "sure-quality"),
             "soup-champion": ("frugal", "sure-quality"), "spark-long": ("frugal", "sure-quality"),
@@ -77,7 +82,7 @@ SKIP = {
     "deck": {"marker": "deck/hookrun.py",
              "pieces": ["trim.pointer", "lift.changed", "lift.decider", "deep.check", "cache.handoff", "compact.base",
                         "compact.indra", "packet.state", "memory.fractal", "decide.log", "subagents.base",
-                        "keel.os"]},     # a second Stop block and a second start brief beside deck's own
+                        "keel.os", "start.layers"]},     # a second Stop block and a second start brief beside deck's own
 }
 
 # Kept in GithubMaster's own data folder, not in the folder applied to: there git would see them.
@@ -216,6 +221,18 @@ def made_of(preset: str) -> str:
     import presetGHM
     return hashlib.sha256(b"".join(page.read_bytes().replace(b"\r\n", b"\n") for page in (HERE.parents[1] / "core.seal", presetGHM.preset_path(preset))
                                    if page.is_file())).hexdigest()[:16]
+
+
+def fitted(preset: str, folder: Path) -> str:
+    """What `made` carries besides, where the preset fits plugins to the folder (plugins.lean --fit): it changes when a
+    package.json starts to name expo, or config/plugins-kept.txt gets a line, and the folder gets the preset again."""
+    import presetGHM
+    if not any(piece.split()[0] == "plugins.lean" and "--fit" in piece for piece in presetGHM.presets()[preset]["pieces"]):
+        return ""
+    sys.path.insert(0, str(HERE.parents[1]))
+    import settings_merge
+    lean = settings_merge.piece(settings_merge.find_piece("plugins.lean") / "install.py")
+    return "+" + hashlib.sha256(json.dumps(lean.fit(folder), sort_keys=True).encode()).hexdigest()[:8]
 
 
 def skipped(folder: Path) -> list[str]:
@@ -427,7 +444,7 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
                     for name in gaps if name in fresh]
             gaps = fresh
         unready = [piece for piece in wanted if any(piece in users for users in gaps.values())]
-        left, made = list(dict.fromkeys([*without, *unready])), made_of(preset)
+        left, made = list(dict.fromkeys([*without, *unready])), made_of(preset) + fitted(preset, folder)
         news = "; ".join(told)
         if named:                                       # already this preset: only what this hook left out may change
             try:
@@ -441,7 +458,7 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
             if before is None or (set(before) == set(left) and not stale and last.get("made") == made):
                 return f"everywhere: {news}" if news else ""
         with quiet(logfile):
-            for line in presetGHM.apply_local(preset, folder, without=tuple(p for p in left if p in pieces)):
+            for line in presetGHM.apply_local(preset, folder, without=tuple(p for p in left if p in pieces)) + presetGHM.settled(folder):
                 print(line)
         state.write_text(json.dumps({"folder": str(folder), "preset": preset, "left": left, "made": made}) + "\n", encoding="utf-8")
         return (f"everywhere: {preset} applied to {folder}" + (f"; left out: {', '.join(left)}" if left else "")
@@ -655,6 +672,19 @@ def selftest() -> int:
         bad += ["replace: a second run overwrote the owner's first copy"] * (not first or copy.read_bytes() != first)
         bad += ["replace: a sure-quality-only hook stayed"] * any(name in after for name in ("review_diff", "claims_tests", "decider"))
         bad += ["replace: no copy of the old settings"] * (not local_file.with_name("settings.local.before-sure-quality.json").is_file())
+        turn = tmp / "turn"                               # keel-harbor and its undo: there, and all the way back
+        subprocess.run(["git", "init", "-q", str(turn)], check=True)
+        for preset in ("keel", "keel-harbor", "keel"):
+            said = start(preset, [], turn, home, none)
+            local = (turn / ".claude" / "settings.local.json").read_text(encoding="utf-8")
+            harbor = preset == "keel-harbor"
+            bad += [f"there and back: {preset} not applied ({said})"] * (
+                (turn / ".claude" / "preset.txt").read_text(encoding="utf-8").split()[:1] != [preset])
+            bad += [f"there and back: {preset}: keel-harbor's own hooks or style are {'missing' if harbor else 'left'}"] * (
+                ("layers.py" in local) != harbor or ("Skeleton" in local) != harbor)
+            bad += [f"there and back: {preset}: web search is {'still denied' if harbor else 'not denied'}"] * (
+                ("WebSearch" in json.loads(local)["permissions"]["deny"]) == harbor)
+            bad += [f"there and back: {preset}: keel's hook is not wired"] * ("keel.py" not in local)
         # strip_old alone, on wiring no apply recorded: judged by each script's text, not its name
         bare = tmp / "bare"
         (bare / ".claude" / "hooks").mkdir(parents=True)

@@ -60,7 +60,8 @@ from pathlib import Path
 SCHEMA = "https://json.schemastore.org/claude-code-settings.json"
 CHECKS = "config/checks.txt"
 PROTECTED = "config/do-not-edit.txt"
-PYTHON_FLAGS = re.compile(r"^(?:sh \"\$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" )?python(\s+-[A-Za-z]+)*\s+")
+ASLEEP = '[ -z "$%s" ] || '                         # before a hook that acts only when a setting is on: the shell ends it, no python starts
+PYTHON_FLAGS = re.compile(r"^(?:\[ -z \"\$\w+\" \] \|\| )?(?:sh \"\$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" )?python(\s+-[A-Za-z]+)*\s+")
 WARM_HOOK = 'sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" '    # loadout/hookd: the hook runs in a warm server
 SCRIPT_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')      # "<any folder>/x.py" -> x.py
 # A hook's `timeout`, in seconds. Claude Code gives a command hook 600, and 30 on UserPromptSubmit
@@ -328,7 +329,10 @@ def find_piece(name: str, root: Path = LOADOUT) -> Path:
             return hits[0]
         if len(hits) > 1:
             raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
-    raise LookupError(f"{name}: no piece of that name under {root}")
+    card = root.parent / "lens.json"
+    whole = f" (a small GithubMaster, made for {', '.join(json.loads(card.read_text(encoding='utf-8'))['for'])}: this piece was left out of it. " \
+            f"The whole one: {json.loads(card.read_text(encoding='utf-8'))['source']})" if card.is_file() else ""
+    raise LookupError(f"{name}: no piece of that name under {root}{whole}")
 
 
 def piece(path: Path):
@@ -511,12 +515,13 @@ def rewire(repo: Path, line: str, hooks: dict) -> int:
     return gone + len(old)
 
 
-def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Path:
+def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "", unless: str = "") -> Path:
     """Install a kit built on kits/hookkit.py: copy its script and hookkit beside it, then wire `hooks`
-    ({event: matcher or ""}) to run the script. Returns the copied script."""
+    ({event: matcher or ""}) to run the script. Returns the copied script. `unless`: a variable the script does nothing
+    without on these events; while it is empty the shell that runs every hook line ends there, and python never starts."""
     copied = place(piece, repo, script)
     place(LOADOUT / "kits", repo, "hookkit.py")
-    line = f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"' + (f" {args}" if args else "")
+    line = (ASLEEP % unless if unless else "") + f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"' + (f" {args}" if args else "")
     rewire(Path(repo).resolve(), line, hooks)
     merge(Path(repo).resolve(), {name: [{**({"matcher": match} if match else {}),
                                         "hooks": [{"type": "command", "command": line}]}]

@@ -69,7 +69,7 @@ PIECE = {
     "logs.append": [9],           # a gate line: a listed file never loses a line it had at HEAD
     "rebuild.island": [9],        # check: new code joined to the code already there
     "rebuild.judge": [9],         # a reviewer, before a pull request merges: does it redo an existing job, could it be simpler
-    "review.diff": [9],           # Stop hook: 20+ lines since the last review, a fresh helper reviews the diff
+    "review.diff": [9],           # Stop hook: 80+ lines since the last review, a fresh helper reviews the diff
     "sweep.hookfiles": [],        # hook files under .claude/ kept out of git status; housekeeping, not a slot
     "sweep.project": [9],         # check: no new file outside the layout, at the end
     "sweep.pycache": [],          # __pycache__ removed after Python runs; housekeeping, not a slot

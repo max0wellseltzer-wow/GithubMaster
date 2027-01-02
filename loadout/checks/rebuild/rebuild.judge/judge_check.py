@@ -51,7 +51,7 @@ sys.path[1:1] = [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:
 import hookkit as kit  # noqa: E402
 
 MODEL = os.environ.get("GHM_JUDGE_MODEL", "sonnet")   # the cheapest that matched plain Claude in the exam
-MIN_LINES = 20        # fewer unread lines are not worth a call yet (review.diff draws the line there too)
+MIN_LINES = 20        # fewer unread lines are not worth a call yet (review.diff asks from 80)
 DIFF_CHARS = 60000    # of the change in one call
 CALLS = 3             # a review; what is left after them is said, not read
 MAP_CHARS = 6000      # the existing-files list, cut here
