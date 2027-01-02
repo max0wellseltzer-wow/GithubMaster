@@ -35,6 +35,7 @@ A line (baton/lines.txt):
 
     line NAME: what it is for
       visits N                                               no step runs more often than this (default 5)
+      machine                                                it is about the machine, not a branch (ghm press --on)
       STATE = run STATION [args] -> clear done, found ok     code does it; {*} is what `start` was given; `*` is any answer
       STATE = mind SKILL a|b -> a next, b done               a session does it, with that GHM skill
       STATE = ask 7d "question" -> yes next, no dropped      only the owner's word: yes, no or redo; silence drops it
@@ -213,6 +214,8 @@ def lines(path: Path = LINES) -> dict:
             moves = [one.split(" ") for one in arrows.split(", ")]
             if re.match(r"^visits \d+$", text):
                 line["visits"] = int(text.split()[1])
+            elif text == "machine":
+                line["machine"] = True
             elif not eq or verb not in ("run", "mind", "ask", "wait") or not args or any(len(m) != 2 for m in moves):
                 line["bad"].append(f"{name}: cannot read `{text}`")
             else:
@@ -577,10 +580,14 @@ def held_note(ws: str) -> str:
                          capture_output=True, text=True)
     rows = [row for tip in ran.stdout.split() for row in rows_at(ws, tip).values() if row["state"] == "waits"]
     yours = [row for row in rows if row["baton"]["next"] == "you"]
-    ripe = [row for row in rows if row not in yours and time.time() >= row["due"]]
+    here = "cloud" if os.environ.get("CLAUDE_CODE_REMOTE") == "true" else "pc"
+    sent = [row for row in rows if row["baton"].get("on") in (here, "any")]           # ghm press NAME --on <this machine>
+    ripe = [row for row in rows if row not in yours and not row["baton"].get("on") and time.time() >= row["due"]]
     say = [f"{len(yours)} wait{'s' * (len(yours) == 1)} for the owner's yes or no ({yours[0]['baton']['say'][:80]})"] if yours else []
     say += [f"{len(ripe)} can go on"] if ripe else []
-    return f"baton: of the jobs git holds, {' and '.join(say)}: ghm baton waiting" if say else ""
+    told = [f"baton: of the jobs git holds, {' and '.join(say)}: ghm baton waiting"] if say else []
+    told += [f"press: {len(sent)} pressed for this machine ({sent[0]['baton']['line']}): ghm press inbox"] if sent else []
+    return "; ".join(told)
 
 
 def take_job(ws: str, every: dict, job: str, words: list, here: bool, again: bool) -> dict:

@@ -238,3 +238,36 @@ ci: load batonGHM.py ci {repo} --ws {ws}
   exit 3 unsure
   say /^CI /
   count /(\d+) red/
+
+loose: load pressGHM.py ship loose {ws}
+  exit 1 found
+  say /^LOOSE:/
+  count /^LOOSE: (\d+)/
+
+ship-sync: load pressGHM.py ship sync {ws}
+  exit 2 found
+  say /^(ship:|SHIP)/
+
+ship-gate: load pressGHM.py ship gate {ws}
+  exit 2 found
+  say /^(ship:|SHIP)/
+
+ship-push: load pressGHM.py ship push {ws}
+  exit 2 found
+  say /^(ship:|SHIP)/
+
+ship-pr: load pressGHM.py ship pr {ws}
+  exit 2 found
+  say /^(ship:|SHIP)/
+
+button: ghm chain run {1} {ws}
+  exit 1 found
+
+# `latest` also exits 1 for a fault of the workspace; this asks only whether GHM itself is the newest
+newest: ghm latest {ws}
+  exit 1 found
+  clear /^GHM OK/
+  say /^GHM (OK|CHECK)/
+
+maps: bench benchGHM.py --map
+  writes

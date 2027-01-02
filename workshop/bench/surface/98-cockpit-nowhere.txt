@@ -1,0 +1,3 @@
+# command: ghm cockpit {new}/nowhere
+REFUSED: no folder {new}/nowhere
+[exit 1]

@@ -27,6 +27,7 @@ Everything else stays in the brain repo (`skill-library/`, ~2,580 skills) and is
 | finish-everything | checking every ask is done before the last reply | brain |
 | open-steps-sweep | listing what is left, from the transcript | brain |
 | bet-first | a fix: the bet written before the edit, settled after (evolveGHM's loop anywhere). Typed only: /bet-first | this repo |
+| press | one button for a whole GHM process (ship, sweep, piece, pulls, current, ...), here or on the other machine: `/press NAME`, `/press inbox` | loadout/skills (skillsGHM.py install) |
 | works | a job worth a proof (a bug fixed for good, every ask shown done, a branch made ready, a handoff that holds, ...): picks one of the 21 workflows from plain words and starts it. Also `works: <words>` | this repo |
 | works-rare | the six rarer ones: an answer past the obvious, a file rebuilt from words, a check from history, rules held by code, a borrowed skill, a flow for fab0 | this repo |
 | leave-ready | Max is leaving a long run: get every approval now, plan the waits. Typed: /leave-ready | this repo |

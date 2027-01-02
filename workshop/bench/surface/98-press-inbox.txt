@@ -1,0 +1,3 @@
+# command: ghm press inbox --look --ws {ws}
+INBOX: 0 presses for this machine (pc)
+[exit 0]

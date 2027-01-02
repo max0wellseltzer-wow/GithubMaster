@@ -1,0 +1,26 @@
+# command: ghm cockpit lenses
+Collision            Who else is writing this file right now, and what would our two versions become together?
+                     read the other branch's diff first
+Negative space       What is missing from this change that its own history says belongs?
+                     for each ghost, change it or say why it is not needed
+Scar tissue          Why was this file mended so often, and is this the same wound again?
+                     git log on the file, read the mends before the code
+Blast door           If this is wrong, what else stops working, and can it be split so that less does?
+                     cut the change in two, prove each
+Inversion            How would I make this fail on purpose? Is that path open now?
+                     write the failing case first
+Premortem            It is tomorrow and this was reverted. What did the revert say?
+                     write that one line, then make it false
+Chesterton's fence   This stood untouched a long time. What was it holding up?
+                     find the commit that put it there before taking it out
+Fresh eyes           If I had only this screen, what would I think this repo is for? Is that right?
+                     read the front page, then one file, then ask
+Occam                Things move fast here. What is the smallest change that still does the job?
+                     delete a part of the plan and see if it holds
+Falsifier            Which single command would prove my idea wrong? Have I run it?
+                     run that one first
+Exaptation           What is already here that was made for something else and does this job?
+                     search for the verb, not the noun
+Steelman             What is the best case for leaving it exactly as it is?
+                     say it, then answer it or stop
+[exit 0]

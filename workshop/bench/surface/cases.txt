@@ -130,3 +130,7 @@
 97-lens-make      | lens make {new}/small nosuch
 96-baton-waiting | baton waiting --ws {ws}
 97-compare-fresh | compare {ws} --fresh
+98-press-inbox     | press inbox --look --ws {ws}
+99-press-unknown   | press nosuch-button --ws {ws}
+98-cockpit-nowhere | cockpit {new}/nowhere
+99-cockpit-lenses | cockpit lenses
