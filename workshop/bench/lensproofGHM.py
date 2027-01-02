@@ -36,9 +36,11 @@ MOVING = (re.compile(r"\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d)?(\.\d+)?(Z|[+-]\d\d:?
           re.compile(r"\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b"))    # a commit's name: the settings it holds name GithubMaster's folder
 
 
-def plain(text: str, repo: Path, root: Path) -> str:
-    """The text with the two folders named the same in both runs, and the clock taken out."""
-    forms = {form: word for given, word in ((root, "<ghm>"), (repo.parent, "<tmp>")) for path in (given, given.resolve())
+def plain(text: str, repo: Path, root: Path, was: Path | None = None) -> str:
+    """The text with the two folders named the same in both runs, and the clock taken out. `was`: the folder a copy was
+    made from, whose paths the copy's files still hold (recall.ledger writes absolute paths, 2027-01-02)."""
+    pairs = ((root, "<ghm>"), (repo.parent, "<tmp>")) + (((was.parent, "<tmp>"),) if was else ())
+    forms = {form: word for given, word in pairs for path in (given, given.resolve())
              for form in (str(path), path.as_posix(), json.dumps(str(path))[1:-1])}
     for form in sorted(forms, key=len, reverse=True):          # a folder inside another first
         text = text.replace(form, forms[form])
@@ -47,12 +49,12 @@ def plain(text: str, repo: Path, root: Path) -> str:
     return text
 
 
-def tree(repo: Path, root: Path) -> dict:
+def tree(repo: Path, root: Path, was: Path | None = None) -> dict:
     out = {}
     for path in sorted(repo.rglob("*")):
         rel = path.relative_to(repo).as_posix()
         if path.is_file() and not rel.startswith((".git/", "graphify-out/")) and "__pycache__" not in rel:      # graphify-out: a map drawn in the background, at its own pace
-            out[rel] = plain(path.read_bytes().decode("utf-8", "replace"), repo, root)
+            out[rel] = plain(path.read_bytes().decode("utf-8", "replace"), repo, root, was)
     return out
 
 
@@ -150,7 +152,7 @@ def hurt(whole: Path, small: Path, one_repo: Path, other_repo: Path, tmp: Path) 
                                       errors="replace", input=json.dumps({"hook_event_name": "SessionStart", "source": "startup", "session_id": "x", "cwd": str(copy)}),
                                       env={**{k: v for k, v in diet.os.environ.items() if not k.startswith("CLAUDE")}, **home}, timeout=300)
                 said.append((tool, done.returncode, plain(done.stdout, copy, root), plain(done.stderr, copy, root)))
-            ends.append((said, tree(copy, root)))
+            ends.append((said, tree(copy, root, repo)))
         if ends[0][0] != ends[1][0]:
             return f"{what}: from the lens {str(ends[1][0])[:300]}, from the whole {str(ends[0][0])[:300]}"
         found = apart(ends[0][1], ends[1][1])

@@ -15,6 +15,10 @@ exam: keel 9,9,9,9,8,9,8,9 at $0.023 against bone-ledger 9,7,7,9,6,9,9,9 at $0.0
 Max, 2027-01-01: "every new session and most old sessions must have the new default preset applied at your will":
 `on keel-harbor` puts that preset on a PC and moves its keel folders too; `on` with no name moves them back. keel stays
 the default here until keel-harbor is proven by bench rows (checkupGHM's rule; workshop/research/2027-01-01_one-preset/).
+Max, 2027-01-02 ("make it default now pls"): max-nogit-low is the preset now (spark-savers-max with git instructions out
+and effort low). Sonnet, 5 runs an arm, every check right: long-cloud $0.70 a run against spark-long $1.18 and keel's one
+run 0/10 at $1.42; headroom $0.53 against spark-long $0.90 (workshop/bench/PROOF.md, rounds 2027-01-01 to 2027-01-02b;
+soupGHM proven: 0.42x bare). Not yet run on keel's three-session exam. keel, keel-harbor and older defaults' folders move.
 
     python <GithubMaster>/loadout/presets/everywhereGHM.py on [<preset>] [--without <piece>]...
         puts one SessionStart hook in the user's own settings (~/.claude/settings.json): every session, in any folder
@@ -61,7 +65,8 @@ HERE = Path(__file__).resolve()
 # A preset that replaces another (Max, 2026-12-10: "yes replace", frugal for sure-quality): a folder that records the
 # old one is moved, not left alone. Its GithubMaster hooks and the old preset's settings come out of
 # .claude/settings.local.json first (a copy is kept beside it), because a local apply never overwrites what is there.
-REPLACES = {"keel-harbor": ("keel", "bone-ledger", "bone-layers", "soup-champion", "frugal", "sure-quality"),
+REPLACES = {"max-nogit-low": ("keel-harbor", "keel", "bone-ledger", "bone-layers", "soup-champion", "frugal", "sure-quality"),
+            "keel-harbor": ("keel", "bone-ledger", "bone-layers", "soup-champion", "frugal", "sure-quality"),
             "keel": ("keel-harbor", "bone-ledger",     # keel-harbor: so that `on` with no name undoes it in every folder
                      "bone-layers", "soup-champion", "frugal", "sure-quality"),
             "bone-ledger": ("bone-layers", "soup-champion", "frugal", "sure-quality"),
@@ -71,7 +76,7 @@ REPLACES = {"keel-harbor": ("keel", "bone-ledger", "bone-layers", "soup-champion
 # The default follows GithubMaster, not the day `on` ran: `on` with no name writes `--start default`, read here at every
 # start. A hook written before (`--start frugal`, `--start sure-quality`) names an old default, so it moves to this one
 # too; a preset chosen by name with `on <name>` is written with `--keep` and stays. Max, 2026-12-12: "every session".
-DEFAULT = "keel"
+DEFAULT = "max-nogit-low"
 TAG = "everywhereGHM.py"                  # how `off` and `status` know the hook: the script's own name in its command
 # The one place a kind of folder leaves pieces out (undo: delete its entry). Max, 2026-12-07: in deck "don't ruin
 # anything about deck only add stuff that increases decks quality"; Q11, 2026-12-09. A read of both hook sets found
