@@ -9,6 +9,7 @@ Claude the few lines that fit, at the moment they fit. Code makes the maps again
 | `WAKES.tsv` | when each piece wakes and what it touches, read from a real install of it in a throwaway folder | the same; never committed |
 | `ATLAS.html` | the pieces and how they join, as a page for a person | the same; committed |
 | `IDEAS.md` | 33 ideas behind GHM in plain words, each with the files that hold it (from the Gamify study map) | by hand; `mapGHM.py` faults a path that is gone |
+| `BEST.md` | the best seven or more of each domain, what put each there, and how well its own test holds it | by hand; `mapGHM.py` faults a path that is gone |
 | `LEVERS.tsv`, `FACTORS.md` | every Claude Code setting that moves cost, and what GHM does with it | `factorsGHM.py` |
 | `ASKED.md` | what was asked for, and which pieces answer it | by hand |
 | `DEEPER.md` | the long README sections (doctor, clinic, proof, walls, sessions) | by hand |

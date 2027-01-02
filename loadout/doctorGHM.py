@@ -103,6 +103,7 @@ BY_HAND = {"fractal_rules.py",      # copied to be run by a person (`fractal_rul
            "sleep_cards.py",     # sleep.cards: prints when asked, no night job since 2026-12-23
            "triage.py", "blindspot.py", "helpcost.py", "ledger_run.py",     # lift.triage, recall.blindspot, route.helpcost, ledger.run
            "guide_whyline.py",     # guide.whyline: a tool run on demand
+           "hive.py",              # bee.base: a bot runs when it is called; only --cue wires it, so a plain `hive` was called not run
            "fractal_helper.py", "fractal_vault.py"}  # fractal.herdr, fractal.obsidian: "No hook", by their docstrings
 ELSEWHERE = {"moments.py": ".claude/moments", "wake.py": ".claude/moments",     # copied by its installer outside .claude/hooks/
              "first_bad.py": ".claude/skills/first-bad",
@@ -112,6 +113,7 @@ ELSEWHERE = {"moments.py": ".claude/moments", "wake.py": ".claude/moments",     
 STAYS = {"bench_pick.py",     # GithubMaster's own bench beside a piece: its installer copies it nowhere
          "lean_p.py", "dupes_hooks.py",   # nor one it runs from GithubMaster's own folder
          "state.py",                      # nor one its installer adds only where the repo has background gates
+         "hive_exam.py", "hive_breed.py",  # nor two it brings only when asked (--lab): a fresh `hive` was NOT ALIVE (2027-01-02)
          "test_conflict_markers.py", "test_autobuild.py",      # nor a piece's own test cases
          "mainpush_githook.py", "secrets_githook.py"}     # copied into the git folder (settings_merge.git_hook). These were
 # called missing in every workspace with the stack `safe`, right after it was applied (2026-12-26)
@@ -234,6 +236,8 @@ def remedy(fault: str, repo: Path | None = None) -> tuple[bool, str]:
         return False, "pick a cloud environment that runs the setup (the line says where); for this one session: python3 -B {ws}/loadout/cloudGHM.py {ws}/.."
     if kind == "tool" and "code graph is missing" in fault:
         return False, "graphify update {ws} --force"          # what graph_fresh.py runs at a session start
+    if kind == "tool" and "not in this folder" in fault:
+        return False, f"write {re.search(r'waits for (.+?), which', fault)[1]} there, then: ghm apply {{ws}}"
     if kind == "tool" and "not installed" not in fault and "RTK is off" not in fault:
         return False, BY_EYE          # a graph behind, a git hook gone: no program to install
     if kind == "off" and "ghm context on " in fault:
@@ -521,7 +525,15 @@ def meant(source: Path) -> dict:
                 if isinstance(call, ast.Call) and getattr(call.func, "attr", "") == "kit" and len(call.args) > 3}
         kits |= {id(names[call.args[3].id]): kits[id(call.args[3])] for call in nodes if isinstance(call, ast.Call) and len(call.args) > 3
                  and id(call.args[3]) in kits and isinstance(call.args[3], ast.Name) and call.args[3].id in names}
+        # an installer that wires two files has a dict for each: read together, edit_near.py was told it is deaf where only
+        # edit_late.py listens, and every fresh `quality` and `foolproof` was NOT ALIVE (2027-01-02)
+        wires = [(names.get(call.args[3].id) if isinstance(call.args[3], ast.Name) else call.args[3], call.args[2].value) for call in nodes
+                 if isinstance(call, ast.Call) and getattr(call.func, "attr", "") == "kit" and len(call.args) > 3
+                 and isinstance(call.args[2], ast.Constant)]
+        others = {id(row) for row, file in wires if file != source.name} - {id(row) for row, file in wires if file == source.name}
         for node in nodes:
+            if id(node) in others:
+                continue
             rows = list(zip(node.keys, node.values)) if isinstance(node, ast.Dict) else []
             if isinstance(node, ast.DictComp) and isinstance(node.generators[0].iter, ast.Tuple):      # {event: ... for event in ("Stop", ...)}
                 rows = [(key, node.value) for key in node.generators[0].iter.elts]
@@ -629,6 +641,15 @@ def recorded(repo: Path) -> set:
     return {piece.split()[0].rsplit("/", 1)[-1] for piece in named}
 
 
+def board_events(repo: Path) -> list[str]:
+    """The events the switchboard's manifest holds a slot for: those its dispatcher must be wired at."""
+    try:
+        slots = json.loads(file_text(Path(repo) / ".claude" / "switchboard.json") or "{}").get("slots") or []
+    except (ValueError, AttributeError):
+        return []
+    return list(dict.fromkeys(slot["event"] for slot in slots if isinstance(slot, dict) and isinstance(slot.get("event"), str)))
+
+
 def half_wired(repo: Path, wired: str) -> list[str]:
     """Hooks not run at every event their installer wires: with the autosave's and the state packet's start entries taken
     out of the settings a workspace was ALIVE, since each file still ran at Stop (2026-12-24), and so it was with the
@@ -649,6 +670,8 @@ def half_wired(repo: Path, wired: str) -> list[str]:
             continue
         judged = BLOCKS if runs and (gate or source.is_relative_to(G / "guards")) else ()         # disarmed() has these
         gone = [event for event, (*_, sure) in meant(source).items() if sure and event not in runs and event not in judged]
+        if path.name == "switchboard.py":      # it is wired where it has slots, not at every event it can serve
+            gone = [event for event in board_events(repo) if event not in runs]
         # each check brings the gate itself, and gate.still runs it in its own hook
         if gone and ("still_gate.py" not in wired if gate else source.parent.name in recorded(repo)):
             out.append(f"not run     {path.name} is not run at {', '.join(gone)}, where its installer wires it{wired_by(source)}")
@@ -844,7 +867,13 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     if hooks.is_dir() and not (hooks / KIT).is_file():
         users = [path.name for path in sorted(hooks.glob("*.py")) if re.search(r"^\s*(?:import|from) hookkit\b", path.read_text(encoding="utf-8", errors="replace"), re.M)]
         out += [f"missing     {KIT} (kits, imported by {len(users)} of the hooks here, and none of them works without it)"] if users else []
-    for piece, _, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
+    for piece, arguments, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
+        # one that waits for a program or a file is told as that: `ghm apply` cannot put it back (stack deck, 2027-01-02)
+        waits = [*ready.missing([piece]), *apply.files_lacking(repo, arguments)]
+        if waits and not any((hooks / path.name).is_file() for path in (G / piece).glob("*.py")):
+            what = "installed" if waits[0] in ready.PROGRAMS else "in this folder"
+            out.append(f"tool        {piece.rsplit('/', 1)[-1]} waits for {waits[0]}, which is not {what} ({source})")
+            continue
         # the doctor ships no file, so its hook was never looked for: with every start hook gone a workspace was ALIVE (2026-12-24)
         out += [f"missing     the start hook that runs this doctor ({piece}, {source})"] * (piece.endswith("/doctor.base") and "doctorGHM.py" not in runs)
         out += [f"missing     {path.name} ({piece}, {source})" for path in sorted((G / piece).glob("*.py"))
@@ -1706,6 +1735,8 @@ def lost_duels(top: Path) -> list[tuple]:
 def selftest_more(tmp: Path) -> list[tuple]:
     """The cases of 2026-12-31: an old cloud setup, the checkouts below a session folder, a retired hook, a guard the
     record does not install, a copy that is only behind, and the checkup kept between starts."""
+    import contextlib
+    import io
     cases = []
     aged = tmp / "aged"
     aged.mkdir()
@@ -1720,6 +1751,28 @@ def selftest_more(tmp: Path) -> list[tuple]:
               ("nor one fewer commits behind than the limit", setup_age(aged, got, aged / ".git", now=1000.0 + 3 * 86400, old=(86400, 5)) == [])]
     (aged / ".git" / "cloudGHM.catchup").write_text("x", encoding="utf-8")
     cases += [("nor one catch_up() is running again", setup_age(aged, got, aged / ".git", now=(aged / ".git" / "cloudGHM.catchup").stat().st_mtime + 60, old=(86400, 1)) == [])]
+    # five stacks were NOT ALIVE in a folder they had just been put in (2027-01-02): each told as the doctor read it
+    near = G / "guards" / "edit" / "edit.near"
+    cases += [("an installer's two files are each read by their own events", (sorted(meant(near / "edit_near.py")), sorted(meant(near / "edit_late.py")))
+               == (["PreToolUse"], ["PostToolBatch"]))]
+    for stack, pieces in (("hive", ("bee.base",)), ("switches", ("switchboard.base", "edit.near"))):
+        new = tmp / f"new-{stack}"
+        (new / ".git").mkdir(parents=True)
+        (new / "config").mkdir()
+        (new / "config" / "stack.txt").write_text(stack + "\n", encoding="utf-8")
+        for piece in (*pieces, *pieces[:1]):            # the board again, last: it takes in what was wired after it
+            with contextlib.redirect_stdout(io.StringIO()):
+                apply.settings_merge.piece(apply.settings_merge.find_piece(piece) / "install.py").install(new)
+        names = ("hive.py", "hive_exam.py", "hive_breed.py", "switchboard.py is not run")
+        cases += [(f"a fresh stack {stack} is told no fault of its own", not [f for f in faults(new) if any(name in f for name in names)])]
+    board = json.loads((new / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    del board["hooks"]["PreToolUse"]
+    (new / ".claude" / "settings.json").write_text(json.dumps(board), encoding="utf-8")
+    cases += [("a switchboard not wired where it holds a slot is told", any("switchboard.py is not run at PreToolUse" in f for f in faults(new)))]
+    (new / "config" / "stack.txt").write_text("keepers\n", encoding="utf-8")
+    waits = [f for f in faults(new) if "recall.situate" in f or "situate.py" in f]
+    cases += [("a piece that waits for a file is told as that, with what to write", len(waits) == 1 and waits[0].startswith("tool ")
+               and "waits for README.md" in waits[0] and remedy(waits[0], new)[1].startswith("write README.md there"))]
     top = tmp / "sessionfolder"
     for name, record in (("ws", ".claude/preset.txt"), ("own", ""), ("stacked", "config/stack.txt")):
         (top / name / ".git").mkdir(parents=True)

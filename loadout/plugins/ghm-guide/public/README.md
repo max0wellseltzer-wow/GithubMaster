@@ -25,7 +25,7 @@ Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows 
 | guide.terms | at each prompt | Words the README defines in its `/ Word / Means /` tables are explained when a prompt uses them |
 | watch.mood | at each prompt | When the owner sounds frustrated or repeats a prompt, the session is told to stop, restate and change approach |
 | goal.line | at each prompt, at start, before a compaction | Give each session one goal, said once when it is set and again after a compaction, never on every prompt |
-| timebox.minutes | at each prompt | `timebox: <minutes>` limits a session's time; after it, every prompt says to wrap up |
+| timebox.minutes | at each prompt, after a tool | `timebox: <minutes>` limits a session's time; after it, Claude is told to wrap up |
 | breath.commit | at stop | After 8 turns with uncommitted changes and no commit, the session is told to commit a savepoint |
 | budget.window | at each prompt | Tell a session, once, when this PC's five-hour usage window is near its own largest, and when it resets |
 | budget.price | at each prompt | A price tag on a task before it starts: what like tasks cost this repo's sessions before, when that was a lot |

@@ -561,7 +561,7 @@ inline bool unencodable(const std::string& path) {          // os.fsencode raise
 }
 
 #ifdef _WIN32
-inline fs::path long_names(const fs::path& p) {              // C:\Users\RUNNER~1 is C:\Users\runneradmin, as Python and git
+inline fs::path long_names(const fs::path& p) {              // a short name (RUNNER~1) is the long one (runneradmin), as Python and git
     std::wstring full(32768, L'\0');                          // say it; the part that does not exist yet stays as written
     for (fs::path is = p, rest;; rest = rest.empty() ? is.filename() : is.filename() / rest, is = is.parent_path()) {
         unsigned long n = GetLongPathNameW(is.c_str(), full.data(), 32768);

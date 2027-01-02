@@ -212,6 +212,11 @@ def selftest() -> int:
     bad += ["a hook GithubMaster installs is named missing"] * bool(LOADOUT and problems(_md(top, "`python .claude/hooks/docs_commands.py`"), top))
     bad += ["a hook nothing ships is not named"] * (not problems(_md(top, "`python .claude/hooks/no_such_hook.py`"), top))
     bad += ["an eval fixture is checked"] * bool(problems(_md(top / "evals" / "case" / "files", "`python gone/x.py`"), top))
+    bad += ["a path of one PC is judged"] * bool(problems(_md(top, "`python C:/x/y.py` `python ~/a/b.py` `python /opt/a/b.py`"), top))
+    wrong = problems(_md(top, "one\n\n```\npython \"tools/run.py\"\npython 'tools/lost.py'\n```\n`python tools/inline.py`\n"), top)
+    bad += [f"a quoted path, or the line it is on, is misread: {wrong}"] * ([w.split("`")[:2] for w in wrong] != [["line 5: ", "tools/lost.py"], ["line 7: ", "tools/inline.py"]])
+    rel = reply(dict(ev, session_id="s3", tool_input={"file_path": _md(top, "`python tools/gone.py`").relative_to(top).as_posix()}))
+    bad += ["an .md named from the repo root is not read"] * (rel is None)
     bad += ["non-.md checked"] * (reply(dict(ev, tool_input={"file_path": str(top / "tools" / "run.py")})) is not None)
     return kit.report("DOCS.COMMANDS", bad)
 

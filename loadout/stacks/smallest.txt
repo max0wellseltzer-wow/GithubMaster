@@ -7,8 +7,6 @@
 # git run by a person or another program: a push to main, a secret in a commit
 guards/mainpush/mainpush.githook
 guards/secrets/secrets.githook
-# a commit, a push or a reset --hard nobody asked for
-kits/limit/deny/deny.base
 # a key or the environment sent out, a private key read
 guards/envdump/envdump.refuse
 # a download run unread (curl | sh)
@@ -17,6 +15,8 @@ guards/guard/guard.curlpipe
 guards/guard/guard.forcepush
 # rm -rf of home or root, inside bash -c and eval too, where no deny rule looks
 guards/guard/guard.rmroot
+# a commit, a push or a reset --hard nobody asked for; after guard.rmroot: with it there, rm -rf is asked about and not refused outright
+kits/limit/deny/deny.base
 # a tool result that gives the session orders
 guards/guard/guard.injection
 # a secret written into a file, in nine formats
