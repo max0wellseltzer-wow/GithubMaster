@@ -17,7 +17,7 @@ which agent or meter covers it.
 | 2 | wake | opus | 400, 60, 360, 20 | ladder.p3plus 15 to 75 or more, ladder.no_selftest 6 to 1, pieces.unreachable 16 to 3, verify.failed to 0 | 5x the pieces proven in a real session; the "get more of GHM working" agent |
 | 3 | loom | opus | 300, 40, 300, none | glue.unrouted 11 to 4 or fewer (20 at master), verify.failed to 0 | the glue agent: every meter's findings reach the tool that acts on them |
 | 4 | sharpen | sonnet | 300, 30, 240, none | guards.unnoticed 63 to 12 or fewer | 5x fewer planted faults that a guard's own selftest misses |
-| 5 | bench-buyer | sonnet | 200, 15, 480, 40 | bench.missing 11 to 2, vows.owed 6 to 1, bench.unstamped 13 to 2 | the default-preset question and the owed promises settled by bought runs, every verdict stamped |
+| 5 | bench-buyer | sonnet | 200, 9, 480, 29 | bench.missing 11 to 2, vows.owed 6 to 1, bench.unstamped 13 to 2 | the default-preset question and the owed promises settled by bought runs, every verdict stamped |
 | 6 | door-keeper | sonnet | 300, 30, 240, none | surface.unpinned 27 to 5, docs.dead_refs 4 to 2 (11 at master), finder.held_miss no worse than 38 | 5x more of the ghm surface pinned by snapshots; docs that only name what exists |
 | 7 | skill-tuner | sonnet | 400, 30, 300, none | skills.over_cap 285 to 57, skills.no_trigger 15 to 0, finder no worse | 5x fewer skill descriptions cut off in Claude Code's listing |
 | 8 | undone-sweeper | sonnet | 300, 25, 240, none | undone.triage 94 to 19 (the 165 waiting on Max are his: no target) | the unsorted pile sorted 5x by evidence; one decision menu for Max |
@@ -100,6 +100,8 @@ verifies. SEED.svg draws them as a Seed of Life around article 16 (Max's own wor
   book for every paid run it starts, paid.py; the policy hook refuses the next bench command too).
 - One run: a DONE receipt refuses a relaunch. CAPPED, STOPPED or FAILED needs --resume (same session) or
   --again "why".
+- On GitHub (the agents workflow) no agent starts before one word from the smallest model shows that the API key works and has
+  credit. Picking `key` there does only that check.
 - Never recurring. The policy hook denies crontab, schtasks, launchctl, nightshift setup/schedule/loop/run, chain on,
   everywhere on, ghm away and claude -p. It also denies a push to master or main, force pushes, --no-verify,
   merging or closing PRs, and repo settings. It protects CLAUDE.md, CONSTITUTION.md, config/checks.txt,

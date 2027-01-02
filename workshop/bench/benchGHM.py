@@ -1167,7 +1167,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     inproc = [("bench arms `<preset>@<KEY>=<value>` and `<preset>+<piece>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
               ("bench --incidents rows", incidents_selftest),
               ("bench --exam with nothing to pay with", unpaid_selftest), ("bench --exam", exam_selftest), ("bench --exam: no known-wrong answer passes its grade", grade_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
-              ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --exam a refused session", refused_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
+              ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --exam a refused session", refused_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest), ("bench --exam a wrong answer is kept", said_wrong_selftest),
               ("bench --rent, --startload", rent_selftest), ("bench --favourites", favourites_selftest), ("bench --hindsight", hindsight_selftest),
               ("no piece makes a repo that is no folder", stray_selftest), ("bench --odds", odds_selftest),
               ("bench --power", power_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
@@ -2248,6 +2248,20 @@ def exam_setup(copy: Path, command: str, folder: Path) -> str:
     return "" if done.returncode == 0 else ((done.stdout + done.stderr).strip()[-400:] or f"exit {done.returncode}")
 
 
+def said_wrong(repo: Path, answer: str, truth) -> dict:
+    """What a wrong answer said, beside what the key wanted, for its row: on 2027-01-01 two misses could not be graded again when
+    their key proved unfair, because no row kept the words. Only for GithubMaster's own files: another repo's answers may be private."""
+    return {"said": answer[:200], "truth": str(truth)[:200]} if (repo / "workshop" / "bench" / "benchGHM.py").is_file() else {}
+
+
+def said_wrong_selftest() -> bool:
+    with tempfile.TemporaryDirectory(prefix="said-test-", ignore_cleanup_errors=True) as tmp:
+        other, ours = Path(tmp), Path(tmp) / "ours"
+        (ours / "workshop" / "bench").mkdir(parents=True)
+        (ours / "workshop" / "bench" / "benchGHM.py").write_text("", encoding="utf-8")
+        return said_wrong(other, "a", "b") == {} and said_wrong(ours, "a" * 300, "b") == {"said": "a" * 200, "truth": "b"}
+
+
 def refused_selftest() -> bool:
     """A session the spend cap refused ends the exam there: no answer comes back to be graded or written down."""
     run, paid = subprocess.run, os.environ.pop("GHM_PURSE", None)
@@ -2541,6 +2555,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
                        **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in (truth or "") else {}),
                        **({"key_fail": failed} if q.get("build") and failed else {}),
+                       **(said_wrong(repo, got["answer"], truth) if verdict == "WRONG" and not q.get("build") else {}),
                        **grade, **phase.get("usage", {})}
                 if "key_fail" in row:        # what the rest of the row leaves of 1900: Read cuts a line at 2000
                     row["key_fail"] = key_fail(failed, 1900 - len(json.dumps({**row, "key_fail": {}})))

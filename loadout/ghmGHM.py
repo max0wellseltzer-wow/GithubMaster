@@ -1999,7 +1999,7 @@ def serve_problems(tmp: Path) -> list:
         child.wait(timeout=10)
 
 
-def said_wrong() -> list:
+def hear_list_faults() -> list:
     """Words and flags a command was given and could not take. Until 2027-01-01 `ghm go <dir> --dry-run` installed a stack,
     `ghm track a b` tracked only a, tracks run at once lost each other's line, and a clinic that crashed counted 0."""
     global DATA
@@ -2430,7 +2430,7 @@ def selftest() -> int:
                 problems.append(f"`ghm {' '.join(words[:1])}` takes a folder that is not there")
         if not_a_folder(["usage", str(repo)]):
             problems.append("a folder that is there was refused")
-    problems += said_wrong()
+    problems += hear_list_faults()
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("GHM " + ("FAILED" if problems else "OK"))

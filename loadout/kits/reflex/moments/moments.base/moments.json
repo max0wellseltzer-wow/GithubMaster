@@ -5492,7 +5492,7 @@
   {
    "piece": "ghost.rerun",
    "kind": "request",
-   "moment": "an existing test was edited",
+   "moment": "a check in an existing test was changed or taken out",
    "on": [
     {
      "event": "UserPromptSubmit",
@@ -5504,7 +5504,8 @@
      "event": "PostToolUse",
      "matcher": "Edit|MultiEdit",
      "when": {
-      "path": "(^|[\\\\/])(test_[^\\\\/]*\\.py|[^\\\\/]*_test\\.(py|go)|[^\\\\/]*\\.(test|spec)\\.[jt]sx?)$"
+      "path": "(^|[\\\\/])(test_[^\\\\/]*\\.py|[^\\\\/]*_test\\.(py|go)|[^\\\\/]*\\.(test|spec)\\.[jt]sx?)$",
+      "output": "\"-[^\"]*\\b(assert\\w*|expect|raises|def test\\w*|it\\(|test\\()"
      }
     }
    ],
