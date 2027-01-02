@@ -30,9 +30,11 @@ for any other repo with many parts, branches and sessions.
 8. **Independent review**, then fix, then the quick selftests of what was touched.
 9. **Prove it on GitHub, not on a small PC.** Push a draft PR and let its checks run the full selftests. On a 4 GB PC
    one heavy job at a time; `GHM_SELFTEST_JOBS=3`.
-10. **Roll out.** Change `DEFAULT` and `REPLACES` in `everywhereGHM.py`; merge; update each PC's copy (`ghm update`);
-    cloud environments whose setup runs `loadout/cloudGHM.py` follow master. Undo: set `DEFAULT` back.
-11. **Measure after.** Paired rounds against the old default, priced for the owner first. A loser is undone.
+10. **Roll out on a PC.** Give the preset a row in `REPLACES` (and the default's row names it, or the undo leaves folders
+    behind), merge, `ghm update`, then `everywhereGHM.py on <preset>`. Undo: `everywhereGHM.py on`.
+11. **Race it**, offered to the owner by what it settles: beside bare and the default, `soupGHM.py proven <preset>`.
+12. **Roll out everywhere.** Only a proven preset may be `DEFAULT` in `everywhereGHM.py`: `checkupGHM.py` faults any other
+    (found 2027-01-01, on the PR that tried). Cloud environments whose setup runs `loadout/cloudGHM.py` follow it.
 
 Traps: the commit email (this repo is public: use the no-reply one before the first commit); autosaves can commit what a
 running commit is still checking; renames under `loadout/` need the owner's yes; fetch master before any long merge.

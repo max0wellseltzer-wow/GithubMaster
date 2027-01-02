@@ -2,7 +2,7 @@
 
 Max, 2027-01-01: "you need to brain storm and imageneer quite a bit more before we start on the creative and really
 important stackable stacking and preset crafting". So the ideas below are not built;
-one draft preset is, at the end. That draft became the default the same day.
+one draft preset is, at the end. No default has changed in the code.
 Max, same day: "literally everything in the session must become a permanent workflow usable by ghm". The last section
 is its first draft.
 
@@ -34,7 +34,7 @@ Median session start: 25,905 tokens.
 
 | Preset | Evidence |
 |---|---|
-| `keel` (the default until 2027-01-01) | measured 0.536x bare on headroom (haiku, 6 runs, all right), before its repairs of 2026-12-24 and not run again since. Three-session exam, 8 paired rounds: mean 8.75 of 9 at $0.0229 a task, against bone-ledger's 8.12 at $0.0285. No runs on long-cloud, recall or hard-cloud |
+| `keel` (the default in code) | measured 0.536x bare on headroom (haiku, 6 runs, all right), before its repairs of 2026-12-24 and not run again since. Three-session exam, 8 paired rounds: mean 8.75 of 9 at $0.0229 a task, against bone-ledger's 8.12 at $0.0285. No runs on long-cloud, recall or hard-cloud |
 | `evo-g2`, best whole-bench one of the five bred on 2026-12-31 | predicted 0.57x bare; never run as a whole |
 | `evo-long-cloud` | predicted 0.80x; aims at an exam keel has never sat |
 
@@ -117,11 +117,12 @@ Fixed in the draft the same day, not in plain keel: `start.layers --with steps,s
 names the skills that are on the machine (2.4 KB of start text here, all 22 found). A container without the brain repo
 beside it lacks most of them and is told so. Leaving keel-harbor for keel does not remove the two hooks.
 
-## Made the default, 2027-01-01
+## Rolled out, 2027-01-01
 
-Max: "every new session and most old sessions must have the new default preset applied at your will". Before the race,
-so its saving is not known. What it costs over keel: about 2 KB of start text, and the web tools' definitions (about
-1,000 tokens a request) that keel leaves out. Undo: `DEFAULT = "keel"` in `loadout/presets/everywhereGHM.py`.
+Max: "every new session and most old sessions must have the new default preset applied at your will". So a PC
+turns it on with `everywhereGHM.py on keel-harbor`. The default in the code, which the cloud follows, stays keel: checkupGHM
+faults a default no bench rows prove, and that rule is Max's (2026-12-18). Its saving is not known. What it costs over keel: about 2 KB of start text, and the web tools' definitions (about
+1,000 tokens a request) that keel leaves out. Undo: `everywhereGHM.py on`, tested there and back.
 
 Added the same day, from PR 735's tournament (long-cloud-exam, sonnet, 5 runs a preset): `skills.skeleton`. With it
 spark-savers-core went from $1.06 to $0.80 and spark-savers from $1.18 to $0.87, each 50 of 50 right both ways. Whether
