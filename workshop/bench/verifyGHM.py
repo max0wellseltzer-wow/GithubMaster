@@ -20,8 +20,9 @@
                                                     "exit", "last", "next", "tail"}], "informs": [{"name", "lines", "next"}]}
     python -B workshop/bench/verifyGHM.py --selftest
 
-Beside the proofs it informs, and never fails, on what manual.py finds: commands and paths GithubMaster's own documents
-give that are not there (`note` lines, before the verdict).
+Beside the proofs it informs, and never fails (`note` lines, before the verdict), on what manual.py finds: commands and
+paths GithubMaster's own documents give that are not there; and on what the ring finds (ringGHM.py changed): each function
+this branch makes answer otherwise than before, and each new one that does what another already does.
 
 It runs at a lower CPU priority (nice 10; GHM_VERIFY_NICE=0 for none), so a commit's gate beside it is served first.
 Each proof that failed gets the tail of its output and a `next:` line, what to do about it. Exit 0 all held, 1 not.
@@ -70,7 +71,10 @@ NEXT = {    # what to do when a proof fails
 }
 
 INFORMS = (("manual", [sys.executable, "-B", "workshop/research/2026-12-26_wave-system/manual.py", "gone"],
-            "each line is a command or a path a document gives that is not there: mend the document"),)
+            "each line is a command or a path a document gives that is not there: mend the document"),
+           ("ring", [sys.executable, "-B", "workshop/bench/ringGHM.py", "changed", "--brief"],
+            "each line is an answer your change moved, or a function that does what one already here does: meant? "
+            "`ringGHM.py changed` shows more of them, `ringGHM.py tests` the tests your changed files lack"))
 
 
 def run(command: list[str], temp: str = "") -> tuple[int, list[str]]:
@@ -139,15 +143,15 @@ def main(argv: list[str], run=run) -> int:
 
 
 def selftest() -> int:
-    """main() with stand-in proofs: what manual.py says is shown and moves no verdict; a failed proof still does."""
+    """main() with stand-in proofs: what manual.py and the ring say is shown and moves no verdict; a failed proof still does."""
     os.environ["GHM_VERIFY_NICE"] = "0"
     bad, lent = [], {}
 
-    def told(argv, manual, gate=0):
+    def told(argv, manual, gate=0, ring=(0, ["(no output)"])):
         def fake(command, temp=""):
             words = " ".join(command)
             lent[words] = temp and (os.path.isdir(temp), Path(temp).parent.parent == Path(tempfile.gettempdir()), temp)
-            return manual if "manual.py gone" in words else (gate if "check_gate.py" in words else 0, ["said"])
+            return manual if "manual.py gone" in words else ring if "ringGHM.py changed" in words else (gate if "check_gate.py" in words else 0, ["said"])
         with contextlib.redirect_stdout(io.StringIO()) as out:
             code = main(argv, fake)
         return code, out.getvalue()
@@ -162,7 +166,10 @@ def selftest() -> int:
     code, text = told([], (0, ["(no output)"]), gate=1)
     bad += ["a failed proof did not fail verify"] * (code != 1 or "VERIFY FAILED: gate" not in text or "0 to look at" not in text)
     code, text = told(["--json"], (0, [found]))
-    bad += ["--json lacks the finding"] * (code != 0 or [x["lines"] for x in json.loads(text)["informs"]] != [[found]])
+    bad += ["--json lacks the finding"] * (code != 0 or [x["lines"] for x in json.loads(text)["informs"]] != [[found], []])
+    moved = "a.py  half: 3 of the calls asked answer otherwise, as"
+    code, text = told([], (0, ["(no output)"]), ring=(0, [moved]))
+    bad += ["an answer that moved is not shown, or changed the verdict"] * (code != 0 or moved not in text or "VERIFY OK" not in text)
     code, text = told(["--help"], (0, [found]), gate=1)
     bad += ["--help ran the proofs"] * (code != 0 or text.strip() != __doc__.strip())
     for item in bad:

@@ -16,16 +16,20 @@ import datetime
 import decimal
 import hashlib
 import json
+import os
 import re
+import subprocess
 import sys
 import tomllib
 import unicodedata
 import urllib.parse
 from collections import Counter
 from io import StringIO
+from pathlib import Path
 
 from hands_desk import CHORES, Refused, chore, glob_pattern, parse_fault, whole_flag
 
+RING = "workshop/bench/ringGHM.py"
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 MARKS = ("<" * 7, "|" * 7, "=" * 7, ">" * 7)              # built, never written out: this file must not look conflicted
 
@@ -668,6 +672,56 @@ def number_like(value):
         number = float(value) if "." in value else int(value)
         return number if str(number) == value else value
     return value
+
+
+def ring_at() -> Path | None:
+    """ringGHM.py, which grows code from examples: in the clone this file sits in, $GHM_HOME, or where `ghm` lives."""
+    spots = [*Path(__file__).resolve().parents, *map(Path, filter(None, [os.environ.get("GHM_HOME")]))]
+    found = next((s for s in spots if (s / RING).is_file()), None)
+    if not found:
+        try:
+            said = subprocess.run(["ghm", "where"], capture_output=True, text=True, timeout=20).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            said = ""
+        found = Path(said) if said and (Path(said) / RING).is_file() else None
+    return found and found / RING
+
+
+@chore("fill", "<file.csv|tsv> <column[,column]> <column to fill>",
+       "the rest of a half-filled column, worked out from the two or more rows you filled (no model: code grown from them, and shown)", 3, 3, edits=True)
+def do_fill(desk, words, flags):
+    head, rows = data_rows(desk, words[0])
+    rel, given, want = desk.path(words[0]), [name.strip() for name in words[1].split(",")], words[2]
+    need_columns(head, [*given, want])
+    if rel.lower().rsplit(".", 1)[-1] not in ("csv", "tsv"):
+        raise Refused(f"{rel}: fill works on .csv and .tsv")
+    done, todo = [r for r in rows if r[want]], [r for r in rows if not r[want] and all(r[g] for g in given)]
+    if len({r[want] for r in done}) < 2:
+        raise Refused(f"fill {want!r} by hand in two rows or more, each another answer: they are the examples")
+    if not todo:
+        raise Refused(f"no row has {' and '.join(given)} and an empty {want!r}")
+    ring = ring_at()
+    if not ring:
+        raise Refused("fill needs GithubMaster on this computer (ghm where)")
+    whole = all(re.fullmatch(r"-?(0|[1-9]\d{0,14})", r[c]) for r in done for c in [*given, want]) and all(re.fullmatch(r"-?(0|[1-9]\d{0,14})", r[g]) for r in todo for g in given)
+    kind = int if whole else str
+    asked = {"rows": [[kind(r[g]) for g in given] for r in done], "wants": [kind(r[want]) for r in done], "values": [[kind(r[g]) for g in given] for r in todo]}
+    run = subprocess.run([sys.executable, "-B", str(ring), "_like"], input=json.dumps(asked), capture_output=True, text=True, encoding="utf-8", timeout=60)
+    got = json.loads(run.stdout) if run.returncode == 0 and run.stdout.startswith("{") else {}
+    if not got.get("code"):
+        raise Refused(f"no short rule turns {' and '.join(given)} into {want!r} in all {len(done)} rows you filled")
+    odd = next((n for n, v in enumerate(got["values"]) if v is None), None)
+    if odd is not None:
+        raise Refused(f"the rule from your rows ({got['code']}) has no answer for {', '.join(todo[odd][g] for g in given)!r}: fill that row by hand")
+    for row, value in zip(todo, got["values"]):
+        row[want] = str(value)
+    text, out = desk.text(rel), StringIO()
+    sign = "\t" if rel.lower().endswith(".tsv") else ";" if ";" in text.split("\n", 1)[0] and "," not in text.split("\n", 1)[0] else ","
+    csv.writer(out, delimiter=sign, lineterminator=line_end(text)).writerows([head, *([r[h] for h in head] for r in rows)])
+    desk.write(rel, ("\ufeff" if text[:1] == "\ufeff" else "") + out.getvalue())
+    desk.say(f"fill: {one_or_many(len(todo), 'row')} of {want} worked out from the {len(done)} you filled, by {got['code']}")
+    for row in todo[:5]:
+        desk.say(f"  {', '.join(row[g] for g in given)} -> {row[want]}")
 
 
 @chore("convert", "<from> <to> [--types] [--over]", "a data file as .csv, .tsv, .json, .jsonl or .md (--types: number-like text becomes numbers; --over: replace <to>)",

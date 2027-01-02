@@ -150,6 +150,13 @@ def reply(told: dict, home: Path = HOME, root: Path | None = None) -> dict | Non
 
 def selftest() -> int:
     bad, home, root = [], Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+    bad += [f"{said} gave {got!r}" for said, got, want in (      # the ring's questions (ringGHM.py tests), the ones worth keeping
+        ("env before the program", program("env z"), "z"), ("sudo before the program", program("sudo y"), "y"),
+        ("a line that only sets a name", program('"exit=$?"'), ""), ("a cd before the program", program("cd /r && python3 x.py"), "python3 x.py"),
+        ("a line with spaces before it", signature("last:\n no file"), ("no file", "no file")),
+        ("no output at all", printed_failure('python3 x.py; echo "exit=$?"', None), ""),
+        ("a command that prints no code", printed_failure("ls", {"stdout": "KeyError: 'x'\nexit=1"}), ""),
+        ("what stood on stderr", printed_failure('python3 x.py; echo "exit=$?"', {"stdout": "one\nexit=1", "stderr": "two"}), "one\ntwo")) if got != want]
     def say(event, command, session="s1", **more):
         return reply({"hook_event_name": event, "session_id": session, "tool_name": more.pop("tool", "Bash"),
                       "tool_input": {"command": command, **more.pop("ask", {})}, **more}, home, root)

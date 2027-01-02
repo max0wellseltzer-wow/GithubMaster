@@ -322,7 +322,14 @@ def selftest() -> int:
     if not proc_table():
         print("guard.running: SKIPPED, no /proc, no ps and no process snapshot on this system")
         return 0
-    bad = []
+    bad = [f"{said} gave {got!r}" for said, got, want in (       # the ring's questions (ringGHM.py tests), the ones worth keeping
+        ("Claude run by a shell, by its name on the line", is_claude("sh", "sh claude.exe hook"), True),
+        ("Claude by its program name alone", is_claude("claude", "sh"), True),
+        ("no process table", session_pid({}, 123), 123),
+        ("another pid", hits("pid", "31917", 23, "migration/1", "31917"), False),
+        ("a name that is nowhere", hits("name", "redis", 67, "hwrng", ""), False),
+        ("a name in other case", hits("name", "python", 67, "Python", ""), True),
+        ("a pattern no regex can read", hits("line", "a(", 67, "x", "run a( now"), True)) if got is not want and got != want]
     clean = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}     # as the owner's own shell starts it
     # the children are this Python (Windows has no `sleep` or `true` program); its file name is the name pkill is given
     child = subprocess.Popen([sys.executable, "-S", "-c", "import time; time.sleep(30)  # my-dev-server"], env=clean)

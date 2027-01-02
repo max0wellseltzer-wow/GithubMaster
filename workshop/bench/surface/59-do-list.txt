@@ -1,5 +1,5 @@
 # command: ghm hands list
-38 chores. `--dry` tries without writing; `then` chains; `undo [N]`; `log`; `help <chore>` shows one
+39 chores. `--dry` tries without writing; `then` chains; `undo [N]`; `log`; `help <chore>` shows one
 replace <old> <new> [<file, folder or glob>...] [--word] [--count N]: the exact text <old> becomes <new> everywhere (--word: whole words only; --count N: refused unless there are exactly N)
 insert <file> before|after <text of one line> <new line(s)>: new lines beside the one line that holds a text
 append <file> <line>: a line at a file's end, unless the file holds it already
@@ -18,6 +18,7 @@ tables <file, folder or glob>...: the tables of markdown files lined up
 data <file.csv|tsv|json|jsonl>: what a data file holds: rows, and each column's kind, empty cells, distinct values and range
 rows <file> <column,column|*> [--where <column=value>] [--sort <column>] [--desc] [--top N]: rows of a data file as a table: chosen columns, filtered, sorted
 sum <file> <column> [--by <column>] [--where <column=value>]: count, total, mean, lowest and highest of a column, exact (--by: for each value of another)
+fill <file.csv|tsv> <column[,column]> <column to fill>: the rest of a half-filled column, worked out from the two or more rows you filled (no model: code grown from them, and shown)
 convert <from> <to> [--types] [--over]: a data file as .csv, .tsv, .json, .jsonl or .md (--types: number-like text becomes numbers; --over: replace <to>)
 calc <sum>: arithmetic, exact to 28 digits: `calc 15% of 1,299.90`, `calc (3+4)*2^10`
 days <date> [<date> | +N | -N]: days between two dates, or the date N days on (dates: 2026-12-25 or today)

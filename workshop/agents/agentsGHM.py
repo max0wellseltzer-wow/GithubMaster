@@ -1074,6 +1074,13 @@ def signals(ctx) -> list:
         value, note = m_forged(ctx)
         if value:
             items.append({"source": "forged", "item": f"{value} planted faults unnoticed", "consumer": "sharpen", "evidence": note})
+        _, out = run(["workshop/bench/ringGHM.py", "blind", "--top", "20"], root, timeout=1800)
+        for line in out.splitlines():
+            m = re.match(r"^\s*(\d+%) of\s+(\d+)\s+(\S+):(\d+)\s+(\S+)$", line)
+            if m:
+                items.append({"source": "ringGHM", "item": f"{m.group(5)} in {m.group(3)}: its tests see {m.group(1)} of {m.group(2)} planted mistakes",
+                              "consumer": "sharpen" if "/guards/" in m.group(3) or "/checks/" in m.group(3) else "nightshift",
+                              "evidence": f"python -B workshop/bench/ringGHM.py tests {m.group(3)}"})
     return items
 
 
