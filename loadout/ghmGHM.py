@@ -44,6 +44,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm shelf              the pieces the bench has tested and no stack uses, the ones that pay first (receiptsGHM, a clone only)
     ghm hands <chore> ...            a simple job done by code, no model asked: replace, move, bump, tidy, tables, sum...; `ghm hands list` (route.hands)
     ghm law fit|ask|price|bet ...    the lawbook: laws of agent work fitted on usage.txt, asked at a decision, priced (lawGHM, a clone only)
+    ghm cockpit [all|fly WORDS|ask FILE|bet FILE|lenses]  one screen for a session new to a repo: the one move, what it forgot (cockpitGHM)
     ghm almanac [--json]             GithubMaster's records from its own git history: busiest day, streak, fossil (almanacGHM)
     ghm fortune [--seed N|--today]   one hard-won lesson from the repo's own notes; --haiku: one hidden in its commits (fortuneGHM)
     ghm blocked ["<refusal>"|--paste]   what blocked me: who said no, why and the proper way on; bare: the newest refusal here (blockedGHM)
@@ -340,7 +341,7 @@ def stack_measured(stack: str, table: Path | None = None) -> str:
     return f"measured ({table.name}, benchGHM): " + "; ".join(keep) if keep else ""
 
 
-API_NAMES = "here, commands, status, stacks, presets, pieces, programs, plan, usage, chains"
+API_NAMES = "here, commands, status, stacks, presets, pieces, programs, plan, usage, chains, cockpit"
 
 
 class ApiFault(Exception):
@@ -403,6 +404,12 @@ def api(name: str, args: list) -> object:
     if name == "chains":
         import pressGHM
         return buttons().described(DATA) | {"served": sorted(SERVED), "processes": pressGHM.described(DATA)}
+    if name == "cockpit":                 # [folder], or a folder and one of its files: what history says of that file
+        import cockpitGHM
+        where = args[0] if args else str(here())
+        if args[1:2] == ["--fly"]:
+            return cockpitGHM.fly(where, " ".join(args[2:]))
+        return {"text": cockpitGHM.ask(where, args[1])} if len(args) > 1 else cockpitGHM.read(where)
     raise ApiFault(f"REFUSED: there is no api {name!r}. They are: {API_NAMES}", f"ghm api <{API_NAMES.replace(', ', '|')}> [args]")
 
 
@@ -1342,7 +1349,7 @@ def status() -> int:
               + said("`ghm usage {ws}`", repo) + " what its sessions spent")
     if held := own_tools()[1].held_jobs(repo):
         print(held)
-    print("every command: ghm help")
+    print("new to this repo? ghm cockpit: the one move, and what you probably forgot\nevery command: ghm help")
     print(OWN_WORDS)
     return 1 if found else 0
 
@@ -1714,7 +1721,7 @@ def main(argv: list | None = None) -> int:
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
                "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py", "play": "playGHM.py",
-               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "baton": "batonGHM.py", "press": "pressGHM.py", "latest": "latestGHM.py", "lens": "lensGHM.py",
+               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "cockpit": "cockpitGHM.py", "baton": "batonGHM.py", "press": "pressGHM.py", "latest": "latestGHM.py", "lens": "lensGHM.py",
                "blocked": "blockedGHM.py", "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
                "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py", "upstream": "upstreamGHM.py",
                "gauntlet": "gauntletGHM.py",
