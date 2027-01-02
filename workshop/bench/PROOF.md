@@ -5,6 +5,24 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2027-01-02b (branch claude/busy-turing-isyxb6): max-nogit-low, the two savings stacked
+
+Tournament `workshop/bench/tournaments/done/2027-01-02_max-stack.txt`, sonnet, 5 runs an arm. max-nogit-low is spark-savers-max with
+CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1 and CLAUDE_CODE_EFFORT_LEVEL=low (`loadout/presets/experiments/max/max-nogit-low.json`).
+
+| sheet | arm | checks right | mean cost | vs spark-savers-max | vs spark-long |
+|---|---|---|---|---|---|
+| long-cloud | max-nogit-low | 50/50 | $0.70 | -13% | -41% |
+| long-cloud | max-effort-low | 50/50 | $0.73 | -9% | |
+| long-cloud | max-nogit | 50/50 | $0.75 | -7% | |
+| headroom | max-nogit-low | 30/30 | $0.53 | -24% | -42% |
+| headroom | spark-savers-max | 30/30 | $0.69 | 0 | -23% |
+
+- The two changes stack: cheaper than either alone on long-cloud, and effort low held every check on headroom too.
+- max-nogit-low is the cheapest arm right at every check on both sheets: the candidate default. The switch is Max's call.
+- Open: compact-exam-hard (~$3.70 a run), the sheet that ranks memory across compactions; effort low is the change most
+  likely to cost quality there. Real sessions: `bill.py --ledger` (workshop/bench/sessions.csv).
+
 ## Round 2027-01-02 (branch claude/busy-turing-isyxb6): spark-savers-max tuned, and tried on a second task
 
 Max: "test and improve and experiment with spark-savers-max". Tournament `workshop/bench/tournaments/done/2027-01-01_max-tune.txt`,
