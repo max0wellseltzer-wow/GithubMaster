@@ -51,6 +51,7 @@ from the address bar. Open the link that `ghm serve` prints; a missing or wrong 
 - `/sw.js` with no long cache, and the service worker must be served from `/` so its scope covers the whole app.
 - `manifest.webmanifest` as `application/manifest+json`, SVG as `image/svg+xml`, JavaScript as `text/javascript`.
 - `/api/<name>` answering the contract JSON, and `POST /api/run`. The token check is the server's job.
+- A process card runs `ghm press NAME`; the server adds `--fenced`, so a page can hand a process no words of its own.
 - `POST /api/run` runs only the words in `SERVED` (`loadout/ghmGHM.py`). The Buttons page uses `chain`, `clinic` and
   `compile` from that list; what a button's step may be is held on the computer by `chainGHM.check()`, not by the page.
 

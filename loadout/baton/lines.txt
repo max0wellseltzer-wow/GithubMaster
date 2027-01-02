@@ -69,3 +69,58 @@ line brake: After a merge the default branch is watched. A red check is traced, 
   rest = wait 20m -> timeout look, yes look, no done
   trace = mind first-bad-commit opened|flake -> opened decide, flake rest
   decide = ask 7d "The default branch is red, and a pull request that mends or reverts it is open. Has it served?" -> yes look, redo trace, no done
+
+# Added 2027-01-02 for `ghm press`: the processes sessions walked by hand most (.claude/bin/ship.py counts them), as buttons.
+
+line ship: The work in this checkout is committed, brought level with its base, proved by the repo's gate, pushed and put in a pull request.
+  visits 5
+  look = run loose -> clear sync, found save
+  save = mind commit-work committed|stuck -> committed sync, stuck dropped
+  sync = run ship-sync -> clear prove, found merge
+  merge = mind stale-branch-update merged|stuck -> merged prove, stuck dropped
+  prove = run ship-gate -> clear push, found fix
+  fix = mind prove-then-fix fixed|stuck -> fixed look, stuck dropped
+  push = run ship-push -> clear pr, found merge
+  pr = run ship-pr -> clear done, found open
+  open = mind commit-work opened|cannot -> opened done, cannot dropped
+
+line piece: A new piece for GHM is looked for first, then built test-first, mapped, and proved with everything beside it.
+  visits 5
+  seek = mind rebuild-detector-quick new|exists -> new build, exists done
+  build = mind tdd built|stuck -> built maps, stuck dropped
+  maps = run maps -> clear wires
+  wires = run wires -> clear prove, found fix
+  prove = run verify -> clear done, found fix
+  fix = mind prove-then-fix fixed|stuck -> fixed maps, stuck dropped
+
+line sweep: GHM's own read-only examiners run one after another, each finding is mended, and it ends when all are quiet.
+  visits 6
+  wires = run wires -> clear noargs, found fix
+  noargs = run noargs -> clear skills, found fix
+  skills = run skills -> clear readme, found fix
+  readme = run readme -> clear contract, found fix
+  contract = run contract -> clear surface, found fix
+  surface = run surface -> clear checkup, found fix
+  checkup = run checkup -> clear done, found fix
+  fix = mind prove-then-fix fixed|needs-owner -> fixed wires, needs-owner ok
+  ok = ask 7d "A finding of the sweep needs your word. Go on with the rest?" -> yes wires, no dropped
+
+line pulls: The open pull requests are counted, and what is stale or a pass short is tended.
+  visits 3
+  count = run census -> clear done, found tend
+  tend = mind merge-queue tended|stuck -> tended done, stuck dropped
+
+line current: This machine's GHM is made the newest, and its workspace is checked and mended after it.
+  machine
+  visits 3
+  look = run latest -> clear doctor, found update
+  update = run update -> clear doctor
+  doctor = run doctor -> clear done, found plan
+  plan = run fix-plan -> clear done, found ok
+  ok = ask 7d "The newest GHM is in. Repair what the doctor still finds?" -> yes fix, no dropped
+  fix = run fix -> clear done, found hand
+  hand = mind clinic-fix mended|needs-owner -> mended doctor, needs-owner ok
+
+line button: A chain of ghm commands (ghm chain list), carried so that git can hold it for another machine.
+  machine
+  press = run button {*} -> * done

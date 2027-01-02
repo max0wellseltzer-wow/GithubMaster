@@ -5,6 +5,8 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
 (applyGHM, doctorGHM, readyGHM, usageGHM, presetGHM, the starts): it adds no second way of doing their work.
 
     ghm go [<folder>] [--plan]       no questions: the stacks that fit the folder, applied; ends with the undo line
+    ghm press [NAME] [--on pc|cloud]     one press starts a whole process, here or on the other machine (pressGHM.py);
+    ghm press inbox                      ... and the presses that wait for this one
     ghm baton list|start LINE|say|take   a job that has to wait: code walks its steps and keeps the proof, and git (hold)
     ghm baton waiting                    or fab0 holds it while it waits for the owner, a clock or another session (batonGHM)
     ghm init [<folder>]              the guide that asks: which folder, what kind, what it is for, which stack
@@ -133,7 +135,7 @@ CARRIED = ("loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md",
 KINDS = {"prototype": "starts/prototype/prototype.base/prototype.py", "seed": "starts/seed/seed.base/seed.py",
          "project": "starts/project/project.base/new_project.py"}
 SERVED = {"apply", "plan", "doctor", "ready", "new", "track", "untrack", "usage", "update",     # what the dashboard may run
-          "chain", "clinic", "compile"}       # ... and the buttons, whose every step chainGHM.check() holds to its own fence
+          "chain", "clinic", "compile", "press"}       # ... and the buttons, whose every step chainGHM.check() holds to its own fence
 LISTS = ("config/checks.txt", "config/allowed-new.txt", "config/do-not-edit.txt")   # a line in one is GHM's alone
 STAMP = ".ghm-version"
 sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
@@ -399,7 +401,8 @@ def api(name: str, args: list) -> object:
                 "weeks": [{"week": row["label"], "tokens": spent(row), "sessions": row.get("count", 0)} for row in usage.by_week(rows)],
                 "scoreboard": usage.scoreboard(rows) if rows else []}
     if name == "chains":
-        return buttons().described(DATA) | {"served": sorted(SERVED)}
+        import pressGHM
+        return buttons().described(DATA) | {"served": sorted(SERVED), "processes": pressGHM.described(DATA)}
     raise ApiFault(f"REFUSED: there is no api {name!r}. They are: {API_NAMES}", f"ghm api <{API_NAMES.replace(', ', '|')}> [args]")
 
 
@@ -974,6 +977,7 @@ def serve(argv: list) -> int:
                 words = []
             if not isinstance(words, list) or not words or words[0] not in SERVED or not all(isinstance(w, str) for w in words):
                 return self.answer(400, {"error": f"the dashboard may run only: {', '.join(sorted(SERVED))}"})
+            words = [words[0], "--fenced", *words[1:]] if words[0] == "press" else words      # no free words from a page
             done = subprocess.run([sys.executable, "-B", str(LOADOUT / "ghmGHM.py"), *words], capture_output=True, text=True,
                                   encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=3600)
             self.answer(200, {"code": done.returncode, "output": done.stdout + done.stderr})
@@ -1710,7 +1714,7 @@ def main(argv: list | None = None) -> int:
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
                "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py", "play": "playGHM.py",
-               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "baton": "batonGHM.py", "latest": "latestGHM.py", "lens": "lensGHM.py",
+               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "baton": "batonGHM.py", "press": "pressGHM.py", "latest": "latestGHM.py", "lens": "lensGHM.py",
                "blocked": "blockedGHM.py", "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
                "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py", "upstream": "upstreamGHM.py",
                "gauntlet": "gauntletGHM.py",

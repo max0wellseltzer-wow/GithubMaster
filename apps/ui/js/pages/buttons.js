@@ -344,6 +344,33 @@
     ]);
   }
 
+  /** One GHM process (ghm press): code walks it on this computer, or git holds the press until a cloud session takes it. */
+  function processCard(one, view) {
+    const out = el("div", { className: "out", attrs: { "aria-live": "polite" } });
+    const go = el("button", { className: "btn primary big", attrs: { type: "button" } });
+    const away = el("button", { className: "btn quiet", attrs: { type: "button" } });
+    const start = function (more, waiting) {
+      if (!view.workspace()) {
+        out.replaceChildren(GHM.dom.notice("bad", view.everywhere ? "Choose one workspace above: a process works on one." : NO_WORKSPACE));
+        return;
+      }
+      runInto(out, ["press", one.name, "--ws", view.workspace()].concat(more), waiting).then(function (done) {
+        if (done && /^YOURS /m.test(done.output)) {
+          out.append(GHM.dom.notice("info", "The next step needs Claude. Open a session in this workspace and type: /press " + one.name));
+        }
+      });
+    };
+    GHM.dom.twoStep(go, one.name, function () { start([], "Running " + one.name + ". This can take several minutes."); });
+    GHM.dom.twoStep(away, "Do it in the cloud", function () { start(["--on", "cloud"], "Leaving the press for the cloud."); });
+    return el("section", { className: "card process-card", attrs: { "aria-label": one.name } }, [
+      go,
+      el("p", { text: one.label }),
+      el("p", { className: "hint", text: "Steps: " + one.steps + ". Click twice." }),
+      el("div", { className: "actions" }, [away]),
+      out,
+    ]);
+  }
+
   async function render(root) {
     const answers = await Promise.all([GHM.adapter.api("chains"), GHM.adapter.api("status")]);
     const doc = answers[0];
@@ -382,6 +409,9 @@
         el("a", { text: "Add a workspace", attrs: { href: "#add" } }), ".",
       ]),
       el("div", { className: "cards" }, doc.chains.map(function (chain) { return card(chain, view); })),
+      doc.processes ? el("h2", { text: "Whole processes" }) : null,
+      doc.processes ? el("div", { className: "cards" }, doc.processes.filter(function (one) { return !one.free; })
+        .map(function (one) { return processCard(one, view); })) : null,
       form.current,
       view.advanced ? sentenceForm(view) : null,
       view.advanced ? commandBox(view) : null,

@@ -39,6 +39,8 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 | a button run at every session start in a workspace | `ghm chain on <name> <folder>` (`off` stops it, and takes the start hook out with the last one) |
 | a button run on every workspace this PC tracks | `ghm chain run <name> --all` |
 | a button as one sentence, to copy to another PC | `ghm chain show <name>`, then there `ghm compile "<that sentence>" --save` |
+| a whole GHM process from one press: ship, sweep, piece, pulls, current and ten more | `ghm press` lists them, `ghm press <name>` runs one; `/press <name>` in a Claude session, cloud or PC |
+| the same press, done by your other machine | `ghm press <name> --on pc` (or `--on cloud`), then `/press inbox` in a session there |
 | a prompt to stay in: buttons by number, plain phrases, every command | `ghm console <folder>` |
 | a cloud agent that opens one proven GHM fix a run as a draft PR (a Claude API key, from a clone) | `ghm nightshift setup`, then `ghm nightshift run` (`schedule on` for daily) |
 | "Make GHM workspace" on a folder's right-click menu | `ghm shell-integration install` |
@@ -137,6 +139,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | Tool | What it does |
 |---|---|
 | `loadout/ghmGHM.py` | `ghm`, the one command: a door into every tool below, the same on every system; also the dashboard server and JSON API the apps use |
+| `loadout/pressGHM.py` | `ghm press`: one door to every button, the baton lines and the chains, on this machine or held by git for the other one |
 | `loadout/chainGHM.py` | the buttons: a chain is a named list of ghm commands run in order (`ghm chain`), kept per PC and held to a fence of commands; also `ghm clinic` (every clinician in one go), `ghm compile` (a sentence into a button), `ghm console` (a prompt), and the start hook of `chain.start` |
 | `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |

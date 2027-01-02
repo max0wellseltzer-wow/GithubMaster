@@ -57,7 +57,19 @@ async function main() {
       if (!wide) { await context.close(); continue; }
 
       // no workspace tracked yet: a button that needs one says so and runs nothing
-      must("the three starters are there, starters first", (await page.locator(".button-card .btn.big").allInnerTexts()).join("|") === "Morning check|Fix what is missing|Update everything");
+      must("the three starters are there, starters first", (await page.locator(".button-card .btn.big").allInnerTexts()).join("|").startsWith("Morning check|Fix what is missing|Update everything|"));
+
+      // whole processes: one card each, no card for one that takes words of your own, and two clicks
+      const ship = page.locator('.process-card[aria-label="ship"]');
+      must("a process has a card with its steps", /5 code, 4 mind/.test(await ship.innerText()));
+      must("a process that runs typed words has no card", (await page.locator('.process-card[aria-label="dock"]').count()) === 0);
+      await ship.locator(".btn.big").click();
+      must("a process arms on the first click", (await ship.locator(".btn.big").innerText()) === "Click again to confirm");
+      await ship.locator(".btn.big").click();
+      must("with no workspace, a process asks for one", /Choose a workspace first/.test(await ship.locator(".notice.bad").innerText()));
+      const fenced = await page.evaluate(async function () { return GHM.adapter.run(["press", "dock", "echo", "x"]); });
+      must("the page cannot hand a process words to run", fenced.code === 1 && /pressed in a terminal/.test(fenced.output));
+
       await card("Morning check").locator(".btn.big").click();
       must("with no workspace, a button asks for one", /Choose a workspace first/.test(await card("Morning check").locator(".notice.bad").innerText()));
 
