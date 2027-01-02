@@ -23,6 +23,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
 import settings_merge  # noqa: E402
 
+# GithubMaster's own Deck. Named here in full: a small GithubMaster (lensGHM) made for this piece brings along what it names.
+DECK = [settings_merge.LOADOUT.parent / "vendor" / "deck" / "deck", settings_merge.LOADOUT.parent / "vendor" / "programs.json"]
+
 
 def stop_old_server() -> int:
     """Stop the old deck's server, the python processes whose command line runs budget_deck.py serve. Returns how
@@ -61,6 +64,9 @@ def retire_old(repo: Path) -> None:
 
 def install(repo: Path) -> None:
     import programsGHM
+    gone = [str(path) for path in DECK if not path.exists()]
+    if gone:
+        raise SystemExit(f"REFUSED: budget.deck needs GithubMaster's own Deck: {', '.join(gone)} is not there. Nothing was written.")
     if not shutil.which("deck"):                       # hooks and a person both type `deck`: give them GHM's own copy
         code, said = programsGHM.install("deck")
         print(said)
