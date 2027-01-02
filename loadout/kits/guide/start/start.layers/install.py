@@ -23,7 +23,7 @@ G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any de
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-KNOWN = ("atlas", "ledger", "proof", "recap", "finish")
+KNOWN = ("atlas", "ledger", "proof", "recap", "finish", "steps", "shelf")
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/layers.py" {}'
 
 
@@ -58,6 +58,10 @@ def selftest() -> int:
               for h in g["hooks"]]
     bad += [f"installed twice, start hooks {starts}"] * (sorted(starts) != sorted(HOOK.format(n) for n in ("atlas", "ledger", "proof")))
     bad += ["layers.py not copied"] * (not (repo / ".claude" / "hooks" / "layers.py").is_file())
+    install(repo, parse(["x", "--with", "steps,shelf"]))
+    now = [h["command"] for g in json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
+           for h in g["hooks"]]
+    bad += ["steps and shelf were not hooked"] * (not {HOOK.format("steps"), HOOK.format("shelf")} <= set(now))
     bad += ["--with did not pick"] * (parse(["x", "--with", "recap"]) != ["recap"])
     try:
         parse(["x", "--with", "nope"])
