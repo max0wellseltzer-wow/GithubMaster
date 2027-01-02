@@ -94,11 +94,10 @@ def shelf_roots() -> list:
     here = os.path.abspath(os.environ.get("CLAUDE_PROJECT_DIR") or ".")
     roots = [os.path.join(here, ".claude", "skills"), os.path.join(here, "skill-library")]
     try:
-        common = git("-C", here, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+        common = git("-C", here, "rev-parse", "--git-common-dir").strip()   # may be relative to here
     except OSError:                                    # no git on this machine: only the folders beside this one
         common = ""
-    common = common if os.path.isabs(common) else ""   # a git older than --path-format echoes the flag
-    for repo in dict.fromkeys([here] + ([os.path.dirname(os.path.normpath(common))] if common else [])):
+    for repo in dict.fromkeys([here] + ([os.path.dirname(os.path.normpath(os.path.join(here, common)))] if common else [])):
         beside = os.path.dirname(repo)
         roots += [os.path.join(beside, "brain", "skill-library"), os.path.join(beside, "GithubMaster", ".claude", "skills")]
     roots.append(os.path.join(os.path.expanduser("~"), ".claude", "skills"))
@@ -181,7 +180,8 @@ def selftest() -> int:
             real = git
             try:
                 globals()["git"] = lambda *a: (_ for _ in ()).throw(FileNotFoundError("git"))
-                bad += ["no git: the shelf has no folders to look in"] * (not shelf_roots())
+                beside = os.path.join(os.path.dirname(os.path.abspath(".")), "brain", "skill-library")
+                bad += ["no git: the shelf misses the repos beside this one"] * (beside not in shelf_roots())
             except OSError:
                 bad.append("no git on the machine stops the shelf")
             finally:
@@ -204,6 +204,7 @@ if __name__ == "__main__":
         sys.exit(selftest())
     name = sys.argv[1] if len(sys.argv) > 1 else ""
     if name in LAYERS:
+        sys.stdout.reconfigure(encoding="utf-8")       # a Windows pipe is cp1252: one odd letter would lose the layer
         text = LAYERS[name]()
         if text:
             print(text)

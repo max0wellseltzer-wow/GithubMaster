@@ -1,7 +1,8 @@
 # One preset for every session: evidence and brainstorm (2027-01-01)
 
 Max, 2027-01-01: "you need to brain storm and imageneer quite a bit more before we start on the creative and really
-important stackable stacking and preset crafting". So: nothing here is built. No default has changed.
+important stackable stacking and preset crafting". So the ideas below are not built;
+one draft preset is, at the end. No default has changed.
 Max, same day: "literally everything in the session must become a permanent workflow usable by ghm". The last section
 is its first draft.
 
@@ -116,5 +117,6 @@ Fixed in the draft the same day, not in plain keel: `start.layers --with steps,s
 names the skills that are on the machine (2.4 KB of start text here, all 22 found). A container without the brain repo
 beside it lacks most of them and is told so. Leaving keel-harbor for keel does not remove the two hooks.
 
-Changed with it: `review.diff` asks from 80 written lines, not 20 (28 of its 65 real asks were for fewer than 80). What
+Changed with it: `review.diff` asks from 80 written lines, not 20 (28 of its 65 real asks were for fewer than 80;
+that count was made apart from the 53 forced turns above, and why they differ was not traced). What
 the higher mark misses has not been measured.
