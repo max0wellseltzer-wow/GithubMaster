@@ -73,8 +73,8 @@ shell-compound hook (`F=...; [ -f "$F" ] && ...`) through sh; each shipped scrip
 config (brain's copy lacks the two lines: with core.autocrlf and core.safecrlf on, its `git add` fails).
 Changed from the source copies: `skill-shelf` paths point here (not `C:/...`). `librarian` here points at brain's finder: it runs brain's `skill-library/librarian/find.py`, found by `loadout/brainpath.py` (SKILL_LIBRARY or BRAIN,
 then a brain folder beside, then /home/user/brain); `librarian/find.py` here is an old fork, unused, kept until Max
-says it goes. A row marked `brain` is re-synced from brain by hand: checkup warns (never fails) when one differs from
-brain's committed copy (`brain_drift`).
+says it goes. checkup warns (never fails) when a row marked `brain` differs from brain's committed copy (`brain_drift`);
+which copy owns each shared skill, and whether to sync it, is Max's to decide.
 `LICENSE-mattpocock-skills` is the MIT license of the mattpocock skills.
 Changed from the source copies (2026-12-31): commit e05d45791 rewrote every description to name its trigger ("Use when ...")
 inside the 250-byte listing cap, mattpocock's, davila7's and trailofbits' copies included. Each one cut from past 500 bytes

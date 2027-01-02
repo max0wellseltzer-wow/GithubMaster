@@ -1254,15 +1254,18 @@ def _brain_kept(raw: bytes, local: tuple = ()) -> list:
     """The lines brain_drift compares, brain's part only: not a line that runs a command (`python ...`: GithubMaster's
     own paths), not the frontmatter `description:` line, nothing from `## Original description` on (GithubMaster's
     approved rewrite of every description, commit e05d45791, recorded in .claude/skills/README.md), and none of
-    `local`, the skill's KEPT_LOCAL lines."""
-    lines = raw.decode("utf-8", "replace").split("\n## Original description", 1)[0].splitlines()
+    `local`, the skill's KEPT_LOCAL lines. Line endings are made LF first: a Windows checkout's CRLF file against
+    brain's LF blob is no drift."""
+    text = raw.decode("utf-8", "replace").replace("\r\n", "\n")
+    lines = text.split("\n## Original description", 1)[0].splitlines()
     return [line for line in lines if "`python" not in line and not line.startswith("description:") and line.strip() not in local]
 
 
 def brain_drift(root: Path | None = None, lib: Path | None = None) -> list:
     """WARNINGS, not faults: a skill .claude/skills/README.md marks `From: brain` whose files differ from brain's
     committed copy (<library>/<name>/), when brain's library is here. What GithubMaster changed on purpose is not
-    compared (_brain_kept). GithubMaster re-syncs its copy from brain, by hand; brain's bytes never fail GithubMaster
+    compared (_brain_kept). It states the difference only: which copy owns a shared skill, and whether or which way to
+    sync it, is Max's to decide; brain's bytes never fail GithubMaster
     (2026-12-31: 9 of 29 shared skills had drifted with nothing to say so). The library is brainpath.library(), so
     SKILL_LIBRARY is used as it is, whatever its folder is called; its repo is what git says holds it."""
     root = GM if root is None else root
@@ -1294,8 +1297,7 @@ def brain_drift(root: Path | None = None, lib: Path | None = None) -> list:
                   != _brain_kept((here / rel_name).read_bytes(), local)]
         if differ:
             out.append(f".claude/skills/{name} (From: brain) differs from brain's {prefix}{name} at {ref.rsplit('/', 1)[-1]}: "
-                       f"{', '.join(differ)}; bring brain's own changes over by hand and keep GithubMaster's (listed under "
-                       f"'Changed from the source copies' in .claude/skills/README.md); which copy owns it is Max's call")
+                       f"{', '.join(differ)}; which copy owns it, and whether to sync, is Max's to decide")
     return out
 
 
@@ -1335,6 +1337,9 @@ def brain_checks_selftest() -> bool:
     (skills / "kept" / "SKILL.md").write_text(page.format(d="Use when x.", tail="\n## Original description\n\nBrain's words.\n")
                                               .replace("kept.py --repo C:/x", ".claude/skills/kept/kept.py --repo ."), encoding="utf-8")
     level = brain_drift(tmp / "ghm", shelf)
+    crlf_page = skills / "kept" / "SKILL.md"
+    crlf_page.write_bytes(crlf_page.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))    # a Windows autocrlf checkout
+    level += brain_drift(tmp / "ghm", shelf)
     kept = list(KEPT_LOCAL.items())[0]
     (shelf / kept[0]).mkdir(parents=True)
     (shelf / kept[0] / "x.py").write_text("a\nb\n", encoding="utf-8")
@@ -1352,7 +1357,8 @@ def brain_checks_selftest() -> bool:
     return (clean == [] and sorted(f.split(" ")[0].rsplit("/", 1)[-1] for f in faulted) == ["bad.json", "dead.json"]
             and brain_rows((skills / "README.md").read_text()) == ["kept", kept[0]]
             and level == [] and local == [] and len(local_drift) == 1 and kept[0] in local_drift[0]
-            and len(drift) == 1 and "kept" in drift[0] and "re-sync" not in drift[0] and "Max's call" in drift[0]
+            and len(drift) == 1 and "kept" in drift[0] and "sync" not in drift[0].split(";")[0] and "by hand" not in drift[0]
+            and "Max's to decide" in drift[0]
             and brain_drift(tmp / "ghm", tmp / "none") == [])
 
 
