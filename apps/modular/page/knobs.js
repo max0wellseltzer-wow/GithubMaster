@@ -26,6 +26,7 @@ const KNT={
 "fractal.STUCK":["Stuck build","seconds","How long a background map build may run before the next one takes its place.","A hung build holds the others up for longer."],
 "fractal.TOP":["Lines graded","lines","How many lines of an answer count when the search grades itself.","-"],
 "fractal.SMALL":["Smallest folder","files","How many files a folder needs to be listed at the start.","More small folders are left off the list."],
+"fractal.KIN":["Sibling repos","repos","How many sibling repos the start card names.","More sibling repos are named."],
 "graph_fresh.QUEUE":["Longest wait","seconds","How long the map waits for other heavy work before it gives up for now.","It waits longer for its turn."],
 "graph_map.NAMES":["Names per file","names","How many functions it lists for each file.","The map says more, and takes more reading."],
 "graph_map.COMMON":["Too common at","files","In how many files a name may appear before it is left off the map.","More everyday names stay on the map."],

@@ -103,9 +103,10 @@ HIDDEN_WORDS = {key: re.compile(words, re.I) for key, (words, _) in HIDDEN.items
 # 2026-12-14: a permission grant quoting a whole command that listed 11 skill names cued 5 of them.
 # The skill library lives in the brain repo, not here; it was a CLAUDE.md block every session paid for (Max, 2026-12-16).
 LIBRARY = re.compile(r"\bskill[- ]librar(y|ies)\b|\blibrarian\b", re.I)
-LIBRARY_LINE = ("skill library: `skill-library/` in the brain repo (cloud /home/user/brain, else attach max0wellseltzer-wow/brain;"
-                " PC C:\\brain). Find one: `python3 <brain>/skill-library/librarian/find.py WORDS` (`--name NAME` for an exact"
-                " name), then read and follow the SKILL.md it prints. Never read the folder whole.")
+LIBRARY_LINE = ("skill library: `skill-library/` in the brain repo. Find one with brain's own finder:"
+                " `python -B loadout/brainpath.py find WORDS` (`find --name NAME` for an exact name; `no library` means"
+                " brain is not here: attach max0wellseltzer-wow/brain), then read and follow the SKILL.md it prints."
+                " Never read the folder whole.")
 # A lasting preference in Max's own words ("from now on", "never assume", "I hate", "keep that in mind", "do it
 # without me asking"): ported from GHM Jr's taste capture (2026-12-23), where noticing taste unasked and saving it once
 # took its eval from 0.00 to 0.67-1.00. Said once per session; the note outlives the session, the prompt does not.

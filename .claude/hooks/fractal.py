@@ -555,11 +555,13 @@ def build(repo: Path) -> dict:
                 hint = f" (a folder's card id ends with /: did you mean {key + '/'!r}?)"
             warnings.append(f"kept words for {key!r} match no card, so no card shows them{hint}")
 
-    gist = ("cross repo map: GithubMaster (this repo: pieces, bench, ghm) and its sibling repos: brain "
-            "(skill-library, fractal-memory), githubmaster-pocket (phone)")
+    kin = beside(repo)                                                 # this workspace's own name, never a fixed one
+    gist = (f"cross repo map: {repo.name} (this repo) and the repos beside it: {', '.join(kin)}" if kin
+            else f"cross repo map: {repo.name} (this repo); no repo beside it")
     cards[CROSS] = ["repo", ".", cut([f"@ {CROSS}  repo  the repos side by side", f"= {gist}",
-                                      "~ brain: /home/user/brain on cloud, C:\\brain on the PC",
-                                      "~ GithubMaster: this checkout; start at CLAUDE.md"])]
+                                      f"~ {repo.name}: this checkout" + ("; start at CLAUDE.md" if (repo / "CLAUDE.md").is_file() else "")]
+                                     + [f"~ {name}: ../{name}" + ("; start at its CLAUDE.md" if (repo.parent / name / "CLAUDE.md").is_file() else "")
+                                        for name in kin])]
     terms.extend((w, CROSS) for w in set(words(CROSS) + words(gist)))
 
     out = repo / OUT
@@ -624,7 +626,22 @@ def sealed(data: bytes) -> bool:
     return tail == seal(body)
 
 
-CROSS = "cross-repo-sibling"      # one card naming GithubMaster and the repos beside it
+CROSS = "cross-repo-sibling"      # one card naming this workspace and the repos beside it (built, never fixed)
+KIN = 12                          # most sibling repos the card names
+
+
+def beside(repo: Path) -> list:
+    """The git checkouts in the folder above this one, by name. Read at build time, so in brain the card says brain is
+    this repo (2026-12-31: a fixed card told brain sessions they were in GithubMaster)."""
+    def checkout(one: Path) -> bool:          # one folder that cannot be read (C:/System Volume Information on the PC,
+        try:                                  # where GithubMaster sits at the drive root) skips only itself
+            return one.is_dir() and one.resolve() != repo.resolve() and (one / ".git").exists()
+        except OSError:
+            return False
+    try:
+        return sorted(one.name for one in repo.resolve().parent.iterdir() if checkout(one))[:KIN]
+    except OSError:
+        return []
 LAYOUT_SKIP = ("archived/", "archive/", "90-archive/", "graphify-out/")
 REF_RELATIONS = {"calls", "references", "imports", "imports_from", "indirect_call", "inherits", "uses"}   # a def-ref edge
 
@@ -1517,16 +1534,32 @@ def named_selftest(tmp: Path) -> list:
         links.append({"source": at, "target": at + "s", "relation": "contains"})
     (tmp / "graphify-out").mkdir()
     (tmp / GRAPH).write_text(json.dumps({"nodes": nodes, "links": links}), encoding="utf-8")
-    build(tmp)
+    kin = tmp.parent / f"{tmp.name}-kin"                               # a checkout beside this one
+    (kin / ".git").mkdir(parents=True)
+    locked = tmp.parent / f"{tmp.name}-locked"                         # and a folder that cannot be read (PermissionError)
+    locked.mkdir()
+    real_exists = Path.exists
+    Path.exists = lambda self, *a, **k: (_ for _ in ()).throw(PermissionError(13, "denied")) if locked in self.parents else real_exists(self, *a, **k)
+    try:
+        build(tmp)
+    finally:
+        Path.exists = real_exists
+        (kin / ".git").rmdir()
+        kin.rmdir()
+        locked.rmdir()
     db = connect(tmp)
     top = "\n".join(find(db, "doctor examines").splitlines()[1:TOP + 1])
     kit = [line for line in find(db, "kit").splitlines() if line.startswith("fil")]
     (tmp / "q.txt").write_text("kit\tloadout/kits/kit.py\nkit\t.claude/hooks/kit.py\ndoctor examines\ttools/doctorGHM.py\n", encoding="utf-8")
     right = exam(db, tmp / "q.txt")[0]
     cross_ok = find(db, "cross repo").splitlines()[1]
+    card = (db.execute("select text from cards where id=?", (CROSS,)).fetchone() or [""])[0]
     db.close()
     return (["a file named for the word asked was not in the first lines"] * ("tools/doctorGHM.py" not in top)
             + ["a cross-repo question did not return the sibling-repos card first"] * (CROSS not in cross_ok)
+            + [f"the sibling-repos card does not name this workspace as this repo: {card[:160]}"]
+            * (f"{tmp.name} (this repo)" not in card or ("GithubMaster" in card and "GithubMaster" not in tmp.name))
+            + [f"the sibling-repos card does not name the repo beside it: {card[:160]}"] * (f"~ {kin.name}: ../{kin.name}" not in card)
             + [f"two byte copies did not share one line: {kit}"] * (len(kit) != 1 or "\t= " not in kit[0])
             + [f"exam did not count a twin's path or the named file: {right}/3"] * (right != 3))
 
@@ -1893,7 +1926,9 @@ def selftest() -> int:
     bad += ["Max's words made a card too big"] * (len(card(db, "pkg07/").encode()) > CAP)
     bad += ["find went over its budget"] * (len(find(db, "parse ledger", 400).encode()) > 520)
     bad += ["find on nonsense claims a hit"] * ("nothing" not in find(db, "zzzqqq"))
-    bad += named_selftest(Path(tempfile.mkdtemp()))
+    alone = Path(tempfile.mkdtemp()) / "work"                # a folder of its own, so the repos beside it are known
+    alone.mkdir()
+    bad += named_selftest(alone)
     bad += rank_selftest(Path(tempfile.mkdtemp()))
     bad += docstring_topic_selftest(Path(tempfile.mkdtemp()))
     bad += opening_selftest(Path(tempfile.mkdtemp()))
@@ -1985,9 +2020,9 @@ def selftest() -> int:
     for n in tied["nodes"]:
         if n.get("community_name"):
             n["community_name"] = "Group " + "abcd"[int(n["community_name"][-1]) % 4]
-    seeded = []
+    seeded, folder = [], fresh_dir(json.dumps(tied))        # one folder: the sibling-repos card names it and its neighbours
     for seed in ("1", "2"):                                  # the same graph must give the same cards under any hash seed
-        folder = fresh_dir(json.dumps(tied))
+        (folder / OUT).unlink(missing_ok=True)
         subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "build", str(folder)],
                        capture_output=True, text=True, encoding="utf-8", errors="replace", env={**os.environ, "PYTHONHASHSEED": seed})
         seeded.append(sqlite3.connect(folder / OUT).execute("select id, text from cards order by id").fetchall())

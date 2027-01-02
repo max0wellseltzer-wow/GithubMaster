@@ -1,6 +1,6 @@
 """bridge.deck: GHM's clinic findings, memory notes, pulse and rejected ledger sent to Deck once each, dry-run by default.
 
-    python -B install.py <repo>          copies loom_deck.py to <repo>/.claude/hooks/; safe to run twice
+    python -B install.py <repo>          copies loom_deck.py and handoff_dirs.py to <repo>/.claude/hooks/; safe to run twice
     python -B install.py --selftest      proves it on a temp folder; exit 0 means it works
 
 Why: 2026-12-18 full-use research (IDEAS.md #15, #17, #18, #22, #23): GHM and Deck keep three memories, two handoff
@@ -10,7 +10,7 @@ stores and two "ruled out" ledgers that never meet; Deck's uptake showed 0 Deck 
 become `deck note` (same key = revision, found by `deck recall`), pulse a note + a `deck log` line on the board, the
 newest GHM handoff a `deck handoff`. Live-checked 2026-12-18 with a throwaway DECK_HOME: `deck recall passthrough`
 found a rejected-ledger line, and a second --go sent nothing.
-What it adds: .claude/hooks/loom_deck.py only. No hook, no setting (a Stop/SessionEnd hook is wiring for the integrator).
+What it adds: .claude/hooks/loom_deck.py and handoff_dirs.py (the one list of handoff folders). No hook, no setting (a Stop/SessionEnd hook is wiring for the integrator).
 Cost every session: 0 at start, 0 hook runs. Measured: not measured.
 """
 
@@ -23,6 +23,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> Path:
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "handoff_dirs.py")   # the one list of handoff folders
     return settings_merge.place(HERE, repo, "loom_deck.py")
 
 

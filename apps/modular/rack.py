@@ -28,6 +28,8 @@ sys.path.insert(0, str(HERE))
 import engine  # hits, read, rule_hit, size: Claude Code's rules for what a hook's answer means
 
 LOADOUT = HERE.parent.parent / "loadout"
+sys.path.insert(1, str(LOADOUT))
+import brainpath  # the one place brain is looked for
 MOMENT = {"SessionStart": 0, "UserPromptSubmit": 1, "PreModelSwitch": 1, "PreToolUse": 2, "SubagentStart": 2, "PostToolUse": 3,
           "PostToolUseFailure": 3, "Stop": 4, "SubagentStop": 4, "PreCompact": 4, "SessionEnd": 4}
 KINDS = "fuse relay smallest agree backup excuse dub short turns shift size night wake off rest strikes trust echo dose once cop key hold seesaw combo purse either nag eyes through".split()
@@ -208,11 +210,11 @@ def bring_skill(name, ws):
     q = subprocess.run([sys.executable, "-B", str(LOADOUT / "skillsGHM.py"), "install", str(ws), name], capture_output=True, text=True)
     if q.returncode == 0: return ""
     repo, to = LOADOUT.parent, ws / ".claude/skills" / name
-    for home in (os.environ.get("SKILL_LIBRARY"), repo / ".claude/skills", repo.parent / "brain/skill-library", "/home/user/brain/skill-library", "C:/brain/skill-library"):
+    for home in (repo / ".claude/skills", brainpath.library(ws)):
         if home and (pathlib.Path(home) / name / "SKILL.md").is_file():
             if not to.exists(): shutil.copytree(pathlib.Path(home) / name, to, ignore=shutil.ignore_patterns("__pycache__", ".git"))
             return ""
-    return "not in GithubMaster and no skill library found beside it. Set SKILL_LIBRARY to its folder. A skill of your Claude account needs no file"
+    return "not in GithubMaster and " + brainpath.NO_LIB + ". A skill of your Claude account needs no file"
 
 
 def wire(rack, ws):

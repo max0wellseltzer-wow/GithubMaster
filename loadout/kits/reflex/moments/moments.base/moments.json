@@ -4040,6 +4040,7 @@
   ".claude/hooks/guard_shortcut.py": "guards/guard/guard.shortcut/guard_shortcut.py",
   ".claude/hooks/guide_pc.py": "kits/guide/guide/guide.pc/guide_pc.py",
   ".claude/hooks/haiku_line.py": "kits/remember/compact/compact.haiku/haiku_line.py",
+  ".claude/hooks/handoff_dirs.py": "kits/handoff_dirs.py",
   ".claude/hooks/helpcost.py": "kits/find/route/route.helpcost/helpcost.py",
   ".claude/hooks/hive-bots.json": "kits/hive/bee/bee.base/hive-bots.json",
   ".claude/hooks/hive.py": "kits/hive/bee/bee.base/hive.py",

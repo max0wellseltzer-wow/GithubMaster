@@ -2,11 +2,11 @@
 
 Claude Code lists each folder here at session start (name + description only). The full SKILL.md loads only
 when the skill is used. Keep this set small: every listed skill costs context on every request.
-Everything else stays in the brain repo (`skill-library/`, ~2,580 skills) and is found with `/librarian`.
+Everything else stays in the brain repo (`skill-library/`, thousands of skills) and is found with `/librarian`.
 
 | Skill | Use it when | From |
 |---|---|---|
-| librarian | you need one of the other ~2,580 skills; finds it by task words | brain |
+| librarian | you need a skill from brain's library; runs brain's own finder by task words (`loadout/brainpath.py find`) | brain |
 | skill-maestro | picking and running the best skills for a real task | max0wellseltzer-wow/skill-maestro |
 | skill-shelf | hiding or showing skills to save tokens | brain |
 | grill-me, grilling | stress-testing a plan or design by hard questions | mattpocock/skills (MIT) |
@@ -69,8 +69,12 @@ lists how each installed plugin skill is cued; `--audit` counts, over past trans
 
 Changed from the source copies: staged-secret-scan and hook-preflight examples run from here; `hook_preflight.py` runs a
 shell-compound hook (`F=...; [ -f "$F" ] && ...`) through sh; each shipped script's `selftest()` runs in the bench.
-Changed from the source copies: `librarian` and `skill-shelf` paths point here (not `C:/...`), and
-`librarian/find.py` also looks for the library in a brain clone beside this repo (cloud sessions).
+`staged_scan.py`'s selftest sets GIT_CONFIG_GLOBAL and GIT_CONFIG_NOSYSTEM, so its fixture repo ignores the machine's git
+config (brain's copy lacks the two lines: with core.autocrlf and core.safecrlf on, its `git add` fails).
+Changed from the source copies: `skill-shelf` paths point here (not `C:/...`). `librarian` here points at brain's finder: it runs brain's `skill-library/librarian/find.py`, found by `loadout/brainpath.py` (SKILL_LIBRARY or BRAIN,
+then a brain folder beside, then /home/user/brain); `librarian/find.py` here is an old fork, unused, kept until Max
+says it goes. checkup warns (never fails) when a row marked `brain` differs from brain's committed copy (`brain_drift`);
+which copy owns each shared skill, and whether to sync it, is Max's to decide.
 `LICENSE-mattpocock-skills` is the MIT license of the mattpocock skills.
 Changed from the source copies (2026-12-31): commit e05d45791 rewrote every description to name its trigger ("Use when ...")
 inside the 250-byte listing cap, mattpocock's, davila7's and trailofbits' copies included. Each one cut from past 500 bytes

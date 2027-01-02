@@ -30,6 +30,7 @@ def install(repo: Path) -> None:
     dest = repo / ".claude" / "hooks" / "shutdown_stub.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "shutdown_stub.py", dest)
+    settings_merge.place(G / "kits", repo, "handoff_dirs.py")   # the one list of handoff folders
     settings_merge.merge(repo, {
         "SessionEnd": [{"hooks": [{"type": "command", "command": HOOK + " --end"}]}],
         "PreCompact": [{"hooks": [{"type": "command", "command": HOOK + " --end"}]}],
@@ -40,7 +41,7 @@ def install(repo: Path) -> None:
 def selftest() -> int:
     import json
     import tempfile
-    scripts = [(HERE, "shutdown_stub.py")]
+    scripts = [(HERE, "shutdown_stub.py"), (G / "kits", "handoff_dirs.py")]
     names = sorted(n for _, n in scripts)
     with tempfile.TemporaryDirectory() as t:
         ghost = Path(t) / "ghost"

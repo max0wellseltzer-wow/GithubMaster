@@ -14,7 +14,10 @@ they find - re-leaking it into the transcript.
 ## Procedure
 1. Stage by name (github-setup: root files are added BY NAME), then run
    `python .claude/skills/staged-secret-scan/staged_scan.py --repo .` (from GithubMaster). For commits already made but not pushed:
-   `python .claude/skills/staged-secret-scan/staged_scan.py --repo . --range origin/master..HEAD`.
+   `python .claude/skills/staged-secret-scan/staged_scan.py --repo . --range origin/master..HEAD`. It also reads every earlier version that goes
+   out with those commits: a key added in one commit and deleted in the next is pushed all the same. Such a finding names
+   its commit (`k.txt (commit 1a2b3c4d5, not at the tip)`); deleting the file again does not help, rewrite the commit.
+   `NOT READ` (exit 3) means git could not give a file: the scan is then no pass.
 2. A submodule shows as `SKIPPED no blob`: run the scan inside that submodule too (`--repo C:/Autotrade/tv-core`).
 3. Any finding: unstage or fix the file. Never paste the full value anywhere; the masked form (first two characters
    and the length) is enough to find the line. A real key that reached any commit is rotated, not just deleted (tell Max).
@@ -35,12 +38,14 @@ tv-blend: SKIPPED no blob (a submodule? run the scan inside it)
 STAGED SCAN: 478 file(s), 9 binary or no-blob skipped, 0 finding(s) - clean
 ```
 (`--range HEAD~5..HEAD` on C:/Autotrade, 5.8 s. The first draft ran one `git show` per file and took over two
-minutes for the same range; it also crashed on the first submodule pointer.) Exit 1 if anything is found, 2 if git fails.
+minutes for the same range; it also crashed on the first submodule pointer.) Exit 1 if anything is found, 2 if git fails,
+3 if nothing is found but something was not read.
 
 ## Proof
-- Selftest: 11 PASS lines - each key family, FAKE_ sentinels and the five email look-alikes not flagged, masking,
+- Selftest: 19 PASS lines - each key family, FAKE_ sentinels and the five email look-alikes not flagged, masking,
   waiver, binary skip, and a real temp git repo where only the STAGED content (not the working file, not an unstaged
-  file) is scanned across two blobs.
+  file) is scanned across two blobs; also a file name with a line break, a key added and deleted inside `--range`, and
+  a blob git cannot give.
 - Planted 5, caught 5: masking removed, email allowlist ignored, HEAD read instead of the index, a cat-file offset
   off by one, waiver ignored.
 - Writing this tool tripped tv-guard itself (2026-10-16): a selftest line that assigned a FAKE_ sentinel to a

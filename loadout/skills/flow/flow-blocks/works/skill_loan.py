@@ -1,8 +1,9 @@
 """skill-loan's engine (brain x skill-maestro x GHM): a skill is borrowed from the big library for one job and goes home after,
 unless it earned its place in the listing every session pays for.
 
-    shortlist   the library's best matches for the goal (librarian, over the brain clone), what each costs per request, and
-                which are here already. --set brain=<folder> when it is not beside this repo
+    shortlist   the library's best matches for the goal (brain's own finder, skill-library/librarian/find.py), what each
+                costs per request, and which are here already. brain is found by loadout/brainpath.py; --set brain=<folder>
+                names it and nothing else is tried
     lend        gate: LOAN.json {"name", "why", "instead_of": what would be done without it}: its folder is copied to
                 .claude/skills/<name>, typed only (0 bytes on other requests), after its scripts' selftests pass here and every
                 file its page names came along; .claude/skill-loans.json holds the loan
@@ -15,9 +16,13 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import sys
 from pathlib import Path
 
-from workkit import SKILLS, Bench, Job, broken, done, hollow, main, tail
+from workkit import GHM, Bench, Job, broken, done, hollow, main, tail
+
+sys.path.insert(0, str(GHM / "loadout"))
+import brainpath  # noqa: E402  the one place brain is looked for
 
 LOANS = ".claude/skill-loans.json"
 ASKING = set("borrow lend loan skill skills library brain shelf find use used using give gives back return help helps can could please want need good best nice right "
@@ -25,9 +30,10 @@ ASKING = set("borrow lend loan skill skills library brain shelf find use used us
 
 
 def library(job: Job) -> Path:
-    for folder in filter(None, (job.vars.get("brain", ""), (job.repo.parent / "brain").as_posix(), "C:/brain")):
-        if (Path(folder) / "skill-library").is_dir():
-            return Path(folder) / "skill-library"
+    named = job.vars.get("brain", "")
+    shelf = Path(named) / "skill-library" if named else brainpath.library(job.repo)   # library(): SKILL_LIBRARY as it is, whatever its name
+    if shelf is not None and shelf.is_dir():
+        return shelf
     broken("no brain clone with a skill-library: --set brain=<folder>")
 
 
@@ -39,7 +45,10 @@ def described(page: Path) -> tuple[str, str]:
 
 
 def shortlist(job: Job) -> None:
-    shelf, finder = library(job), (SKILLS / "librarian" / "find.py").as_posix()
+    shelf = library(job)
+    finder = (shelf / "librarian" / "find.py").as_posix()               # brain's finder; GithubMaster keeps none of its own
+    if not Path(finder).is_file():
+        broken(f"brain's skill-library has no librarian/find.py: {shelf}")
     asked = re.sub(r"\S*[/\\]\S*", " ", job.goal).lower()               # a path is where to look, not what for
     said = [w for w in dict.fromkeys(re.findall(r"[^\W_][\w-]{2,}", asked)) if w not in ASKING]
     words = " ".join(said or re.findall(r"[\w-]{3,}", job.goal))[:300]
@@ -132,6 +141,13 @@ def selftest() -> int:
         (shelf / n).mkdir(parents=True)
         (shelf / n / "SKILL.md").write_text(page.format(n=n, d=d), encoding="utf-8")
         (shelf / n / f"{n}.py").write_text("# --selftest\n" + code, encoding="utf-8")
+    (shelf / "librarian").mkdir()            # a stand-in for brain's finder: skills by words shared with the query
+    (shelf / "librarian" / "find.py").write_text(
+        "import os, re, sys\nfrom pathlib import Path\nlib = Path(os.environ['SKILL_LIBRARY'])\n"
+        "words = set(w.lower() for w in sys.argv[1:] if not w.startswith('-') and not w.isdigit())\n"
+        "for page in sorted(lib.glob('*/SKILL.md')):\n"
+        "    hit = len(words & set(re.findall(r'[a-z]+', page.read_text().lower())))\n"
+        "    print(f'{hit:5.1f}  {page.parent.name}  {page.as_posix()}  - x') if hit else None\n", encoding="utf-8")
     rows = [{"name": n, "bytes_listed": 60, "here": False} for n in ("zebra-count", "zebra-broken")]
     b.job.goal = "Borrow a skill from the library in ../brain that can count the zebra stripes, and give it back"
     b.expect("the owner's own words, asking and all", shortlist, "done", "zebra-count")
@@ -163,6 +179,16 @@ def selftest() -> int:
     b.expect("lent a third time", lend, "done")
     b.job.save("USED.md", "Ran `zebra-count.py --count` on notes.txt.\nhelped: yes\nshown: python -c \"print(len(open('notes.txt').readlines()))\" | says: 2\n")
     b.expect("a use that shows", settle, "kept", "owner's call")
+    import os
+    shelf.rename(b.top / "brain" / "shelf")             # SKILL_LIBRARY names it whatever its folder is called
+    before, os.environ["SKILL_LIBRARY"] = os.environ.get("SKILL_LIBRARY"), (b.top / "brain" / "shelf").as_posix()
+    try:
+        got = library(b.job)
+    except SystemExit:                                  # broken(): "no brain clone"
+        got = None
+    finally:
+        os.environ.pop("SKILL_LIBRARY") if before is None else os.environ.update(SKILL_LIBRARY=before)
+    b.check("SKILL_LIBRARY is used as it is, whatever its name", got == (b.top / "brain" / "shelf").resolve())
     b.job.vars["brain"] = (b.top / "nowhere").as_posix()
     shutil.rmtree(b.top / "brain")
     b.expect("no library", shortlist, "", "no brain clone")

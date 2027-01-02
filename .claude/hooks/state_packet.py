@@ -58,7 +58,10 @@ except ImportError:
 FRESH, CAP, WEEK = 2 * 3600, 8000, 7 * 86400
 BEFORE, KEPT, SHORT = 2400, 16, 80     # characters for all earlier messages; how many of them; a message this short is given with what it answers
 NEXT = "next"      # carried()'s name for the session that is given the packet, before it has one
-HANDOFFS = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")     # where cache.handoff writes and layout.project reads
+try:
+    from handoff_dirs import HANDOFF_DIRS as HANDOFFS     # where cache.handoff writes and layout.project reads: the one list
+except ImportError:
+    HANDOFFS = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")     # installed without it (ghm upstream places only hookkit, ears, warmrun): the same list
 PARTS = {"L0": 120, "Now": 520, "Changed": 180, "Open": 300, "Files": 150, "Do not redo": 200}     # bytes; 1,470 together
 
 
@@ -407,7 +410,11 @@ def reply(told: dict, as_brief: bool = False) -> dict | None:
         saved.write_text(make(repo, path), encoding="utf-8")      # most often mid-reply: the packet saved is of the reply before
     if told.get("hook_event_name") != "SessionStart" or not saved.is_file():
         return None
-    fresh = time.time() - saved.stat().st_mtime < FRESH and any(git(one, "status", "--porcelain") for one in repos(repo))
+    kids = repos(repo)
+    # A folder of repos with no code of its own (/home/user) has one packet for every session started there: a new one
+    # was handed another session's task as its own (2026-12-31, 8 KB). There only a /clear or a compaction gets it.
+    fresh = (kids == [repo] and time.time() - saved.stat().st_mtime < FRESH
+             and any(git(one, "status", "--porcelain") for one in kids))
     if source in ("clear", "compact") or (source == "startup" and fresh):
         if source != "compact" and path:
             carried(repo, Path(path).stem, carried(repo, NEXT))
@@ -520,6 +527,14 @@ def selftest() -> int:
         reply({"hook_event_name": "UserPromptSubmit", "cwd": str(repo), "source": "clear"}) is not None)
     run("commit", "-q", "-am", "done")
     bad += ["a fresh start on a clean tree was given an old packet"] * (given("startup") is not None)
+    parent = Path(tempfile.mkdtemp())                       # a folder of repos, no commit of its own, a child with work
+    subprocess.run(["git", "init", "-q", "--template=", str(parent)], capture_output=True)
+    subprocess.run(["git", "init", "-q", "--template=", str(parent / "kid")], capture_output=True)
+    (parent / "kid" / "k.py").write_text("x = 1\n", encoding="utf-8")
+    (saved_at(parent) or parent / "none").write_text("another session's task\n", encoding="utf-8")
+    above = lambda source: reply({"hook_event_name": "SessionStart", "cwd": str(parent), "source": source})  # noqa: E731
+    bad += ["a fresh start in a folder of repos was handed another session's packet"] * (above("startup") is not None)
+    bad += ["a /clear in a folder of repos did not get its own packet"] * (not above("clear"))
     bad += ["outside git it did something"] * (reply({"hook_event_name": "Stop", "cwd": tempfile.mkdtemp()}) is not None)
     events[0]["timestamp"] = "2020-01-01T00:00:00Z"
     events[0]["message"]["content"] = "Add rsi to bars.py " + "and say why " * 200
@@ -592,6 +607,11 @@ def selftest() -> int:
     many = packet(top)
     bad += [f"a folder of repos did not name the repo inside: {many!r}"] * (
         "git: one: " not in many or "one: uncommitted" not in many or "one:" not in brief(top))
+    with tempfile.TemporaryDirectory() as lone:            # copied without handoff_dirs.py beside it: still every folder
+        shutil.copy(__file__, lone)
+        alone = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import state_packet as m; print(list(m.HANDOFFS))", lone],
+                               cwd=lone, capture_output=True, text=True).stdout.strip()
+    bad += [f"without handoff_dirs.py the folders were {alone}, not {list(HANDOFFS)}"] * (alone != str(list(HANDOFFS)))
     if session is not None:
         os.environ["CLAUDE_PROJECT_DIR"] = session
     print("STATE PACKET FAILED" if bad else f"STATE PACKET OK ({len(text)} bytes)")
