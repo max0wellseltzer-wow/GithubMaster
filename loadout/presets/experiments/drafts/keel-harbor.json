@@ -1,7 +1,8 @@
 {
  "name": "keel-harbor",
  "start_bytes": 3000,
- "for": "keel plus three things Max asked for on 2027-01-01: web search stays on, 22 skills sit on a shelf on disk that one line names (the Skill tool stays off: its listing costs about 8.3k tokens a turn), and pull requests are merged by a background script, so no session waits on CI. A draft to measure against keel; not the default.",
+ "for": "keel + skill shelf",
+ "why": "keel plus three things Max asked for on 2027-01-01: web search stays on, 22 skills sit on a shelf on disk that one line names (the Skill tool stays off: its listing costs about 8.3k tokens a turn), and pull requests are merged by a background script, so no session waits on CI. A draft to measure against keel; not the default.",
  "pieces": [
   "moments.base",
   "deny.base",
