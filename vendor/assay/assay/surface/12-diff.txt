@@ -1,0 +1,3 @@
+# command: assay.py diff HEAD~1 HEAD
+diff HEAD~1 HEAD: 2 files changed; 0 laws of those files broken; 7 probes name them; 0 answers moved; 0 probe laws broken
+[exit 0]

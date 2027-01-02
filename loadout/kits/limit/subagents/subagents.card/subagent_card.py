@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -44,6 +45,19 @@ def ledger_of(repo: Path) -> Path:
     return (folder if folder and folder.is_dir() else repo / ".claude") / LEDGER
 
 
+def may_write(kind: str, cwd: str) -> bool:
+    """False for a helper that was given no way to write a file: Claude Code's Explore and Plan, and a project agent
+    whose `tools:` line holds neither Write nor Bash."""
+    if kind in ("Explore", "Plan"):
+        return False
+    try:
+        head = (Path(cwd or ".") / ".claude" / "agents" / f"{kind}.md").read_text(encoding="utf-8").split("\n---", 1)[0]
+    except (OSError, UnicodeDecodeError):
+        return True
+    tools = re.search(r"(?m)^tools:(.*)$", head)
+    return not tools or bool(re.search(r"\b(Write|Bash)\b", tools.group(1)))
+
+
 def decide(event: dict) -> tuple[dict | None, dict]:
     """(what to print, the ledger row) for one SubagentStop event."""
     reply = str(event.get("last_assistant_message") or "")
@@ -53,6 +67,10 @@ def decide(event: dict) -> tuple[dict | None, dict]:
         return None, row
     where = f"scratch/agents/{event.get('agent_id') or 'reply'}.md"
     row["held"] = True
+    if not may_write(str(kind), str(event.get("cwd") or "")):
+        return {"decision": "block", "reason": (
+            f"Your reply is {size:,} bytes; the cap for a reply is {limit:,}. Reply again within the cap: the "
+            "findings one line each, most important first, and say what you left out.")}, row
     return {"decision": "block", "reason": (
         f"Your reply is {size:,} bytes; the cap for a reply is {limit:,}. Write the full text to {where} "
         f"(make the folder if it is missing), then reply with at most {CARD:,} bytes: that path, and the findings "
@@ -121,6 +139,15 @@ def selftest() -> int:
     answer, _ = decide(cases[-1][1])
     if not answer or "scratch/agents/a1b2.md" not in answer["reason"] or answer.get("decision") != "block":
         bad.append("a held reply is not told where to write the full text")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:     # a helper that may not write is not told to
+        agents = Path(tmp) / ".claude" / "agents"
+        agents.mkdir(parents=True)
+        (agents / "looker.md").write_text("---\nname: looker\ntools: Read, Grep\n---\n", encoding="utf-8")
+        (agents / "doer.md").write_text("---\nname: doer\ntools: Read, Write\n---\n", encoding="utf-8")
+        for kind, writes in (("Explore", False), ("Plan", False), ("looker", False), ("doer", True), ("unknown", True)):
+            said = (decide(dict(cases[-1][1], agent_type=kind, cwd=tmp))[0] or {}).get("reason", "")
+            bad += [f"{kind}: a long reply was let through"] * (not said)
+            bad += [f"{kind} was {'not ' * writes}told to write a file"] * (("scratch/agents/" in said) != writes)
     os.environ["GHM_CARD_BYTES"] = "0"
     if decide(cases[-1][1])[0]:
         bad.append("GHM_CARD_BYTES=0 did not turn the hold off")

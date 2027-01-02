@@ -10,7 +10,7 @@ how to print the lines it needs, the file named as the command named it, so the 
 folder; stderr and the flags are kept, the command is never changed. Anything else passes
 untouched: a part of a file (`head -N`, `sed -n '1,Np'` with N short of the end: a session that names its lines wants those;
 outlined from 2026-12-04 to 2026-12-24, that cost 12% more when the lines were needed and saved 4% when not), two
-commands, a pipe, a redirect, a file with fewer than 3 marks.
+commands, a pipe, a redirect, a file with fewer than 3 marks, an output that is not what the file read again holds.
 The bytes are one call away: the same command with ` # all` on the end passes untouched.
 Replayed 2026-12-19 (trim_bench.py, 147 transcripts, workshop/research/2026-12-18_burst-control/trim-tournament.md):
 saves 3,134 B net of trim.pointer, standing after it, and hides no error line; installed here.
@@ -40,6 +40,16 @@ def shell_words(text: str) -> list[str] | None:
         return shlex.split(text)
     except ValueError:
         return None
+
+
+def shows(stdout: str, text: str, numbered: bool, preview: bool) -> bool:
+    """True when `stdout` is the file `text` as `cat [-n]` or `sed -n p` prints it (its start, for a saved output's
+    preview): the file is read again here, and a cwd that is not the command's folder names another file."""
+    tidy = lambda part: "\n".join(line.rstrip() for line in part.splitlines()).strip("\n")   # noqa: E731
+    got, want = tidy(stdout), tidy(text)
+    if numbered:
+        got = re.sub(r"(?m)^ *\d+(?:\t|$)", "", got).strip("\n")
+    return want.startswith(got) if preview else got == want
 
 
 def printed(command: str, cwd: str) -> tuple[Path, str, int | None] | None:
@@ -101,6 +111,9 @@ def reply(told: dict) -> dict | None:
     except (OSError, UnicodeDecodeError):
         return None
     lines = text.splitlines()
+    preview = bool(out.get("persistedOutputPath"))
+    if not shows(stdout, text, " cat -n " in f" {command} ", preview):
+        return None
     if len(lines) < BIG or keep is not None and keep < len(lines):
         return None                                          # a small file, or lines the session named: as printed
     marks = outline(path, text)
@@ -135,8 +148,8 @@ def selftest() -> int:
     (tmp / "a.py").write_text("x = 1\n", encoding="utf-8")
     (tmp / "#x.py").write_text(body, encoding="utf-8")                  # bash reads `cat #x.py` as a bare `cat`
     for cwd, command in ((sub, "cd sub && cat big.py"), (sub, "cd .. && cat big.py")):   # cwd as Claude Code passes it
-        told = json.dumps(reply({"tool_name": "Bash", "cwd": str(cwd), "tool_input": {"command": command},
-                                 "tool_response": {"stdout": body, "stderr": "", "interrupted": False}}))
+        told = json.dumps(reply({"tool_name": "Bash", "cwd": str(cwd), "tool_input": {"command": command}, "tool_response":
+                                 {"stdout": (sub / "big.py").read_text(encoding="utf-8"), "stderr": "", "interrupted": False}}))
         bad += [f"{command!r} in {cwd.name} did not outline sub/big.py"] * ("def g0" not in told)
     for command in ("cat big.py # all", "cat a.py big.py", "cat -A big.py", "cat #x.py", "sed -n '100,700p' big.py", "sed -n 1,300p big.py", "cat big.py | head", "cat big.py other.py",
                     "cat big.py > copy.py", "cat $(ls big.py)", "cat no.py", "grep -n def big.py"):
@@ -156,8 +169,17 @@ def selftest() -> int:
         bad += [f"{command!r} was changed"] * (ask(command, stdout=first(n)) is not None)
     # the command it suggests names the file as the session typed it, so it runs from the same folder
     for command, file in (("cat sub/big.py", "sub/big.py"), (f"cat {shlex.quote(str(big))}", str(big)), ("cat ../" + tmp.name + "/big.py", f"../{tmp.name}/big.py")):
-        told = (ask(command) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
+        shown = (tmp / file).read_text(encoding="utf-8")
+        told = (ask(command, stdout=shown) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
         bad += [f"{command!r}: the suggested command does not name the file as typed"] * (f"sed -n 'A,Bp' {shlex.quote(shell_words(shlex.quote(file))[0])}, or" not in told)
+    # a cwd that is not the folder `cd` went to names another file of the same name: its outline is not what was printed
+    other = (sub / "big.py").read_text(encoding="utf-8")
+    bad += ["a file that was not printed was outlined in place of the output"] * (ask("cd sub && cat big.py", stdout=other) is not None)
+    numbered = "".join(f"{n:6}\t{line}\n" for n, line in enumerate(body.splitlines(), 1))
+    bad += ["`cat -n` output as cat prints it was passed whole"] * (ask("cat -n big.py", stdout=numbered) is None)
+    bad += ["an output with its last newline trimmed was passed whole"] * (ask("cat big.py", stdout=body.rstrip()) is None)
+    bad += ["a preview of a saved output was passed whole"] * (ask("cat big.py", stdout=body[:len(body) * 3 // 4],
+                                                                   persistedOutputPath="x") is None)
     short = len(json.dumps(ask("cat big.py")).encode())
     for item in bad:
         print("  " + item)

@@ -25,7 +25,9 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
-FOLDERS = "node_modules,.venv,venv,site-packages,dist,build,__pycache__,.tox,.mypy_cache"
+# the second line: what gitingest also leaves out of a repo it reads (its DEFAULT_IGNORE_PATTERNS, MIT); a folder people keep source in is not taken
+FOLDERS = ("node_modules,.venv,venv,site-packages,dist,build,__pycache__,.tox,.mypy_cache,"
+           ".nox,.pytest_cache,.ruff_cache,.gradle,.next,.nuxt,.svelte-kit,.parcel-cache,.turbo,bower_components,.eggs,.terraform")
 NEVER = re.compile(r"\.min\.(js|css)$|(^|[/\\])\.git[/\\]objects([/\\]|$)")
 
 
@@ -55,6 +57,7 @@ def selftest() -> int:
         got = reply({"hook_event_name": "PreToolUse", "tool_name": tool, "cwd": str(top), "tool_input": ask}, folders)
         return got and got["hookSpecificOutput"]["permissionDecisionReason"]
     refused = [("Grep", dict(pattern="def x", path="/r/node_modules"), "node_modules"), ("Glob", dict(pattern=".venv/**/*.py"), ".venv"),
+               ("Grep", dict(pattern="x", path="/r/web/.next"), ".next"),
                ("Read", dict(file_path="/r/static/app.min.js"), "machine-made"), ("Read", dict(file_path="/r/a.min.css"), "machine-made"),
                ("Read", dict(file_path="/r/.git/objects/ab/cdef"), "machine-made")]
     for tool, ask, word in refused:

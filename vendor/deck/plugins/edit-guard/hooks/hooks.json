@@ -1,0 +1,17 @@
+{
+  "description": "edit-guard: refuse edits that would leave a .py, .json or .toml file unparsable; land edits off only by whitespace",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if command -v python3 >/dev/null 2>&1; then exec python3 -S \"${CLAUDE_PLUGIN_ROOT}/guard.py\"; else exec python -S \"${CLAUDE_PLUGIN_ROOT}/guard.py\"; fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

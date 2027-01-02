@@ -1,0 +1,9 @@
+about = "Fix a bug: reproduce, fix, prove it stays fixed"
+steps = [
+  "Reproduce it: a failing test or the exact command",
+  "Find the cause; log it (deck log)",
+  "Fix it",
+  { text = "Run Deck's tests", run = "deck-selftest" },
+  { text = "Red team it: a second session tries to break it (deck redteam)", size = "large" },
+  "Save a handoff (deck handoff TEXT)",
+]

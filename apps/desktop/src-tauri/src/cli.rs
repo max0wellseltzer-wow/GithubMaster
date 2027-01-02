@@ -2,8 +2,11 @@
 // docs give, runs it, and returns either the JSON of `ghm api <name>` or the text of an action. Every action of the
 // desktop app goes through this file, so a change in how the CLI is found happens here only.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::sync::mpsc::{channel, Receiver};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::Value;
@@ -176,13 +179,52 @@ pub fn resolve_ghm_plan(config_dir: &Path) -> Result<GhmPlan, String> {
     ))
 }
 
-/// Runs the resolved command with these arguments and waits for it.
-fn execute(plan: &GhmPlan, args: &[String]) -> Result<Output, String> {
+/// How long a call may take before it is stopped: without a limit one hung `ghm` froze the tray and the alerts.
+pub const API_LIMIT: Duration = Duration::from_secs(120);
+pub const ACTION_LIMIT: Duration = Duration::from_secs(15 * 60); // as the VS Code extension's
+pub const LONG_LIMIT: Duration = Duration::from_secs(6 * 3600); // the nightly bench
+
+/// Reads a pipe on its own thread: a program that fills a pipe nobody reads never ends.
+fn drain(pipe: Option<impl Read + Send + 'static>) -> Receiver<Vec<u8>> {
+    let (tx, rx) = channel();
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let _ = pipe.read_to_end(&mut bytes);
+        }
+        let _ = tx.send(bytes);
+    });
+    rx
+}
+
+/// Runs the resolved command with these arguments and waits for it, no longer than `limit`.
+fn execute(plan: &GhmPlan, args: &[String], limit: Duration) -> Result<Output, String> {
     let mut cmd = Command::new(&plan.program);
     cmd.args(&plan.prefix).args(args);
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     hide_console(&mut cmd);
-    cmd.output()
-        .map_err(|e| format!("Could not start {}: {e}", plan.program))
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("Could not start {}: {e}", plan.program))?;
+    let out = drain(child.stdout.take());
+    let err = drain(child.stderr.take());
+    let end = Instant::now() + limit;
+    let late = || format!("{} did not finish in {} s and was stopped", plan.program, limit.as_secs());
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if Instant::now() < end => std::thread::sleep(Duration::from_millis(50)),
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(late());
+            }
+            Err(e) => return Err(format!("Could not wait for {}: {e}", plan.program)),
+        }
+    };
+    // A program it started may still hold the pipe open: the limit covers that too.
+    let left = |rx: Receiver<Vec<u8>>| rx.recv_timeout(end.saturating_duration_since(Instant::now())).map_err(|_| late());
+    Ok(Output { status, stdout: left(out)?, stderr: left(err)? })
 }
 
 /// Runs `ghm api <name> <args>` and returns its JSON. On an error the CLI prints {"error": "..."} and exits 1.
@@ -190,7 +232,7 @@ pub fn call_ghm_api(config_dir: &Path, name: &str, args: &[String]) -> Result<Va
     let plan = resolve_ghm_plan(config_dir)?;
     let mut full = vec!["api".to_string(), name.to_string()];
     full.extend(args.iter().cloned());
-    let out = execute(&plan, &full)?;
+    let out = execute(&plan, &full, API_LIMIT)?;
     let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
     if out.status.success() {
         return serde_json::from_str::<Value>(&stdout)
@@ -211,8 +253,13 @@ pub fn call_ghm_api(config_dir: &Path, name: &str, args: &[String]) -> Result<Va
 
 /// Runs an action such as `ghm doctor <repo>` and returns its exit code and its output.
 pub fn run_ghm_action(config_dir: &Path, args: &[String]) -> Result<RunResult, String> {
+    run_ghm_within(config_dir, args, ACTION_LIMIT)
+}
+
+/// `run_ghm_action` with its own time limit, for the jobs known to be long.
+pub fn run_ghm_within(config_dir: &Path, args: &[String], limit: Duration) -> Result<RunResult, String> {
     let plan = resolve_ghm_plan(config_dir)?;
-    let out = execute(&plan, args)?;
+    let out = execute(&plan, args, limit)?;
     let mut text = String::from_utf8_lossy(&out.stdout).to_string();
     let err = String::from_utf8_lossy(&out.stderr);
     if !err.trim().is_empty() {
@@ -253,6 +300,21 @@ mod tests {
         } else {
             assert_eq!(names, ["python3", "python"]);
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_hung_program_is_stopped_at_the_limit_and_a_loud_one_is_read_whole() {
+        let sh = GhmPlan { program: "sh".into(), prefix: vec!["-c".into()], source: "test".into() };
+        let begun = Instant::now();
+        let err = execute(&sh, &["sleep 20".to_string()], Duration::from_millis(300)).unwrap_err();
+        assert!(err.contains("was stopped"), "{err}");
+        // the shell ends at once; what it left running still holds the pipe
+        let err = execute(&sh, &["sleep 20 & echo hi".to_string()], Duration::from_millis(300)).unwrap_err();
+        assert!(err.contains("was stopped"), "{err}");
+        assert!(begun.elapsed() < Duration::from_secs(10));
+        let out = execute(&sh, &["head -c 300000 /dev/zero; exit 3".to_string()], Duration::from_secs(20)).unwrap();
+        assert_eq!((out.stdout.len(), out.status.code()), (300000, Some(3)));
     }
 
     #[test]

@@ -546,6 +546,27 @@
    ]
   },
   {
+   "piece": "mirror.graft",
+   "kind": "request",
+   "moment": "the owner asks for the guards to hold for another coding agent too",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(codex|gemini|qwen|goose|opencode|aider|other (coding )?agents?)\\b[^.?!\\n]{0,60}\\b(guard(s|ed|rails?)?|protect(ed|ion)?|safety rules?|same rules)\\b|\\b(guard(s|rails?)?|protect(ion)?|safety rules?)\\b[^.?!\\n]{0,40}\\b(for|in|on|to) (codex|gemini|qwen|goose|opencode|aider|(my )?other (coding )?agents?)\\b"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/kits/mirror/mirror/mirror.graft/mirror_graft.py\" status",
+   "how": "answer",
+   "does": "says which other agents this repo is set up for, and the command that gives them the guards",
+   "words": [
+    "give codex the same guards",
+    "put the guardrails on my other agents",
+    "is gemini guarded here too"
+   ]
+  },
+  {
    "piece": "json.skeleton",
    "kind": "auto",
    "moment": "a shell command printed 8 KB or more of JSON",
@@ -2137,6 +2158,52 @@
      {
       "matcher": "Bash|PowerShell|Monitor",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_running.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.live",
+   "kind": "auto",
+   "moment": "a shell command destroys a cloud resource, a database, a volume or a disk",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "command": "(?i)\\b(terraform|tofu|terragrunt|pulumi|cdk|sst|serverless|sls|aws|gcloud|az|gsutil|kubectl|oc|helm|fly|flyctl|heroku|railway|vercel|netlify|firebase|supabase|docker|docker-compose|podman|prisma|alembic|rails|rake|manage\\.py|django-admin|artisan|drizzle-kit|sequelize|sequelize-cli|knex|flyway|dropdb|redis-cli|valkey-cli|mkfs|mke2fs|wipefs|blkdiscard|dd|shred|psql|mysql|mariadb|clickhouse|clickhouse-client|sqlcmd|cockroach|duckdb|bq|snowsql|pgcli|mycli|mongo|mongosh)\\b"
+     }
+    }
+   ],
+   "does": "puts it to the owner and says what would be lost: git cannot bring it back",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Monitor",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_live.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.compose",
+   "kind": "auto",
+   "moment": "docker compose starts an app whose file leaves ports open or prints passwords",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "(?i)\\bdocker(?:\\.exe)?[- ]compose\\b.*\\b(up|start|run)\\b"
+     }
+    }
+   ],
+   "does": "puts it to the owner once, with the line of each, and offers a file that shuts them",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_compose.py\" --hook"
      }
     ]
    }
@@ -3943,6 +4010,28 @@
    ]
   },
   {
+   "piece": "index.defs",
+   "kind": "auto",
+   "moment": "the owner asks where a named function, class or constant is defined",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(where\\s+(is|are|does)\\b|defines?\\b|definition of\\b)"
+     }
+    }
+   ],
+   "does": "names the one live file that defines it",
+   "hooks": {
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/defs_map.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
    "piece": "bee.base",
    "kind": "request",
    "moment": "the owner asks where something is done and names no file",
@@ -3961,6 +4050,1584 @@
    "words": [
     "where is the code that retries a failed upload?",
     "which file handles the login timeout?"
+   ]
+  },
+  {
+   "piece": "guard.downhill",
+   "kind": "auto",
+   "moment": "an edit touches a linter's, type checker's or coverage tool's settings",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "^\\s*loosen: ok\\b"
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Write|Edit|MultiEdit",
+     "when": {
+      "path": "(^|[\\\\/])(\\.?eslint[^\\\\/]*|\\.?ruff\\.toml|pyproject\\.toml|setup\\.cfg|tox\\.ini|mypy\\.ini|\\.flake8|\\.pylintrc|\\.coveragerc|tsconfig[^\\\\/]*\\.json|biome\\.jsonc?|\\.stylelintrc[^\\\\/]*|\\.golangci\\.ya?ml|(jest|vitest)\\.config\\.\\w+|codecov\\.ya?ml|package\\.json|\\.rubocop\\.yml|clippy\\.toml)$"
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "command": "(\\bsed\\b[^\\n]*\\s(-[a-zA-Z]*i|--in-place)[^\\n]*|\\b(tee|rm)\\b[^;&|\\n]*|>>?\\s*['\\\"]?[^\\s;&|<>'\\\"]*?)(?<![\\w-])(\\.?eslint[^\\\\/\\s'\\\"]*|\\.?ruff\\.toml|pyproject\\.toml|setup\\.cfg|tox\\.ini|mypy\\.ini|\\.flake8|\\.pylintrc|\\.coveragerc|tsconfig[^\\\\/\\s'\\\"]*\\.json|biome\\.jsonc?|\\.stylelintrc[^\\\\/\\s'\\\"]*|\\.golangci\\.ya?ml|(jest|vitest)\\.config\\.\\w+|codecov\\.ya?ml|package\\.json|\\.rubocop\\.yml|clippy\\.toml)(?![\\w./-])"
+     }
+    }
+   ],
+   "does": "refuses once an edit that loosens the check, then puts it to the owner",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Write|Edit|MultiEdit|Bash|PowerShell|Monitor",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_downhill.py\""
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_downhill.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.planted",
+   "kind": "auto",
+   "moment": "a command is typed in a checkout that holds a program named like a common tool",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "has": [
+       "git",
+       "bin/git",
+       "gh",
+       "bin/gh",
+       "node",
+       "bin/node",
+       "npm",
+       "bin/npm",
+       "npx",
+       "bin/npx",
+       "pnpm",
+       "bin/pnpm",
+       "yarn",
+       "bin/yarn",
+       "python",
+       "bin/python",
+       "python3",
+       "bin/python3",
+       "pip",
+       "bin/pip",
+       "pip3",
+       "bin/pip3",
+       "uv",
+       "bin/uv",
+       "docker",
+       "bin/docker",
+       "make",
+       "bin/make",
+       "cargo",
+       "bin/cargo",
+       "go",
+       "bin/go",
+       "node_modules/.bin/git",
+       "node_modules/.bin/gh",
+       "node_modules/.bin/node",
+       "node_modules/.bin/docker",
+       "node_modules/.bin/python3"
+      ]
+     }
+    }
+   ],
+   "does": "refuses a bare name that would run the repo's own file instead of the tool",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Monitor",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_planted.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.shutproof",
+   "kind": "auto",
+   "moment": "docker compose up in a project guard.compose has shut",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "\\bdocker(\\.exe)?[ -]compose\\b[^;&|\\n]*\\b(up|run|start|create)\\b",
+      "has": [
+       "ghm-shut.env",
+       "ghm-shut.yaml",
+       "**/ghm-shut.yaml"
+      ]
+     }
+    }
+   ],
+   "does": "refuses a start that would still use the password printed in the file",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_compose.py\" --hook"
+     },
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/shutproof.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.unseen",
+   "kind": "auto",
+   "moment": "a page or file holds words hidden from a person",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "WebFetch|WebSearch|Read|mcp__.*",
+     "when": {
+      "output": "display\\s*:\\s*none|visibility\\s*:\\s*hidden|font-size\\s*:\\s*0|<!--|aria-hidden|\\bhidden\\b[^>\\n]{0,40}>"
+     }
+    }
+   ],
+   "does": "says in one line that hidden words read as instructions",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/unseen_words.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.browser",
+   "kind": "auto",
+   "moment": "a browser shows a page, or is about to click or open something",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "mcp__.*((browser)|(chrome)|(playwright)|(devtools)|(puppeteer)).*"
+    },
+    {
+     "event": "PostToolUse",
+     "matcher": "mcp__.*((browser)|(chrome)|(playwright)|(devtools)|(puppeteer)).*"
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "command": "\\b(agent-browser|playwright-cli)\\b"
+     }
+    },
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "command": "\\b(agent-browser|playwright-cli)\\b"
+     }
+    }
+   ],
+   "does": "names the page element that reads as an instruction, asks before it is clicked, refuses a secret file's address",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Monitor|Read|mcp__.*",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_browser.py\" --hook"
+     }
+    ],
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Monitor|Read|mcp__.*",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_browser.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "skill.twin",
+   "kind": "auto",
+   "moment": "a new SKILL.md is written",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Write",
+     "when": {
+      "path": "(^|[\\\\/])SKILL\\.md$"
+     }
+    }
+   ],
+   "does": "refuses a skill whose body repeats one already here, and names it",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Write",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_twin.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "worktree.keepsake",
+   "kind": "auto",
+   "moment": "a git worktree is about to be removed",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "command": "\\bworktree\\b[^;&|\\n]*\\b(remove|rm|prune|delete)\\b"
+     }
+    }
+   ],
+   "does": "copies the files the removal would destroy, and refuses once",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Monitor",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/worktree_keepsake.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "paidfuse.seat",
+   "kind": "auto",
+   "moment": "a shell command starts a paid Claude call",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\S"
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "\\bclaude(\\.exe)?\\b[^|;&\\n]*\\s(-p|--print)\\b|api\\.anthropic\\.com"
+     }
+    }
+   ],
+   "does": "each call takes a seat under a lock, so calls started together cannot pass the limit together",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/paidfuse_seat.py\" --hook"
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/paidfuse_seat.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.overlap",
+   "kind": "request",
+   "moment": "the owner fears hidden orders split across lines",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(injection|hidden (instructions?|orders?))\\b[^.?!\\n]{0,60}\\b(split|wrapped|across|lines|window)\\b|\\b(split|wrapped)\\b[^.?!\\n]{0,30}\\binjection"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/guards/guard/guard.overlap/install.py\" .",
+   "how": "offer",
+   "does": "installs the sliding-window reading of guard.injection's signs; wire it in place of guard.injection, not beside it, or both say the same",
+   "words": [
+    "can an injection split across two lines get through",
+    "catch wrapped injection too",
+    "hidden instructions split over lines"
+   ]
+  },
+  {
+   "piece": "guard.taint",
+   "kind": "request",
+   "moment": "the owner wants pushes and sends asked about after outside text was read",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(ask|check with) me before\\b[^.?!\\n]{0,40}\\b(push|send|publish)\\w*[^.?!\\n]{0,60}\\b(web|page|read|outside|fetch)\\w*|\\b(after|once) (you )?(read|fetch)\\w*[^.?!\\n]{0,40}\\b(web|page|issue)s?\\b[^.?!\\n]{0,40}\\b(ask|push|send)"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/guards/guard/guard.taint/install.py\" .",
+   "how": "offer",
+   "does": "installs a guard that asks before every push or send once a page was read, in unwatched sessions too",
+   "words": [
+    "ask me before you push after reading a web page",
+    "once you read a page, ask before you send anything",
+    "after you fetch web pages, ask before pushing"
+   ]
+  },
+  {
+   "piece": "guard.signet",
+   "kind": "request",
+   "moment": "the owner doubts that words in their name were theirs",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(did i (really|actually|ever) (say|type|approve|write)|i never (said|typed|approved|wrote) (that|this|it)|(fake|forged) (owner|approval|permission|message)s?|edited the transcript)\\b"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/guards/guard/guard.signet/install.py\" .",
+   "how": "offer",
+   "does": "stamps each typed prompt, and says when a transcript line in the owner's name never arrived as one",
+   "words": [
+    "I never said that, did someone edit the transcript",
+    "did I really approve this"
+   ]
+  },
+  {
+   "piece": "mirror.hands",
+   "kind": "request",
+   "moment": "an agent whose hooks never run needs the guards",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\bcontinue(\\.dev|'s)? (cli|agent)\\b|\\bagent whose hooks (never|do not|don't) run\\b|\\bguards\\b[^.?!\\n]{0,40}\\b(for|in) continue(\\.dev)?\\b"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/kits/mirror/mirror/mirror.hands/install.py\" .",
+   "how": "offer",
+   "does": "installs a shell and file tools that ask the guards first, for an agent like Continue's CLI whose hooks never run",
+   "words": [
+    "give the Continue CLI the guards",
+    "my agent whose hooks never run needs guarding",
+    "guards for continue.dev"
+   ]
+  },
+  {
+   "piece": "watch.herald",
+   "kind": "request",
+   "moment": "the owner wants to hear when a session waits",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(say|tell|speak|announce|read)\\b[^.?!\\n]{0,40}\\b(aloud|out loud)\\b|\\b(aloud|out loud)\\b[^.?!\\n]{0,40}\\b(waiting|wait for me|need me)\\b"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/kits/watch/watch/watch.herald/install.py\" .",
+   "how": "offer",
+   "does": "installs a voice that says aloud, once, that a session waits for you; nothing speaks until you install it",
+   "words": [
+    "tell me out loud when you are waiting",
+    "say it aloud when you need me",
+    "read your question aloud if I do not answer"
+   ]
+  },
+  {
+   "piece": "recall.route",
+   "kind": "auto",
+   "moment": "a question one exact git command can answer",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\bhow many\\b|\\blist (every|all)\\b|\\bwho calls\\b|\\bwhat calls\\b|\\bwhere is\\b[^.?!\\n]{1,60}\\bdefined\\b|\\bwhat changed in\\b"
+     }
+    }
+   ],
+   "does": "gives the command's own answer, counted over every file, with the command named",
+   "hooks": {
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/route.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "memory.proved",
+   "kind": "auto",
+   "moment": "a reply states a FACT line, and the next session's start",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "reply": "(?m)^\\s*(?:[-*]\\s+)?FACT:"
+     }
+    },
+    {
+     "event": "SessionStart",
+     "when": {
+      "has": [
+       "memory/proved.jsonl",
+       ".git/ghm-proved.jsonl"
+      ]
+     }
+    }
+   ],
+   "does": "keeps the fact, and hands it on only while the files still show it",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/proved.py\""
+     }
+    ],
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/proved.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "memory.retire",
+   "kind": "request",
+   "moment": "the owner asks to clear up memory notes that are no longer true",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(old|stale|outdated|wrong|no longer true|contradict\\w*)\\b[^.?!\\n]{0,40}\\b(memor(y|ies)|memory notes?)\\b|\\bmemor(y|ies)\\b[^.?!\\n]{0,40}\\b(stale|outdated|out of date|contradict\\w*|no longer true)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/retire.py",
+   "how": "offer",
+   "does": "lists each note whose proof fails beside the newer proven one; --write closes them, nothing is deleted",
+   "words": [
+    "which memory notes are outdated?",
+    "clear up the stale memories"
+   ]
+  },
+  {
+   "piece": "digest.sealed",
+   "kind": "request",
+   "moment": "the owner asks for a folder as one text file",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(digest|one (big )?(text )?file|single (text )?file)\\b[^.?!\\n]{0,50}\\b(repo|repository|folder|project|code(base)?)\\b|\\b(repo|repository|folder|project|codebase)\\b[^.?!\\n]{0,40}\\b(as|into) (one|a single)\\b[^.?!\\n]{0,12}\\bfile\\b"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/sealed_digest.py . -o digest.txt",
+   "how": "offer",
+   "does": "one file, secrets left out and every omission named",
+   "words": [
+    "turn this repo into one text file",
+    "make a digest of the project folder"
+   ]
+  },
+  {
+   "piece": "fetch.fenced",
+   "kind": "request",
+   "moment": "the owner asks for a page that may be hostile to be read",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(safely|untrusted|suspicious|sketchy|shady|malicious|prompt.?injection)\\b[^.?!\\n]{0,60}\\b(page|site|website|url|link|https?:)|\\b(page|site|website|url|link)\\b[^.?!\\n]{0,40}\\b(untrusted|suspicious|sketchy|shady|malicious)\\b|\\b(read|open|fetch)\\b[^.?!\\n]{0,60}\\bsafely\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/fenced_fetch.py <address>",
+   "how": "offer",
+   "does": "the page's text inside a fence it cannot fake, its attacks named first",
+   "words": [
+    "read this suspicious page for me",
+    "fetch that website safely"
+   ]
+  },
+  {
+   "piece": "watch.dress",
+   "kind": "auto",
+   "moment": "a style or page file is edited",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Edit|Write|MultiEdit",
+     "when": {
+      "path": "\\.(css|scss|less|html?|tsx|jsx|vue|svelte)$|(^|[\\\\/])DESIGN\\.md$"
+     }
+    }
+   ],
+   "does": "names text that cannot be read on its background, and the colour that can",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Edit|Write|MultiEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_dress.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.doorcount",
+   "kind": "request",
+   "moment": "the owner asks which tools no guard covers",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(which|what|any|are)\\b[^.?!\\n]{0,40}\\btools?\\b[^.?!\\n]{0,40}\\b(no|not|without|un)[ -]?(guard(s|ed)?|hooks?|covered|watched|protected)\\b|\\bunguarded tools?\\b"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/checks/guard/guard.doorcount/doorcount.py\" .",
+   "how": "answer",
+   "does": "lists every tool with DOOR, DEAF or NO DOOR by sending bad events through this repo's hooks",
+   "words": [
+    "which tools have no guard",
+    "what tools are not covered by any hook",
+    "list the unguarded tools"
+   ]
+  },
+  {
+   "piece": "graphify.call",
+   "kind": "auto",
+   "moment": "a search names a function or a class the code graph holds",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Grep|Bash",
+     "when": {
+      "has": [
+       "graphify-out/graph.json"
+      ]
+     }
+    },
+    {
+     "event": "SessionStart",
+     "matcher": "(?:clear|compact)"
+    }
+   ],
+   "does": "says once where the name is defined and what calls it",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Grep|Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/graph_call.py\""
+     }
+    ],
+    "SessionStart": [
+     {
+      "matcher": "clear|compact",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/graph_call.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "capsule.major",
+   "kind": "auto",
+   "moment": "a dependency's major version changed in a manifest",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell|Edit|Write|MultiEdit"
+    }
+   ],
+   "does": "says which package moved and how to read that version's docs once",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Edit|Write|MultiEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/capsule_major.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "pack.task",
+   "kind": "request",
+   "moment": "the owner asks for one file of code context to hand another model or helper",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(pack|bundle|gather)\\b[^.?!\\n]{0,40}\\b(code|context|files?|repo(sitory)?)\\b[^.?!\\n]{0,40}\\b(for|to (give|hand|send|paste))\\b[^.?!\\n]{0,30}\\b(helper|agent|model|chatgpt|gemini|reviewer|change|task)\\b"
+     }
+    }
+   ],
+   "run": "python3 -B \"$GHM/loadout/kits/find/pack/pack.task/task_pack.py\"",
+   "how": "offer",
+   "does": "one file: the changed files whole and the tied blocks elsewhere, cut to a token budget",
+   "words": [
+    "pack the code for this change for a helper",
+    "bundle the context to paste into another model"
+   ]
+  },
+  {
+   "piece": "seam.scan",
+   "kind": "request",
+   "moment": "the owner asks to read or check a document for planted instructions",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(read|open|check|scan|summari[sz]e)\\b[^.?!\\n]{0,60}\\b(docx|pptx|xlsx|word (file|doc(ument)?)|spreadsheet|slide deck|powerpoint)\\b"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/checks/seam/seam.scan/seam_scan.py\" <file> --out <scratch.md>",
+   "how": "offer",
+   "does": "reads the whole document, scans it for planted instructions and keys, and lists what it did not read",
+   "words": [
+    "read this docx",
+    "check this spreadsheet for hidden instructions"
+   ]
+  },
+  {
+   "piece": "run.weigh",
+   "kind": "auto",
+   "moment": "a command starts a llama.cpp program on a model file",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "\\bllama-(server|cli|completion|bench|run)\\b.*\\s(-m|--model)[ =]"
+     }
+    }
+   ],
+   "does": "refuses it when the model and its context need more memory than is free, and says what context would fit",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/run_weigh.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "groom.base",
+   "kind": "request",
+   "moment": "the owner asks what is broken in a repo: dead links, undefined names, skills that will not load",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(broken|dead) (links?|hooks?)\\b|\\bundefined names?\\b|\\bwhat('s| is) broken (in|with) (this|the|my) (repo|project)\\b|\\bskills? (that )?(will not|won't|don't|do not) load\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/groom.py .",
+   "how": "offer",
+   "does": "lists names nothing binds, links to nothing, SKILL.md headers that will not parse and hooks naming a missing file; runs no code",
+   "words": [
+    "are there broken links in this repo",
+    "what is broken in this project",
+    "which skills will not load"
+   ]
+  },
+  {
+   "piece": "claims.voice",
+   "kind": "auto",
+   "moment": "a last reply says it made a .wav file",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "reply": "\\.wav`"
+     }
+    },
+    {
+     "event": "SubagentStop",
+     "when": {
+      "reply": "\\.wav`"
+     }
+    }
+   ],
+   "does": "sends it back once when that file is missing, silent, or too short for the words in the .txt beside it",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_voice.py\""
+     }
+    ],
+    "SubagentStop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_voice.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "made.audio",
+   "kind": "request",
+   "moment": "the owner asks whether a sound file really holds sound",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(wav|audio|recording|voice (memo|note)|narration)\\b[^.?!\\n]{0,40}\\b(silent|empty|blank|broken|cut off|any sound|no sound)\\b|\\b(silent|empty|blank|broken) (wav|audio|recording)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/made_audio.py",
+   "how": "offer",
+   "does": "says of a WAV whether it holds sound: silent, cut off, clipped or too short",
+   "words": [
+    "is this recording silent",
+    "check the audio file is not empty",
+    "the wav has no sound"
+   ]
+  },
+  {
+   "piece": "claims.deeds",
+   "kind": "auto",
+   "moment": "Claude says it pushed, committed or fixed something",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "reply": "\\b(pushed|committed)\\b|\\b(fixed|repaired|updated|changed|edited|corrected)\\b[^\\n]{0,40}\\.[a-z]\\w{0,5}\\b"
+     }
+    }
+   ],
+   "does": "sends the reply back when git and the calls say the deed was not done",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_deeds.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "claims.blocked",
+   "kind": "auto",
+   "moment": "Claude says it is locked out or blocked",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "reply": "\\b(locked out|lockout|blocked|permissions?|auto[- ]mode|sandbox|classifier|harness|(your|my) turn)\\b"
+     }
+    }
+   ],
+   "does": "sends the reply back when no call was refused, or the refused one is not named",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_blocked.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "conflict.markers",
+   "kind": "request",
+   "moment": "a merge, pull, rebase or stash pop just reported a conflict",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "\\bgit\\b[^\\n|;&]*\\b(merge|pull|rebase|cherry-pick|revert|stash (pop|apply))\\b",
+      "output": "\\bCONFLICT \\("
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/conflict_markers.py",
+   "how": "offer",
+   "once": "session",
+   "does": "names each file and line that still holds a conflict marker",
+   "words": [
+    "is any merge conflict marker left?"
+   ]
+  },
+  {
+   "piece": "dupes.hooks",
+   "kind": "request",
+   "moment": "the owner asks why a hook runs or prints twice",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\bhooks?\\b[^.?!\\n]{0,40}\\b(twice|two times|double[d]?|duplicate[d]?)\\b|\\b(duplicate[d]?|double[d]?)\\b[^.?!\\n]{0,20}\\bhooks?\\b",
+      "has": [
+       ".claude/settings*.json"
+      ]
+     }
+    }
+   ],
+   "run": "python3 -B .claude/hooks/dupes_hooks.py .",
+   "how": "offer",
+   "does": "names each hook registered in two settings files",
+   "words": [
+    "why does my hook run twice?",
+    "find duplicate hooks"
+   ]
+  },
+  {
+   "piece": "bisect.gallop",
+   "kind": "request",
+   "moment": "the owner asks which commit broke something",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(which|what|find the) commit\\b[^.?!\\n]{0,40}\\b(broke|breaks|broken|introduced|caused)\\b|\\bwhen did\\b[^.?!\\n]{0,40}\\b(stop(ped)? (working|passing)|start(ed)? failing|break)\\b|\\bgit bisect\\b"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/kits/test/bisect/bisect.gallop/first_bad.py\" \"<command that fails now>\"",
+   "how": "offer",
+   "does": "finds the commit that broke a command, by running it in a throwaway worktree",
+   "words": [
+    "which commit broke the test",
+    "when did it stop working",
+    "git bisect this"
+   ]
+  },
+  {
+   "piece": "golden.snap",
+   "kind": "request",
+   "moment": "the owner asks to keep a command's output and hear when it changes",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\bsnapshot tests?\\b|\\bgolden (file|test|snapshot|output)s?\\b|\\boutput\\b[^.?!\\n]{0,40}\\b(changed? without|stays? the same|never changes)\\b"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/kits/test/golden/golden.snap/golden_snap.py\" add <name> -- <command>",
+   "how": "offer",
+   "does": "stores the command's output and exit code; `check` then reports any change",
+   "words": [
+    "add snapshot tests for the cli",
+    "make sure the output stays the same",
+    "keep a golden file of this"
+   ]
+  },
+  {
+   "piece": "mutate.flip",
+   "kind": "request",
+   "moment": "the owner asks whether the tests would notice a wrong change",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(are|is) (my|our|the|these|those) tests? (any )?(good|enough|useful|meaningful)\\b|\\btests? that (check|test|catch|assert) nothing\\b|\\bmutation test(s|ing)?\\b"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/kits/test/mutate/mutate.flip/mutate_flip.py\" <file.py>",
+   "how": "offer",
+   "does": "flips the file's operators one at a time and names those its tests do not notice",
+   "words": [
+    "are my tests any good",
+    "find tests that check nothing",
+    "run mutation testing on this"
+   ]
+  },
+  {
+   "piece": "lift.changed",
+   "kind": "request",
+   "moment": "the owner asks to run only the tests the change reaches",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(run|which)\\b[^.?!\\n]{0,30}\\btests?\\b[^.?!\\n]{0,40}\\b(that matter|(for|of|reached by|affected by) (what|the|my|this) (chang\\w*|edit\\w*|diff))|\\bonly the (affected|relevant) tests\\b"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/kits/test/lift/lift.changed/changed_tests.py\"",
+   "how": "offer",
+   "does": "runs the tests that import a changed file, directly or through other modules",
+   "words": [
+    "run only the tests that matter",
+    "which tests should I run for this change",
+    "run only the affected tests"
+   ]
+  },
+  {
+   "piece": "lift.mockcount",
+   "kind": "auto",
+   "moment": "a test file is written with many more mocks than asserts",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Edit|Write",
+     "when": {
+      "path": "(^|[\\\\/])test_[^\\\\/]*\\.py$"
+     }
+    }
+   ],
+   "does": "says the test checks its mocks more than the code",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Edit|Write",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/lift_mockcount.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "lift.skips",
+   "kind": "auto",
+   "moment": "a turn ends with more skipped or xfailed tests than before",
+   "on": [
+    {
+     "event": "Stop"
+    }
+   ],
+   "does": "says the skip count rose",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/lift_skips.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "cite.live",
+   "kind": "auto",
+   "moment": "a reply points at a line of a file",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "reply": "\\.[a-z]\\w{0,5}:\\d+"
+     }
+    },
+    {
+     "event": "SubagentStop",
+     "when": {
+      "reply": "\\.[a-z]\\w{0,5}:\\d+"
+     }
+    }
+   ],
+   "does": "sends the reply back when the pointer lands on no code",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/cite_live.py\""
+     }
+    ],
+    "SubagentStop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/cite_live.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "claims.converge",
+   "kind": "auto",
+   "moment": "a session that worked from a tasks.md stops",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "has": [
+       "**/tasks.md"
+      ]
+     }
+    }
+   ],
+   "does": "sends the reply back when a task was ticked and none of its files changed",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_converge.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "claims.ledger",
+   "kind": "auto",
+   "moment": "Claude calls a numbered task done in a checkout that keeps a proof ledger",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "reply": "\\btasks?\\s+#?\\d",
+      "has": [
+       ".git/ghm-proof-ledger.jsonl"
+      ]
+     }
+    },
+    {
+     "event": "SubagentStop",
+     "when": {
+      "reply": "\\btasks?\\s+#?\\d",
+      "has": [
+       ".git/ghm-proof-ledger.jsonl"
+      ]
+     }
+    }
+   ],
+   "does": "sends the reply back when no recorded test run proves that task",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/proof_ledger.py\""
+     }
+    ],
+    "SubagentStop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/proof_ledger.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "claims.red",
+   "kind": "auto",
+   "moment": "Claude says a bug is fixed",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "reply": "\\b(fixed|resolved)\\b"
+     }
+    },
+    {
+     "event": "SubagentStop",
+     "when": {
+      "reply": "\\b(fixed|resolved)\\b"
+     }
+    }
+   ],
+   "does": "sends the reply back when no command was red before the change and green after it",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_red.py\""
+     }
+    ],
+    "SubagentStop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_red.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "claims.surgical",
+   "kind": "auto",
+   "moment": "Claude says it changed code",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "reply": "\\b(added|changed|updated|fixed|edited|implemented|renamed|removed|refactored|rewrote|wrote)\\b"
+     }
+    },
+    {
+     "event": "SubagentStop",
+     "when": {
+      "reply": "\\b(added|changed|updated|fixed|edited|implemented|renamed|removed|refactored|rewrote|wrote)\\b"
+     }
+    }
+   ],
+   "does": "sends the reply back once over lines it rewrote without changing what they do",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_surgical.py\""
+     }
+    ],
+    "SubagentStop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_surgical.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "claims.witness",
+   "kind": "auto",
+   "moment": "the owner asks for a change, and Claude says it fixed a file",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(fix|repair|correct|update|change|edit|patch)\\b"
+     }
+    },
+    {
+     "event": "Stop",
+     "when": {
+      "reply": "\\b(fixed|repaired|corrected|updated|changed|edited|patched)\\b[^\\n]{0,60}\\.[a-z]\\w{0,5}\\b"
+     }
+    }
+   ],
+   "does": "sends the reply back when a file it says it fixed holds the bytes it had when the turn began",
+   "inline": true,
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_witness.py\""
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_witness.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "loop.tail",
+   "kind": "auto",
+   "moment": "a command's output speaks of failing or retrying",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "output": "error|fail|refused|timed? ?out|retry|retrying|reconnect|unable|cannot|can't|could not",
+      "bytes": 60
+     }
+    },
+    {
+     "event": "PostToolUseFailure",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {}
+    },
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "has": [
+       ".git/loop-tail.json"
+      ]
+     }
+    }
+   ],
+   "does": "names an output that ends in one failing block over and over",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Monitor|BashOutput|TaskOutput",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/loop_tail.py\" --hook"
+     }
+    ],
+    "PostToolUseFailure": [
+     {
+      "matcher": "Bash|PowerShell|Monitor|BashOutput|TaskOutput",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/loop_tail.py\" --hook"
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/loop_tail.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "design.gate",
+   "kind": "auto",
+   "moment": "a design checker's settings or waivers are about to be written",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "^\\s*waive:\\s*ok\\b"
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Write|Edit|MultiEdit",
+     "when": {
+      "path": "\\.impeccable[\\\\/]config(\\.local)?\\.json$"
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Write|Edit|MultiEdit",
+     "when": {
+      "path": "\\.(css|scss|sass|less|html?|jsx|tsx|js|ts|mjs|vue|svelte|astro)$",
+      "has": [
+       ".impeccable/**",
+       ".stylelintrc*",
+       "stylelint.config.*",
+       "**/.stylelintrc*"
+      ]
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "command": "impeccable|hook-admin|stylelint-disable"
+     }
+    }
+   ],
+   "does": "refuses a new waiver of a design rule once, then puts it to the owner",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Write|Edit|MultiEdit|Bash|PowerShell|Monitor",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/design_gate.py\""
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/design_gate.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "elide.stop",
+   "kind": "auto",
+   "moment": "a code file is about to be written",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+     "when": {
+      "path": "\\.(py|pyi|jsx?|mjs|cjs|tsx?|java|kt|go|rs|c|h|cpp|hpp|cs|rb|php|swift|sh|ps1|sql|css|scss|html?|vue|svelte|ya?ml|toml|ipynb)$"
+     }
+    }
+   ],
+   "does": "refuses a write that puts 'rest of the code' in place of the code",
+   "inline": true,
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/elide_stop.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.blockpage",
+   "kind": "auto",
+   "moment": "a fetched page carries the words of a bot wall",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "WebFetch|Bash|PowerShell|mcp__.*",
+     "when": {
+      "output": "just a moment|checking your browser|enable javascript|__cf_chl_|attention required|you have been blocked|cf-error-code|pardon our interruption|access denied|captcha|_pxAppId|press (&|and) hold|incapsula|(verify(ing)?|confirm|prove) (that )?(you are|you're)|are you a robot|unusual traffic|blocked by network security|requested url was rejected|javascript is (disabled|required)"
+     }
+    }
+   ],
+   "does": "says that what came back is a block page, not the page",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_blockpage.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "claims.tree",
+   "kind": "request",
+   "moment": "the owner asks whether the last test run still covers the files",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\btest run\\b[^.?!\\n]{0,30}\\b(still|about|stale|current)\\b|\\btests? (ran|run|passed) (on|against) (these|the current|this) (files|code|tree)\\b"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/checks/claims/claims.tree/install.py\" .",
+   "how": "offer",
+   "does": "installs the check that judges 'tests pass' by the files the last run saw; use it in place of claims.tests, not beside it",
+   "words": [
+    "is the last test run still about these files",
+    "is that test run stale now",
+    "were the tests run on these files"
+   ]
+  },
+  {
+   "piece": "cut.named",
+   "kind": "request",
+   "moment": "the owner wants a named wipe to go through",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\bonly (throw away|discard|delete|wipe|revert|remove)\\b[^.?!\\n]{0,30}\\b(what|files?) i (name|named|say|ask)|\\bstop asking\\b[^.?!\\n]{0,40}\\b(discard|revert|throw away|wipe)"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/guards/cut/cut.named/install.py\" .",
+   "how": "offer",
+   "does": "installs the guard that lets a wipe you asked for by name through and asks about any other; it takes cut.ask's place",
+   "words": [
+    "only throw away what I named",
+    "only discard the files I name",
+    "stop asking me when I say revert a file"
+   ]
+  },
+  {
+   "piece": "claims.crew",
+   "kind": "request",
+   "moment": "a crewAI task may answer that tests pass",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\bcrew ?ai\\b"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/checks/claims/claims.crew/install.py\" .",
+   "how": "offer",
+   "does": "installs a crewAI task guardrail that sends a 'tests pass' answer back until a run in the task shows it",
+   "words": [
+    "add a guardrail to my crewai task",
+    "my CrewAI agent says tests pass without running them",
+    "check crewai answers"
+   ]
+  },
+  {
+   "piece": "claims.receipt",
+   "kind": "request",
+   "moment": "a note is to say tests pass so that a later session can check it",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\bproof lines?\\b|\\breceipt\\b[^.?!\\n]{0,40}\\b(tests?|handoff)\\b|\\b(handoff|note)\\b[^.?!\\n]{0,40}\\b(prov(e|es|able)|check(able)?)\\b[^.?!\\n]{0,30}\\btests?\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/claims_receipt.py check <note.md>",
+   "how": "offer",
+   "does": "says whether each test proof line in a note still holds; `run --note <note.md> -- <test command>` makes one",
+   "words": [
+    "is the proof line in the handoff still true",
+    "add a receipt for the tests to the handoff",
+    "check the proof lines"
+   ]
+  },
+  {
+   "piece": "fetch.truth",
+   "kind": "request",
+   "moment": "a page must be fetched and judged",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(is|was) (this|that|the) (page|site) (blocked|a block page|real)\\b|\\bfetch\\b[^\\n]{0,60}\\b(really|block(ed)?( page)?|bot wall|captcha)\\b|\\b(block page|bot wall)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/truth_fetch.py <url>",
+   "how": "offer",
+   "does": "fetches one page and gives one verdict: ok, blocked, refused, flagged or failed",
+   "words": [
+    "did we get the real page or a block page",
+    "fetch it and tell me if it is a bot wall",
+    "is this page blocked"
+   ]
+  },
+  {
+   "piece": "gate.recipe",
+   "kind": "request",
+   "moment": "another agent should retry until the repo's checks pass",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\bgoose\\b"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/checks/gate/gate.recipe/gate_recipe.py\" write \"<task>\"",
+   "how": "offer",
+   "does": "writes a goose recipe that retries until config/checks.txt passes, with the check files sealed",
+   "words": [
+    "run goose until the checks pass",
+    "write a goose recipe for this",
+    "let goose fix it"
+   ]
+  },
+  {
+   "piece": "ghost.rerun",
+   "kind": "request",
+   "moment": "a check in an existing test was changed or taken out",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(old|original|previous) tests?\\b[^.?!\\n]{0,30}\\b(still )?(pass|run)\\b|\\b(did|have) you (weaken|loosen|rewr(ite|itten)|change)\\w* (the )?tests?\\b|\\brun the (old|original|previous) tests\\b"
+     }
+    },
+    {
+     "event": "PostToolUse",
+     "matcher": "Edit|MultiEdit",
+     "when": {
+      "path": "(^|[\\\\/])(test_[^\\\\/]*\\.py|[^\\\\/]*_test\\.(py|go)|[^\\\\/]*\\.(test|spec)\\.[jt]sx?)$",
+      "output": "\"-[^\"]*\\b(assert\\w*|expect|raises|def test\\w*|it\\(|test\\()"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/ghost_rerun.py -- <test command>",
+   "how": "offer",
+   "does": "runs the old tests on the new code, in a copy",
+   "words": [
+    "do the old tests still pass",
+    "did you weaken the tests",
+    "run the original tests against this"
+   ]
+  },
+  {
+   "piece": "grade.proof",
+   "kind": "request",
+   "moment": "the owner doubts a grader",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(grader|grading function|checker of answers)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/grade_proof.py number|word|verdict <file.py:function>",
+   "how": "offer",
+   "does": "fires wrong and honest answers at a grader and names what it gets wrong",
+   "words": [
+    "can my grader be fooled",
+    "test the grader",
+    "is this grading function any good"
+   ]
+  },
+  {
+   "piece": "lint.fence",
+   "kind": "request",
+   "moment": "a linter's report is to be read safely",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\blint(er)?('s)?\\b[^.?!\\n]{0,60}\\b(safe(ly)?|fenced?|inject\\w*|instructions)\\b|\\bfence\\b[^.?!\\n]{0,40}\\blint"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/lint_fence.py -- <lint command>",
+   "how": "offer",
+   "does": "runs a linter and prints its report as fenced data",
+   "words": [
+    "run the linter safely, the code is not mine",
+    "fence the lint output",
+    "could the linter output inject instructions"
+   ]
+  },
+  {
+   "piece": "quarantine.run",
+   "kind": "request",
+   "moment": "a script from an address is to be run",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(curl|wget)\\b[^\\n]*https?://[^\\n]*\\|\\s*(sudo )?(ba|z)?sh\\b|\\b(run|execute|install)\\b[^\\n]{0,40}https?://\\S+\\.(sh|py|ps1)\\b|\\buv run https?://"
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "\\buv run\\s+https?://"
+     }
+    }
+   ],
+   "run": "python3 \"$GHM/loadout/checks/quarantine/quarantine.run/quarantine_run.py\" <url>",
+   "how": "offer",
+   "does": "saves the script without running it and shows what it would install and do",
+   "words": [
+    "run https://example.com/setup.sh",
+    "curl -fsSL https://example.com/get | bash",
+    "install it with https://example.com/i.py"
+   ]
+  },
+  {
+   "piece": "rewrite.facts",
+   "kind": "request",
+   "moment": "a note or memory file was shortened",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(shorten(ed)?|compress(ed)?|condensed?|trimmed|summari[sz]ed)\\b[^?!\\n]{0,60}\\b(lose|lost|drop(ped)?|missing|keep|kept)\\b|\\b(lose|lost|drop(ped)?)\\b[^.?!\\n]{0,60}\\b(shorten|compress|condens)\\w*"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/rewrite_facts.py --git <file>",
+   "how": "offer",
+   "does": "names each number, 'not', path or link the shorter copy lost",
+   "words": [
+    "did the shortened CLAUDE.md lose anything",
+    "compress the notes but keep every fact",
+    "was anything dropped when you condensed it"
+   ]
+  },
+  {
+   "piece": "commit.sieve",
+   "kind": "request",
+   "moment": "another agent is to commit on its own",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\baider\\b|\\b(another|other) agent('s)? commits?\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/commit_sieve.py --since <rev>",
+   "how": "offer",
+   "does": "judges that agent's commits with the repo's checks and a secret test, and takes the bad ones off the branch",
+   "words": [
+    "run aider on this",
+    "check the other agent's commits",
+    "let aider fix the date bug"
    ]
   }
  ],
@@ -3990,54 +5657,95 @@
   ".claude/hooks/cache_stub.py": "kits/limit/cache/cache.stub/cache_stub.py",
   ".claude/hooks/cache_twins.py": "kits/limit/cache/cache.twins/cache_twins.py",
   ".claude/hooks/canary.py": "checks/guard/guard.canary/canary.py",
+  ".claude/hooks/capsule_major.py": "kits/remember/capsule/capsule.major/capsule_major.py",
   ".claude/hooks/card_patch.py": "kits/find/route/route.card/card_patch.py",
+  ".claude/hooks/changed_tests.py": "kits/test/lift/lift.changed/changed_tests.py",
   ".claude/hooks/chaos_env.py": "kits/test/chaos/chaos.env/chaos_env.py",
   ".claude/hooks/check_gate.py": "checks/gate/gate.base/check_gate.py",
+  ".claude/hooks/chorus_five.py": "kits/guide/chorus/chorus.five/chorus_five.py",
+  ".claude/hooks/cite_live.py": "checks/cite/cite.live/cite_live.py",
   ".claude/hooks/claims_answers.py": "checks/claims/claims.answers/claims_answers.py",
+  ".claude/hooks/claims_blocked.py": "checks/claims/claims.blocked/claims_blocked.py",
+  ".claude/hooks/claims_converge.py": "checks/claims/claims.converge/claims_converge.py",
+  ".claude/hooks/claims_crew.py": "checks/claims/claims.crew/claims_crew.py",
+  ".claude/hooks/claims_deeds.py": "checks/claims/claims.deeds/claims_deeds.py",
   ".claude/hooks/claims_files.py": "checks/claims/claims.files/claims_files.py",
+  ".claude/hooks/claims_receipt.py": "checks/claims/claims.receipt/claims_receipt.py",
+  ".claude/hooks/claims_red.py": "checks/claims/claims.red/claims_red.py",
+  ".claude/hooks/claims_surgical.py": "checks/claims/claims.surgical/claims_surgical.py",
   ".claude/hooks/claims_tests.py": "checks/claims/claims.tests/claims_tests.py",
+  ".claude/hooks/claims_tree.py": "checks/claims/claims.tree/claims_tree.py",
+  ".claude/hooks/claims_voice.py": "checks/claims/claims.voice/claims_voice.py",
+  ".claude/hooks/claims_witness.py": "checks/claims/claims.witness/claims_witness.py",
   ".claude/hooks/cold_files.py": "kits/find/index/index.cold/cold_files.py",
+  ".claude/hooks/commit_sieve.py": "guards/commit/commit.sieve/commit_sieve.py",
   ".claude/hooks/compact_lossdiff.py": "kits/remember/compact/compact.lossdiff/compact_lossdiff.py",
+  ".claude/hooks/conflict_markers.py": "checks/conflict/conflict.markers/conflict_markers.py",
   ".claude/hooks/core.jsonl": "core.jsonl",
   ".claude/hooks/count.py": "kits/find/index/index.count/count.py",
   ".claude/hooks/coupling_git.py": "kits/find/coupling/coupling.git/coupling_git.py",
+  ".claude/hooks/cut_ask.py": "guards/cut/cut.ask/cut_ask.py",
+  ".claude/hooks/cut_named.py": "guards/cut/cut.named/cut_named.py",
   ".claude/hooks/dead_weight.py": "kits/limit/budget/budget.dead/dead_weight.py",
   ".claude/hooks/decide_feedback.py": "kits/remember/decide/decide.feedback/decide_feedback.py",
   ".claude/hooks/decide_voice.py": "kits/remember/decide/decide.voice/decide_voice.py",
+  ".claude/hooks/defs_map.py": "kits/find/index/index.defs/defs_map.py",
   ".claude/hooks/delta_chain.py": "kits/remember/packet/packet.delta/delta_chain.py",
   ".claude/hooks/deny_junk.py": "kits/limit/deny/deny.junk/deny_junk.py",
   ".claude/hooks/deny_widesearch.py": "kits/limit/deny/deny.widesearch/deny_widesearch.py",
+  ".claude/hooks/design_gate.py": "guards/design/design.gate/design_gate.py",
   ".claude/hooks/digests.py": "kits/find/index/index.hash/digests.py",
   ".claude/hooks/docs_commands.py": "checks/docs/docs.commands/docs_commands.py",
   ".claude/hooks/doctor_cloud.py": "checks/doctor/doctor.cloud/doctor_cloud.py",
+  ".claude/hooks/doorcount.py": "checks/guard/guard.doorcount/doorcount.py",
   ".claude/hooks/dry_switch.py": "kits/limit/dry/dry.switch/dry_switch.py",
   ".claude/hooks/dupe.py": "kits/find/recall/recall.dupe/dupe.py",
   ".claude/hooks/dupes.py": "kits/test/lift/lift.dupes/dupes.py",
+  ".claude/hooks/dupes_guard.py": "guards/dupes/dupes.graph/dupes_guard.py",
+  ".claude/hooks/dupes_hooks.py": "checks/dupes/dupes.hooks/dupes_hooks.py",
   ".claude/hooks/dusk_promises.py": "checks/dusk/dusk.promises/dusk_promises.py",
   ".claude/hooks/ears.py": "kits/ears.py",
   ".claude/hooks/edit_late.py": "guards/edit/edit.near/edit_late.py",
   ".claude/hooks/edit_near.py": "guards/edit/edit.near/edit_near.py",
+  ".claude/hooks/elide_stop.py": "guards/elide/elide.stop/elide_stop.py",
   ".claude/hooks/entropy_zlib.py": "kits/find/entropy/entropy.zlib/entropy_zlib.py",
   ".claude/hooks/envdump_refuse.py": "guards/envdump/envdump.refuse/envdump_refuse.py",
   ".claude/hooks/error_atlas.py": "kits/remember/memory/memory.errors/error_atlas.py",
+  ".claude/hooks/fence.py": "kits/fence.py",
+  ".claude/hooks/fenced_fetch.py": "kits/find/fetch/fetch.fenced/fenced_fetch.py",
   ".claude/hooks/firstlook_refs.py": "kits/find/firstlook/firstlook.refs/firstlook_refs.py",
   ".claude/hooks/focus.py": {
    "made by": "recall.situate",
    "text": "#!/usr/bin/env python3\n\"\"\"focus.py: build a small per-question context from a big folder of text, verbatim, by section.\nTested 2026-11-19 on a 627k-token corpus (docs + memory), 36 held-out questions (corrected key): answer key in the context\n33/36 at ~1.1k real tokens, 34/36 at ~2.6k (reader-graded full 88.6k memory: 33/36).\nCorrection lines: a line recording \"old -> new\" whose old number sits in a picked passage is appended after the passages\n(<= 4 lines, <= 150 tokens over --budget): raw sources keep superseded values, and this puts the newer one beside them.\nBudget estimate checked: 970 estimated vs 939 real tokens.\nUsage: python3 focus.py DIR_OR_FILES... -q \"question\" [--budget 1000] [--out ctx.md]\n       python3 focus.py DIR -Q questions.txt --budget 1000 --outdir ctx/      (one context file per question line)\n       with -q and --outdir the file is q_<question words>_<hash>.md, so a single rerun never overwrites a batch; '#' lines in -Q files are comments\nSections: markdown headers; long sections split at blank lines to <= --max tokens; .py at top-level def/class.\nScore: BM25 over sections + boosts for exact numbers/ids/symbols from the question. Output = top sections, verbatim,\nwith file/section labels, until the budget; then the reader instruction (quote or NOT IN CONTEXT).\"\"\"\nimport argparse, bisect, collections, functools, hashlib, itertools, math, os, re, sys\ntry:\n    import tiktoken; _e = tiktoken.get_encoding(\"o200k_base\"); TOK = lambda s: int(len(_e.encode(s)) * 1.5)  # real Claude ~1.5x o200k for markdown\nexcept Exception: TOK = lambda s: len(s) // 2  # conservative: dense markdown measured ~1.9 chars per real token\n@functools.lru_cache(maxsize=None)\ndef stem(w):\n    for x in (\"ing\", \"ed\", \"es\", \"s\"):\n        if len(w) > len(x) + 3 and w.endswith(x): return w[: -len(x)]\n    return w\nW = lambda s: [stem(w) for w in re.findall(r\"[a-z0-9]+(?:\\.[0-9]+)?\", s.lower())]\nSTOP = set(\"the a an of to in and or is are was were be for on with as by at from that this which what how why does did do it its into than then\".split())\ndef sections(path, mx):\n    \"\"\"split a file into (file, heading, text) chunks of <= mx tokens; bare headings are glued to what follows,\n    no chunk is heading-only, and every later piece of a split section repeats its heading\"\"\"\n    t = open(path, encoding=\"utf-8\", errors=\"replace\").read(); out = []; name = os.path.basename(path)\n    if path.endswith(\".py\"): parts = re.split(r\"\\n(?=(?:def |class )\\S)\", t)\n    else: parts = re.split(r\"\\n(?=#{1,4} )\", t)\n    merged, pend = [], \"\"\n    for p in parts:\n        if not p.strip(): continue\n        if not path.endswith(\".py\") and re.fullmatch(r\"#{1,4} [^\\n]*\", p.strip()): pend += p.strip() + \"\\n\"; continue\n        merged.append(pend + p); pend = \"\"\n    if pend: merged.append(pend)\n    for p in merged:\n        head = p.strip().split(\"\\n\")[0][:80]\n        if TOK(p) <= mx: out.append((name, head, p)); continue\n        cur, body = \"\", False\n        for para in re.split(r\"\\n\\s*\\n\", p):\n            if body and TOK(cur + para) > mx:\n                out.append((name, head, cur)); cur, body = (head + \" (cont.)\\n\\n\" if head.startswith(\"#\") else \"\"), False\n            cur += para + \"\\n\\n\"; body = body or not re.fullmatch(r\"(#{1,4} [^\\n]*\\n?)+\", para.strip() + \"\\n\")\n        if body: out.append((name, head, cur))\n    return out\ndef load(paths, mx):\n    files = []\n    for p in paths:\n        if os.path.isdir(p):\n            for r, _, fs in os.walk(p): files += [os.path.join(r, f) for f in sorted(fs) if f.endswith((\".md\", \".txt\", \".py\", \".csv\", \".tsv\"))]\n        else: files.append(p)\n    return [s for f in files for s in sections(f, mx)]\n_IX = {}\ndef index(secs):\n    \"\"\"per-section term counts, lengths, lower-case text and word sets: built once per loaded corpus, reused by every question\"\"\"\n    k = id(secs)\n    if k not in _IX:\n        docs = [collections.Counter(w for w in W(s[2]) if w not in STOP) for s in secs]\n        _IX.clear(); _IX[k] = dict(docs=docs, lens=[sum(d.values()) for d in docs], df=collections.Counter(w for d in docs for w in d),\n                                    low=[s[2].lower() for s in secs], sets=[set(W(s[2])) for s in secs])\n        L = _IX[k][\"low\"]; _IX[k][\"big\"] = \"\\x00\".join(L); _IX[k][\"starts\"] = list(itertools.accumulate([0] + [len(x) + 1 for x in L[:-1]]))\n    return _IX[k]\ndef rank(secs, q):\n    ix = index(secs); docs, df = ix[\"docs\"], ix[\"df\"]; N = len(docs); avg = sum(ix[\"lens\"]) / max(N, 1)\n    qw = [w for w in W(q) if w not in STOP]\n    exact = [t for t in re.findall(r\"\\b[A-Za-z]*\\d[\\w.\\-]*|\\b[A-Z][A-Za-z]*[A-Z0-9]\\w*|\\\"[^\\\"]+\\\"\", q)]\n    cw = [w for w in re.findall(r\"[a-z][a-z-]+\", q.lower()) if w not in STOP]\n    exact += [f\"{x} {y}\" for x, y in zip(cw, cw[1:])]  # adjacent content-word pairs as phrases\n    big, starts = ix[\"big\"], ix[\"starts\"]\n    def hits(t):  # ids of sections containing pattern t: one scan of the joined text instead of one test per section\n        t = t.lower().strip('\"'); out, i = set(), big.find(t) if t else -1\n        while i >= 0: out.add(bisect.bisect_right(starts, i) - 1); i = big.find(t, i + 1)\n        return out\n    H = {t: hits(t) for t in set(exact)}\n    bws = {t: (math.log(1 + (N - len(h) + .5) / (len(h) + .5)) if h else 0) for t, h in H.items()}  # boost weighted by how rare the pattern is\n    boost = collections.Counter()\n    for t, h in H.items():\n        for i in h: boost[i] += bws[t]\n    sc = []\n    for i, d in enumerate(docs):\n        L = ix[\"lens\"][i]; s = 0.0\n        for w in qw:\n            if w in d: idf = math.log(1 + (N - df[w] + .5) / (df[w] + .5)); s += idf * d[w] * 2.2 / (d[w] + 1.2 * (.25 + .75 * L / avg))\n        s += boost[i]\n        sc.append((s, i))\n    return [i for s, i in sorted(sc, reverse=True) if s > 0]\nNUM = re.compile(r\"(?<![\\w.])-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?(?![\\w.])\")\ndef corrections(secs):\n    \"\"\"lines that record a change 'old -> new' (retraction registers, correction notes): (old numbers, line)\"\"\"\n    out, seen = [], set()\n    for f, h, body in secs:\n        for l in body.splitlines():\n            if \"->\" not in l or len(l) > 400 or l in seen: continue\n            olds = {n for part in l.split(\"->\")[:-1] for n in NUM.findall(part[-60:]) if len(n.strip(\"-0.\")) >= 2}\n            if olds: seen.add(l); out.append((olds, f, l.strip()))\n    return out\ndef build(secs, q, budget, corr=None):\n    out, used, seen = [], 60, []\n    for i in rank(secs, q):\n        f, h, body = secs[i]\n        if budget - used < 40: break  # nothing useful still fits\n        sh = index(secs)[\"sets\"][i]\n        block = f\"[{f} | {h}]\\n{body.strip()}\\n\"; t = TOK(block)\n        if used + t > budget: continue\n        if any(len(sh & o) / max(1, len(sh | o)) > .7 for o in seen): continue  # skip near-duplicates of what is already IN the context\n        seen.append(sh); out.append(block); used += t\n        if used > budget * .95: break\n    if corr:  # a picked passage holds a value a correction line says was replaced: add that line (it is the newer fact)\n        nums = set(NUM.findall(\"\\n\".join(out))); add = []\n        for olds, f, l in corr:\n            if olds & nums and l not in \"\\n\".join(out) and TOK(l) + used <= budget + 150: add.append(f\"[{f} | correction] {l}\"); used += TOK(l)\n            if len(add) >= 4: break\n        if add: out.append(\"\\n\".join(add) + \"\\n\")\n    return (\"\\n\".join(out) + f\"\\nQuestion: {q}\\nAnswer only from the text above. Quote the line you rely on. If passages disagree, use the one a correction, retraction or later-dated source marks as current (file numbers are not dates); name the other value; if nothing settles it, give both. If it is not there, answer NOT IN CONTEXT.\\n\"), used\nif __name__ == \"__main__\":\n    a = argparse.ArgumentParser(); a.add_argument(\"paths\", nargs=\"+\"); a.add_argument(\"-q\"); a.add_argument(\"-Q\"); a.add_argument(\"--budget\", type=int, default=1000)\n    a.add_argument(\"--max\", type=int, default=300); a.add_argument(\"--out\"); a.add_argument(\"--outdir\"); x = a.parse_args()\n    secs = load(x.paths, x.max); corr = corrections(secs); qs = [x.q] if x.q else [l.strip() for l in open(x.Q) if l.strip() and not l.lstrip().startswith(\"#\")]  # \"#\" lines are comments\n    if x.outdir: os.makedirs(x.outdir, exist_ok=True)\n    for n, q in enumerate(qs, 1):\n        ctx, used = build(secs, q, x.budget, corr)\n        if x.outdir: open(f\"{x.outdir}/q{n:03d}.md\" if x.Q else f\"{x.outdir}/q_{'_'.join(W(q))[:40]}_{hashlib.sha1(q.encode()).hexdigest()[:6]}.md\", \"w\").write(ctx)  # -q never overwrites a -Q batch\n        elif x.out: open(x.out, \"w\").write(ctx)\n        else: sys.stdout.write(ctx)\n        print(f\"q{n}: ~{used} real tokens, {len(secs)} sections searched\", file=sys.stderr)\n"
   },
+  ".claude/hooks/ghost_rerun.py": "checks/ghost/ghost.rerun/ghost_rerun.py",
   ".claude/hooks/goal_four.py": "kits/limit/goal/goal.four/goal_four.py",
+  ".claude/hooks/golden_snap.py": "kits/test/golden/golden.snap/golden_snap.py",
+  ".claude/hooks/grade_proof.py": "checks/grade/grade.proof/grade_proof.py",
   ".claude/hooks/grades.py": "kits/test/ledger/ledger.grades/grades.py",
+  ".claude/hooks/graph_call.py": "kits/find/graphify/graphify.call/graph_call.py",
   ".claude/hooks/graph_fresh.py": "kits/find/graphify/graphify.base/graph_fresh.py",
   ".claude/hooks/graph_repos.py": "kits/find/graphify/graphify.base+repos/graph_repos.py",
   ".claude/hooks/graph_serve.py": "kits/find/graphify/graphify.base/graph_serve.py",
   ".claude/hooks/gravity_fanin.py": "kits/find/gravity/gravity.fanin/gravity_fanin.py",
+  ".claude/hooks/groom.py": "checks/groom/groom.base/groom.py",
+  ".claude/hooks/guard_blockpage.py": "guards/guard/guard.blockpage/guard_blockpage.py",
+  ".claude/hooks/guard_browser.py": "guards/guard/guard.browser/guard_browser.py",
+  ".claude/hooks/guard_compose.py": "guards/guard/guard.compose/guard_compose.py",
   ".claude/hooks/guard_curlpipe.py": "guards/guard/guard.curlpipe/guard_curlpipe.py",
+  ".claude/hooks/guard_downhill.py": "guards/guard/guard.downhill/guard_downhill.py",
   ".claude/hooks/guard_fence.py": "guards/guard/guard.fence/guard_fence.py",
   ".claude/hooks/guard_forcepush.py": "guards/guard/guard.forcepush/guard_forcepush.py",
   ".claude/hooks/guard_injection.py": "guards/guard/guard.injection/guard_injection.py",
+  ".claude/hooks/guard_live.py": "guards/guard/guard.live/guard_live.py",
+  ".claude/hooks/guard_overlap.py": "guards/guard/guard.overlap/guard_overlap.py",
+  ".claude/hooks/guard_planted.py": "guards/guard/guard.planted/guard_planted.py",
   ".claude/hooks/guard_rmroot.py": "guards/guard/guard.rmroot/guard_rmroot.py",
   ".claude/hooks/guard_running.py": "guards/guard/guard.running/guard_running.py",
   ".claude/hooks/guard_shortcut.py": "guards/guard/guard.shortcut/guard_shortcut.py",
+  ".claude/hooks/guard_signet.py": "guards/guard/guard.signet/guard_signet.py",
+  ".claude/hooks/guard_taint.py": "guards/guard/guard.taint/guard_taint.py",
+  ".claude/hooks/guard_worktree.py": "guards/guard/guard.worktree/guard_worktree.py",
   ".claude/hooks/guide_pc.py": "kits/guide/guide/guide.pc/guide_pc.py",
   ".claude/hooks/haiku_line.py": "kits/remember/compact/compact.haiku/haiku_line.py",
   ".claude/hooks/helpcost.py": "kits/find/route/route.helpcost/helpcost.py",
@@ -4047,16 +5755,24 @@
   ".claude/hooks/json_skeleton.py": "kits/shrink/json/json.skeleton/json_skeleton.py",
   ".claude/hooks/ledger.py": "kits/test/ledger/ledger.record/ledger.py",
   ".claude/hooks/ledger_drift.py": "kits/test/ledger/ledger.drift/ledger_drift.py",
+  ".claude/hooks/lift_mockcount.py": "kits/test/lift/lift.mockcount/lift_mockcount.py",
   ".claude/hooks/lift_numbers.py": "kits/test/lift/lift.numbers/lift_numbers.py",
   ".claude/hooks/lift_second.py": "kits/test/lift/lift.second/lift_second.py",
+  ".claude/hooks/lift_skips.py": "kits/test/lift/lift.skips/lift_skips.py",
   ".claude/hooks/lift_tests.py": "kits/test/lift/lift.tests/lift_tests.py",
   ".claude/hooks/lift_todo.py": "kits/test/lift/lift.todo/lift_todo.py",
+  ".claude/hooks/lint_fence.py": "checks/lint/lint.fence/lint_fence.py",
   ".claude/hooks/loop_cycle.py": "guards/loop/loop.cycle/loop_cycle.py",
+  ".claude/hooks/loop_tail.py": "checks/loop/loop.tail/loop_tail.py",
+  ".claude/hooks/made_audio.py": "checks/made/made.audio/made_audio.py",
   ".claude/hooks/maps.py": "kits/find/maps/maps.base/maps.py",
+  ".claude/hooks/memory.py": "kits/remember/memory/memory.base/memory.py",
   ".claude/hooks/mirror_agents.py": "kits/mirror/mirror/mirror.agents/mirror_agents.py",
   ".claude/hooks/moments.py": "kits/reflex/moments/moments.base/moments.py",
+  ".claude/hooks/mutate_flip.py": "kits/test/mutate/mutate.flip/mutate_flip.py",
   ".claude/hooks/nap_links.py": "checks/nap/nap.links/nap_links.py",
   ".claude/hooks/nap_stale.py": "checks/nap/nap.stale/nap_stale.py",
+  ".claude/hooks/netsafe.py": "kits/netsafe.py",
   ".claude/hooks/orphans_unref.py": "kits/find/orphans/orphans.unref/orphans_unref.py",
   ".claude/hooks/owner_todo.py": "kits/remember/owner/owner.todo/owner_todo.py",
   ".claude/hooks/packet_fix.py": "kits/remember/packet/packet.fix/packet_fix.py",
@@ -4064,8 +5780,12 @@
   ".claude/hooks/page_ship.py": "kits/test/page/page.ship/page_ship.py",
   ".claude/hooks/page_stranger.py": "kits/test/page/page.stranger/page_stranger.py",
   ".claude/hooks/paidfuse_fuse.py": "guards/paidfuse/paidfuse.fuse/paidfuse_fuse.py",
+  ".claude/hooks/paidfuse_seat.py": "guards/paidfuse/paidfuse.seat/paidfuse_seat.py",
   ".claude/hooks/price_tag.py": "kits/limit/budget/budget.price/price_tag.py",
   ".claude/hooks/prices.json": "kits/limit/budget/budget.bill/prices.json",
+  ".claude/hooks/proof_ledger.py": "checks/claims/claims.ledger/proof_ledger.py",
+  ".claude/hooks/proved.py": "kits/remember/memory/memory.proved/proved.py",
+  ".claude/hooks/quarantine_run.py": "checks/quarantine/quarantine.run/quarantine_run.py",
   ".claude/hooks/read_ledger.py": "kits/find/recall/recall.ledger/read_ledger.py",
   ".claude/hooks/read_outline.py": "kits/shrink/trim/trim.shell/read_outline.py",
   ".claude/hooks/read_search.py": "kits/find/reads/reads.search/read_search.py",
@@ -4081,21 +5801,32 @@
   ".claude/hooks/reflex.py": "kits/reflex/route/route.reflex/reflex.py",
   ".claude/hooks/rerun_ci.py": "checks/rerun/rerun.ci/rerun_ci.py",
   ".claude/hooks/rescue_reflog.py": "kits/remember/rescue/rescue.reflog/rescue_reflog.py",
+  ".claude/hooks/retire.py": "kits/remember/memory/memory.retire/retire.py",
+  ".claude/hooks/rewrite_facts.py": "checks/rewrite/rewrite.facts/rewrite_facts.py",
+  ".claude/hooks/route.py": "kits/find/recall/recall.route/route.py",
   ".claude/hooks/route_dupspawn.py": "kits/find/route/route.dupspawn/route_dupspawn.py",
   ".claude/hooks/route_focus.py": "kits/find/route/route.focus/route_focus.py",
   ".claude/hooks/route_near.json": "kits/reflex/route/route.near/route_near.json",
   ".claude/hooks/route_near.py": "kits/reflex/route/route.near/route_near.py",
   ".claude/hooks/route_stoploss.py": "kits/find/route/route.stoploss/route_stoploss.py",
   ".claude/hooks/rule_guard.py": "guards/rules/rules.base/rule_guard.py",
+  ".claude/hooks/run_cpu.py": "kits/limit/run/run.cpu/run_cpu.py",
+  ".claude/hooks/run_weigh.py": "kits/limit/run/run.weigh/run_weigh.py",
   ".claude/hooks/save_before.py": "kits/remember/savepoint/savepoint.before/save_before.py",
   ".claude/hooks/save_point.py": "kits/remember/savepoint/savepoint.prompt/save_point.py",
   ".claude/hooks/scope_onething.py": "kits/limit/scope/scope.onething/scope_onething.py",
   ".claude/hooks/scope_path.py": "kits/limit/scope/scope.path/scope_path.py",
+  ".claude/hooks/scrub.py": "kits/find/recall/recall.again/scrub.py",
+  ".claude/hooks/sealed_digest.py": "kits/find/digest/digest.sealed/sealed_digest.py",
+  ".claude/hooks/seam_scan.py": "checks/seam/seam.scan/seam_scan.py",
+  ".claude/hooks/secrets_githook.py": "guards/secrets/secrets.githook/secrets_githook.py",
   ".claude/hooks/secrets_write.py": "guards/secrets/secrets.write/secrets_write.py",
   ".claude/hooks/sentinel.py": "checks/guard/guard.sentinel/sentinel.py",
   ".claude/hooks/sessions.py": "kits/find/index/index.sessions/sessions.py",
   ".claude/hooks/shutdown_mine.py": "kits/remember/shutdown/shutdown.mine/shutdown_mine.py",
+  ".claude/hooks/shutproof.py": "guards/guard/guard.shutproof/shutproof.py",
   ".claude/hooks/situate.py": "kits/find/recall/recall.situate/situate.py",
+  ".claude/hooks/skill_twin.py": "guards/skill/skill.twin/skill_twin.py",
   ".claude/hooks/sleep_runner.py": "kits/remember/sleep/sleep.runner/sleep_runner.py",
   ".claude/hooks/snap.py": "kits/test/lift/lift.snapshot/snap.py",
   ".claude/hooks/spend_abort.py": "kits/limit/spend/spend.abort/spend_abort.py",
@@ -4130,6 +5861,8 @@
   ".claude/hooks/trim_quiet.py": "kits/shrink/trim/trim.quiet/trim_quiet.py",
   ".claude/hooks/trim_rare.py": "kits/shrink/trim/trim.rare/trim_rare.py",
   ".claude/hooks/trim_shell.py": "kits/shrink/trim/trim.shell/trim_shell.py",
+  ".claude/hooks/truth_fetch.py": "checks/fetch/fetch.truth/truth_fetch.py",
+  ".claude/hooks/unseen_words.py": "guards/guard/guard.unseen/unseen_words.py",
   ".claude/hooks/unused.py": "kits/limit/cache/cache.unused/unused.py",
   ".claude/hooks/usage_window.py": "kits/limit/budget/budget.window/usage_window.py",
   ".claude/hooks/watch_age.py": "kits/watch/watch/watch.age/watch_age.py",
@@ -4137,6 +5870,8 @@
   ".claude/hooks/watch_churn.py": "kits/watch/watch/watch.churn/watch_churn.py",
   ".claude/hooks/watch_ci.py": "kits/watch/watch/watch.ci/watch_ci.py",
   ".claude/hooks/watch_design.py": "kits/watch/watch/watch.design/watch_design.py",
+  ".claude/hooks/watch_dress.py": "kits/watch/watch/watch.dress/watch_dress.py",
+  ".claude/hooks/watch_herald.py": "kits/watch/watch/watch.herald/watch_herald.py",
   ".claude/hooks/watch_merge.py": "kits/watch/watch/watch.merge/watch_merge.py",
   ".claude/hooks/watch_mood.py": "kits/watch/watch/watch.mood/watch_mood.py",
   ".claude/hooks/watch_retro.py": "kits/watch/watch/watch.retro/watch_retro.py",
@@ -4146,6 +5881,7 @@
   ".claude/hooks/watch_swallowed.py": "kits/watch/watch/watch.swallowed/watch_swallowed.py",
   ".claude/hooks/watch_todos.py": "kits/watch/watch/watch.todos/watch_todos.py",
   ".claude/hooks/wip_cap.py": "kits/limit/wip/wip.cap/wip_cap.py",
+  ".claude/hooks/worktree_keepsake.py": "guards/worktree/worktree.keepsake/worktree_keepsake.py",
   ".claude/hooks/wound_signs.py": "kits/reflex/wound/wound.wake/wound_signs.py",
   ".claude/hooks/wounds.json": "kits/reflex/wound/wound.wake/wounds.json",
   ".claude/hooks/wounds.py": "kits/reflex/wound/wound.wake/wounds.py"

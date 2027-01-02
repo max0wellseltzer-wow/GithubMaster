@@ -913,8 +913,11 @@ def drive(repo: Path, name: str, goal: str, model: str, max_usd: float, allow: s
         said = [x.strip() for x in text.splitlines() if x.strip() and not re.match(r"^\W*EXIT:", x.strip())]
         note = (said or [""])[-1][:200]
         gated = close(repo, state, "" if b.get("gate") else exit, note, usd)
-        if gated and "\nThe step is not done" in gated:         # the same block again, told why its gate was red
+        broken = "\nBROKEN CHECK" in (gated or "")
+        if broken or "\nThe step is not done" in (gated or ""):   # record() was not reached: the turn is counted here
             state["usd"] += usd
+        if broken:                  # nobody is here to mend the check, and it is no try: asking again would never end
+            state["status"] = f"stopped: {b['file']}'s check is broken, it could not judge: `{b['gate']}`"
         print(f"  {b['file']} -> {exit or 'done'}  ${state['usd']:.4f}  {note[:80]}")
         if state["status"] == "running" and state["usd"] >= cap:
             state["status"] = f"stopped: ${cap} cap reached"
@@ -1396,6 +1399,25 @@ def selftest() -> int:
             bad += ["drive: the first driver did not finish"] * (drive(repo, "drive-t", "", "haiku", 1, again=True) != 0)
             bad += [f"drive: a second driver ran beside the first: {second[0].stdout}{second[0].stderr[-300:]}"] * (
                 "has a driver at work" not in second[0].stderr or second[0].returncode == 0)
+            # a gate that cannot judge stops the run, and the turn it cost is counted (it was asked again for ever, at $0)
+            (Path(repo) / ".claude" / "flow" / "blocks").mkdir(parents=True, exist_ok=True)
+            (Path(repo) / ".claude" / "flow" / "blocks" / "blind.md").write_text(
+                "---\nname: blind\nkind: do\ndoes: x\ngate: no-such-program-xyz\n---\nDo it.\n", encoding="utf-8")
+            call("compose", "drive-b", "blind")
+            turns = []
+
+            def dear(command, **kw):
+                if command[:1] != ["claude"]:
+                    return real_run(command, **kw)
+                turns.append(command)
+                if len(turns) > 3:
+                    raise SystemExit("the same block was asked again and again")
+                return subprocess.CompletedProcess(command, 0, json.dumps({"session_id": "s2", "total_cost_usd": 0.5, "result": "done"}), "")
+            subprocess.run = dear
+            drive(repo, "drive-b", "g", "haiku", 1)
+            stuck = load(repo)
+            bad += [f"drive: a broken gate: {len(turns)} turns, ${stuck['usd']}, {stuck['status']}"] * (
+                len(turns) != 1 or abs(stuck["usd"] - 0.5) > 1e-9 or not stuck["status"].startswith("stopped: blind"))
     except SystemExit as stop:
         bad.append(f"drive test stopped: {stop}")
     finally:

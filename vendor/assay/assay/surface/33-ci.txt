@@ -1,0 +1,3 @@
+# command: shells.py ci HEAD~1
+**Assay:** 2 files changed; none of them stopped doing anything it had always done.
+[exit 0]

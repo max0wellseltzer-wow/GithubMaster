@@ -74,6 +74,9 @@ jobs:
         run: python -m pip install --quiet pytest
       - name: every piece's own selftest
         run: python -B workshop/bench/benchGHM.py --selftests
+      - name: the shipped plugins are what their source builds (they once went out without two hooks)
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: python -B loadout/plugins/pluginGHM.py check
       - name: the selftests again with Windows newlines (one Linux run finds what only Windows showed)
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         run: python -B workshop/bench/benchGHM.py --selftests --crlf
@@ -211,6 +214,19 @@ jobs:
           path: apps/vscode/*.vsix
       - name: every dashboard script parses
         run: for f in $(git ls-files 'apps/ui/*.js'); do node --check "$f"; done
+      - name: the apps' own selftests (MCP server, workbench, rack, service worker)
+        run: |
+          git config --global user.name "ci"
+          git config --global user.email "ci@example.invalid"
+          python -B apps/mcp/ghm_mcp.py --selftest
+          python -B apps/workbench/workbench.py --selftest
+          python -B apps/modular/rack.py --selftest
+          node --test apps/ui/test/sw.test.js
+      - name: the dashboard's Buttons page in a real browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node apps/ui/test/buttons.test.js
 
   desktop:
     name: desktop app unit tests (Rust)

@@ -332,11 +332,12 @@ def described(data: Path) -> dict:
 
 def as_ghm(words: list, limit: float = STEP_TIMEOUT) -> tuple[int, str]:
     """One step run the way a person would type it after `ghm`, with nobody there to answer it. A deck step runs the
-    `deck` program itself (on PATH); without it the step is stopped, not skipped."""
-    deck = shutil.which("deck") if words[:1] == ["deck"] else None
+    `deck` on PATH, else the Deck inside GHM (vendor/deck); with neither the step is stopped, not skipped."""
+    import programsGHM
+    deck = programsGHM.command("deck") if words[:1] == ["deck"] else []
     if words[:1] == ["deck"] and not deck:
-        return 2, "STOPPED: deck is not on PATH (install Deck, or take this step out)"
-    command = [deck, *words[1:]] if deck else [sys.executable, "-B", str(LOADOUT / "ghmGHM.py"), *words]
+        return 2, "STOPPED: no deck on PATH, and vendor/deck is missing from this GithubMaster"
+    command = [*deck, *words[1:]] if deck else [sys.executable, "-B", str(LOADOUT / "ghmGHM.py"), *words]
     import warmrun
     try:
         done = warmrun.limited(command, max(limit, 0.01), capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -939,8 +940,19 @@ def selftest() -> int:
                 if as_ghm(["deck", "brief"], 1)[0] != 2 or warmrun.running(int(pid.read_text(encoding="utf-8"))):
                     problems.append("a step past its time was ended, and what it had started runs on")
                 shutil.which = lambda name: None
+        import programsGHM
+        with tempfile.TemporaryDirectory() as tmp:
+            was, os.environ["DECK_HOME"] = os.environ.get("DECK_HOME"), tmp       # never the owner's own Deck notes
+            try:
+                code, said = as_ghm(["deck", "brief"])
+                if code or "focus" not in said:
+                    problems.append(f"with no deck on PATH, GHM's own did not answer: {said[-200:]}")
+            finally:
+                os.environ.pop("DECK_HOME") if was is None else os.environ.update(DECK_HOME=was)
+        kept, programsGHM.held = programsGHM.held, lambda name: []
         if as_ghm(["deck", "brief"])[0] != 2:
-            problems.append("a deck step with no deck on PATH was not stopped")
+            problems.append("a deck step with no deck anywhere was not stopped")
+        programsGHM.held = kept
     finally:
         shutil.which = real_which
     day = LOADOUT / "kits" / "loom" / "bridge" / "bridge.deck" / "day.chains.txt"

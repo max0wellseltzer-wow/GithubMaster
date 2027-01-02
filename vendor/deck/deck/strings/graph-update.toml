@@ -1,0 +1,5 @@
+about = "Rebuild every stale code graph (graphify, no model call); a rebuild that loses half its symbols is undone"
+where = "any"
+locks = ["code-graphs"]
+cwd = "{deck}"
+steps = ["\"{python}\" -m deck graph build --stale", "\"{python}\" -m deck graph fresh"]

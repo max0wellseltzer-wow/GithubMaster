@@ -18,7 +18,8 @@ dealing with a user like that."). So nothing that matters may hang on a yes bein
                     carries its own proof and its way back. A plan the hook cannot see (no `plan` text) goes through.
     a question      PreToolUse AskUserQuestion: each question's FIRST option must be marked "(Recommended)" and must
                     not name an act that cannot be undone (delete, remove, drop, wipe, erase, force, overwrite,
-                    discard, merge, publish, deploy, uninstall, purge, reset), so the first option picked blind is safe.
+                    discard, merge, publish, deploy, uninstall, purge, reset, destroy, nuke, rm -rf, and truncate or kill
+                    aimed at data or a server), so the first option picked blind is safe.
                     An act only denied ("I delete nothing", "never force") or a "merge conflict" is no such act,
                     but "I delete nothing except the old branch" is one.
 
@@ -41,16 +42,24 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+kept, sys.dont_write_bytecode = sys.dont_write_bytecode, False     # hookkit is long: compiled once, not at every event
 import hookkit as kit  # noqa: E402
+sys.dont_write_bytecode = kept
 
 STATE = "guide-yes.json"
 REFUSALS = 2
 SESSIONS = 20
-BARE = re.compile(r"^\s*(y|ya|yes+|yep|yup|yeah|yea|ok|okay|k|kk|sure|go|go ahead|do it|sounds good|proceed|approved?"
-                  r"|lgtm|fine|alright|confirm(ed)?|accept(ed)?|1|👍|✅)\s*[.!]*\s*$", re.I)
+YES = (r"(?:y|ya|yes+|yep|yup|yeah|yea|ok|okay|k|kk|sure|go ahead|go|do it|ship it|sounds good|proceed|approved?"
+       r"|lgtm|fine|alright|confirm(?:ed)?|accept(?:ed)?|1|👍|✅)")
+# several in a row are still a bare yes ("ok, do it please"); any other word is not
+BARE = re.compile(rf"^\s*{YES}(?:(?:\s*[,.!]\s*|\s+)(?:{YES}|please|thanks|thank you))*\s*[.!]*\s*$", re.I)
 VERIFY = re.compile(r"^[\s>*#\-\d.]*(verify|verification|check|tests?)\s*:", re.I | re.M)
 UNDO = re.compile(r"^[\s>*#\-\d.]*(undo|rollback|roll back|revert)\s*:", re.I | re.M)
-ACTS = r"(delete|remove|drop|wipe|erase|force|overwrite|discard|merge|publish|deploy|uninstall|purge|reset)\b"
+ACTS = (r"(delete|remove|drop|wipe|erase|force|overwrite|discard|merge|publish|deploy|uninstall|purge|reset|destroy|nuke"
+        r"|rm\s+-[a-z]*[rf][a-z]*"
+        # these two are ordinary words ("kill switch", "truncate long titles") unless what they act on holds data
+        r"|truncate(?=[^.\n]{0,40}\b(?:table|database|db|collection|bucket|log|file)s?\b)"
+        r"|kill(?=[^.\n]{0,30}\b(?:database|db|cluster|server|instance)s?\b))\b")
 DANGER = re.compile(r"\b" + ACTS, re.I)
 DENIED = re.compile(r"\bmerge conflicts?\b|\b" + ACTS + r"\s+nothing\b"
                     r"|(?:\b(?:not|never|nothing|no|without)|n['\u2019]t)\s+(?:(?:to|be|ever|any|(?:need|have|having) to)\s+)?" + ACTS, re.I)
@@ -151,7 +160,14 @@ def selftest() -> int:
 
     bad = [f"silent on bare yes {p!r}" for p in ("yes", "Y", "ok!", "do it", "sounds good.", "  go ahead ", "👍", "1")
            if "may not have read" not in str(say(p))]
-    bad += [f"spoke on {p!r}" for p in ("yes, but only the tests", "fix the bug", "okay so the build fails", "")
+    bad += [f"silent on a longer bare yes {p!r}" for p in ("yes please", "yes, go ahead", "ok do it", "ship it", "Yes, please. Thanks!")
+            if "may not have read" not in str(say(p))]
+    bad += [f"an act that cannot be undone was not named: {w!r}" for w in (
+        "Yes, rm -rf the data folder", "rm -r build", "Truncate the users table", "Destroy the stack", "kill the database",
+        "Nuke the cache volume") if not named(w)]
+    bad += [f"a harmless first option was named as an act: {w!r}" for w in (
+        "Add a kill switch", "Truncate long titles with an ellipsis", "Format the file with rm_old() kept", "Never truncate the table") if named(w)]
+    bad += [f"spoke on {p!r}" for p in ("please", "ship it to staging after the tests", "yes, but only the tests", "fix the bug", "okay so the build fails", "")
             if say(p) is not None]
     bad += ["plan without Verify/Undo let through"] * (not denied(tool("ExitPlanMode", plan="1. edit a.py\n2. done")))
     bad += ["refusal does not name both lines"] * ("no Verify: and no Undo:" not in str(tool("ExitPlanMode", "p2", plan="x")))

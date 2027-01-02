@@ -3,7 +3,8 @@
     python <GithubMaster>/loadout/kits/remember/compact/compact.base/install.py <repo>
     python install.py --selftest
 
-Adds compact_keep.py as a PreCompact hook, and again with --after as the SessionStart hook for source
+Adds compact_keep.py as a PreCompact hook, as the PostCompact hook (--note: what the summary did not keep, filed in
+the git folder), and again with --after as the SessionStart hook for source
 "compact", which gives back the owner's last messages word for word under the summary. Claude Code runs it just before it replaces a full conversation
 with a summary, and uses what it prints as instructions for that summary. It costs nothing until a
 session is long enough to be compacted, and then it is the difference between a session that continues
@@ -31,7 +32,8 @@ def install(repo: Path) -> None:
     shutil.copyfile(HERE / "compact_keep.py", dest)
     settings_merge.merge(repo, {"PreCompact": [{"hooks": [{"type": "command", "command": HOOK}]}],
                                 "SessionStart": [{"matcher": "compact",
-                                                  "hooks": [{"type": "command", "command": HOOK + " --after"}]}]})
+                                                  "hooks": [{"type": "command", "command": HOOK + " --after"}]}],
+                                "PostCompact": [{"hooks": [{"type": "command", "command": HOOK + " --note"}]}]})
 
 
 
@@ -46,7 +48,7 @@ def selftest() -> int:
         assert sorted(p.name for p in hooks.iterdir()) == ['compact_keep.py'], list(hooks.iterdir())
         assert (hooks / "compact_keep.py").read_bytes() == (HERE / "compact_keep.py").read_bytes()
         cfg = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
-        assert sorted(cfg["hooks"]) == ['PreCompact', 'SessionStart'], cfg["hooks"]
+        assert sorted(cfg["hooks"]) == ['PostCompact', 'PreCompact', 'SessionStart'], cfg["hooks"]
         assert all("compact_keep.py" in json.dumps(cfg["hooks"][e]) for e in cfg["hooks"]), cfg["hooks"]
         snap = {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
         install(repo)                                   # safe to run again: nothing changes

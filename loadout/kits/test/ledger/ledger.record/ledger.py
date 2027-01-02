@@ -112,6 +112,9 @@ def write(path: Path, new: list[list[str]], stamped: bool = False) -> int:
     else:
         raise SystemExit(f"REFUSED: {lock} is held; nothing was written.")
     try:
+        text = read(path)
+        if text.strip() and L2 not in text:               # someone's file, not a ledger: writing would replace it
+            raise SystemExit(f"REFUSED: {path} is not a ledger (no `{L2}` line); nothing was written.")
         rows = log_rows(path)
         have = {tuple(row[:6]) for row in rows}
         fresh = []
@@ -288,6 +291,17 @@ def selftest() -> int:
         except SystemExit as refusal:
             bad += ["the refusal of a non-UTF-8 file does not name it"] * (str(usage) not in str(refusal))
         bad += ["a refused file changed the ledger"] * (len(log_rows(ledger)) != 5)
+    with tempfile.TemporaryDirectory() as folder:
+        mine = Path(folder) / "ledger.md"
+        mine.write_text("# my money\nrent 900\n", encoding="utf-8")
+        try:
+            write(mine, [["d1", "run", "t", "m", "a", "RIGHT", "", "", ""]])
+            bad.append("a file that is no ledger was written over")
+        except SystemExit as refusal:
+            bad += ["the refusal does not name the file"] * (str(mine) not in str(refusal))
+        bad += ["a file that is no ledger lost its text"] * ("rent 900" not in mine.read_text(encoding="utf-8"))
+        mine.write_text("\n", encoding="utf-8")
+        bad += ["an empty file was refused"] * (write(mine, [["d1", "run", "t", "m", "a", "RIGHT", "", "", ""]]) != 1)
     with tempfile.TemporaryDirectory() as folder:                # the lock as Windows gives it while it is being deleted
         real, refusals = os.open, [PermissionError(13, "Permission denied"), PermissionError(13, "Permission denied")]
         def busy(path, flags, *more):

@@ -230,6 +230,8 @@ def touched(repo: Path, base: str = "") -> list[Path]:
     for f in names("diff", "--name-only", "-z", "--diff-filter=d", base) | names("ls-files", "-z", "--others", "--exclude-standard"):
         path = repo / f
         beside = path.parent.glob("*.py") if (path.parent / "install.py").is_file() else []     # a piece: its files are one thing
+        if "vendor" in Path(f).parts:             # another repo's program: its own tests ran there, and programsGHM's run it here
+            continue
         out |= {q for q in [path, *beside] if q.suffix == ".py" and q.is_file() and "def selftest(" in q.read_text(encoding="utf-8", errors="replace")}
     return sorted(out)
 

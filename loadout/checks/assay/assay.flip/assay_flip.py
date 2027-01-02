@@ -10,7 +10,9 @@ test finds its imports wherever it stands. The test runs there once with pytest 
 ALREADY and judges nothing. Then the first ==, < or + in the copy of src.py is flipped (== to !=, < to >=, + to -)
 with ast and the test runs again. It prints KILLED when the test fails on the mutant, SURVIVED when it still passes,
 and NOTHING TO FLIP when the file has none of the three. The project itself is never written to: the selftest checks
-the file's hash. Cost: 0 at start; two test runs per call; run on demand.
+the file's hash. A flip can make a loop endless, so a run has a time limit: 90 s as it is (then TOO SLOW), and for the
+mutant five times the first run plus 10 s; running past it counts as noticed (KILLED). The test's whole process group
+is stopped (idea: ruff stops its fix loop after a set number of rounds). Cost: 0 at start; two test runs per call.
 Measured: not measured.
 """
 
@@ -20,12 +22,15 @@ import ast
 import hashlib
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 FLIPS = {ast.Eq: ast.NotEq, ast.Lt: ast.GtE, ast.Add: ast.Sub}
+LIMIT = 90.0  # seconds for the run before the flip; under a shell call's usual 120 s, so this run stops its own tests
 
 
 class FlipFirst(ast.NodeTransformer):
@@ -74,28 +79,51 @@ def copied(src: Path, test: Path, work: Path) -> tuple[Path, Path]:
     return work / src.relative_to(top), work / test.relative_to(top)
 
 
-def green(work: Path, src: Path, test: Path) -> bool:
-    """True when the copied test passes. The copy's code comes first on the path, before an editable install of the project."""
+def stop(run: subprocess.Popen) -> None:
+    """Ends the run and what it started: a test's own children would otherwise go on looping."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(run.pid)], capture_output=True)
+    else:
+        try:
+            os.killpg(run.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    run.wait()
+
+
+def green(work: Path, src: Path, test: Path, limit: float) -> bool | None:
+    """True when the copied test passes, None when it ran past the limit. The copy's code comes first on the path, before an editable install of the project."""
     home = src.parent
     while (home / "__init__.py").is_file():
         home = home.parent
     paths = os.pathsep.join(filter(None, [str(home), str(work), os.environ.get("PYTHONPATH", "")]))
-    return subprocess.run([sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", str(test)], cwd=str(work),
-                          capture_output=True, env={**os.environ, "PYTHONPATH": paths, "PYTHONDONTWRITEBYTECODE": "1"}).returncode == 0
+    run = subprocess.Popen([sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", str(test)], cwd=str(work),
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                           env={**os.environ, "PYTHONPATH": paths, "PYTHONDONTWRITEBYTECODE": "1"})
+    try:
+        return run.wait(limit) == 0
+    except subprocess.TimeoutExpired:
+        return None
+    finally:
+        if run.returncode is None:
+            stop(run)
 
 
-def judge(src: Path, test: Path) -> str:
-    """KILLED, SURVIVED, RED ALREADY or NOTHING TO FLIP for one source file and its test file."""
+def judge(src: Path, test: Path, limit: float = LIMIT) -> str:
+    """KILLED, SURVIVED, RED ALREADY, TOO SLOW or NOTHING TO FLIP for one source file and its test file."""
     text = flipped_source(src.read_text(encoding="utf-8"))
     if text is None:
         return "NOTHING TO FLIP"
     with tempfile.TemporaryDirectory(prefix="flip-", ignore_cleanup_errors=True) as folder:
         work = Path(folder).resolve()
         mutant, check = copied(src.resolve(), test.resolve(), work)
-        if not green(work, mutant, check):
-            return "RED ALREADY"
+        began = time.monotonic()
+        first = green(work, mutant, check, limit)
+        if not first:
+            return "TOO SLOW" if first is None else "RED ALREADY"
+        again = min(limit, 10 + 5 * (time.monotonic() - began))
         mutant.write_text(text, encoding="utf-8")
-        return "SURVIVED" if green(work, mutant, check) else "KILLED"
+        return "SURVIVED" if green(work, mutant, check, again) else "KILLED"
 
 
 def selftest() -> int:
@@ -130,6 +158,16 @@ def selftest() -> int:
         spread.write_text(head + body + "\n", encoding="utf-8")
         got = judge(deep, spread)
         bad += [f"src/ and tests/ apart, {name} test: {got}, not {want}"] * (got != want)
+    # a flip can make a loop endless: "!=" is not flipped, "+" is, and i then walks away from n
+    loop = work / "loopmod.py"
+    loop.write_text("def count(n):\n    i = 0\n    while i != n:\n        i = i + 1\n    return i\n", encoding="utf-8")
+    loop_test = work / "test_loopmod.py"
+    loop_test.write_text("from loopmod import count\n\ndef test_count():\n    assert count(3) == 3\n", encoding="utf-8")
+    got = judge(loop, loop_test, limit=20)
+    bad += [f"a flip that loops for ever: {got}, not KILLED"] * (got != "KILLED")
+    loop_test.write_text("import time\n\ndef test_slow():\n    time.sleep(60)\n", encoding="utf-8")
+    got = judge(loop, loop_test, limit=3)
+    bad += [f"a test slower than the limit before any flip: {got}, not TOO SLOW"] * (got != "TOO SLOW")
     for item in bad:
         print("  " + item)
     print("ASSAY.FLIP FAILED" if bad else "ASSAY.FLIP OK")

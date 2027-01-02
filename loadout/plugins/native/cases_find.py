@@ -1,9 +1,4 @@
 """ghm-find's parity cases: events that reach every branch of each ported hook. parity.py loads CASES from here.
-
-again.py reads a folder of transcripts: both sides read the same folder (built in the system temp folder, the same
-bytes for both), so its cache file, named after the folder, has the same name on both sides. again.py marks a
-session it has answered with an empty file; the last step writes JSON into those marks on both sides alike, so
-parity's state reader (JSON only) can compare which sessions were marked.
 """
 
 from __future__ import annotations
@@ -12,7 +7,6 @@ import json
 import os
 import subprocess
 import shutil
-import tempfile
 import time
 from pathlib import Path
 
@@ -126,74 +120,6 @@ def read_search_events(t: Path) -> list:
             {"hook_event_name": "PreCompact"}, found(), found(sid="s2"), found(sid="s2")]
 
 
-# ---- recall.again ------------------------------------------------------------------------------------------
-FOLDER = Path(tempfile.gettempdir()) / "ghm-parity-again" / "-home-u-proj"
-ASK = "refactor the database migration scripts for postgres connection pooling now"
-
-
-def line(**event) -> str:
-    return json.dumps(event) + "\n"
-
-
-def said(text: str, when="", **more) -> str:
-    return line(type="assistant", message={"content": [{"type": "text", "text": text}]},
-                **({"timestamp": when} if when else {}), **more)
-
-
-def wrote(tool: str, path: str, key="file_path") -> str:
-    return line(type="assistant", message={"content": [{"type": "tool_use", "name": tool, "input": {key: path}}]})
-
-
-TRANSCRIPTS = {
-    "old1": (line(type="user", timestamp="2026-03-01T09:00:00Z", message={"content": [
-                 {"type": "text", "text": "Please refactor the database migration scripts"},
-                 {"type": "image"}, {"type": "text", "text": "for postgres connection pooling"}]})
-             + said("  Done: pooled.  ", "2026-03-01T10:00:00Z") + wrote("Edit", "/r/db.py") + wrote("Write", "/r/pool.py")
-             + wrote("Edit", "/r/db.py") + wrote("Read", "/r/x.py") + said("   ")),
-    "old2": (line(type="user", message={"content": "  refactor database migration scripts postgres connection pooling today  "})
-             + "{broken json with \"assistant\"\n"
-             + said("first answer", "2026-04-01T08:00:00Z")
-             + "".join(wrote("Edit", f"/r/f{n}.py") for n in range(8)) + wrote("NotebookEdit", "/r/n.ipynb", "notebook_path")
-             + said("x" * 890 + "   \t  " + "y" * 50 + " ü\r\n")),
-    "old3": (line(type="user", isMeta=True, message={"content": ASK})
-             + line(type="user", message={"content": "<command-name>/clear</command-name>"})
-             + line(type="user", message={"content": "Refactor the database migration scripts for the postgres connection pooling"})
-             + said("no date here")),
-    "old4": (line(type="user", message={"content": "write a poem about autumn leaves falling softly"})
-             + said("A poem.", "2026-05-01T00:00:00Z")),
-    "old5": line(type="user", message={"content": ASK}) + line(type="user", message={"content": "more"}),
-    "bad": "not json \"user\"\n[1, 2]\n" + line(type="user", message="") + line(type="user", message={"content": 5}),
-    "cur": line(type="user", message={"content": ASK}) + said("current session, skipped"),
-}
-
-
-def transcripts() -> None:
-    FOLDER.mkdir(parents=True, exist_ok=True)
-    for name, text in TRANSCRIPTS.items():
-        (FOLDER / f"{name}.jsonl").write_bytes(text.encode("utf-8"))
-    (FOLDER / "notes.txt").write_text("not a transcript", encoding="utf-8")
-
-
-def asked(text: str, sid: str, transcript: object = None, **more) -> dict:
-    path = str(FOLDER / "cur.jsonl") if transcript is None else transcript
-    return {"hook_event_name": "UserPromptSubmit", "prompt": text, "session_id": sid, "transcript_path": path, **more}
-
-
-def again_events(t: Path) -> list:
-    transcripts()
-    def poem_becomes_db():
-        (FOLDER / "old4.jsonl").write_bytes((line(type="user", message={"content": ASK + " please"})
-                                             + said("Pooled with pgbouncer.", "2026-06-01T00:00:00Z")).encode("utf-8"))
-    def marks_as_json():
-        for flag in (tmp(t) / "ghm-again" / "asked").glob("*"):
-            flag.write_text(json.dumps(["marked", flag.read_text(encoding="utf-8")]), encoding="utf-8")
-    return [asked(ASK, "a1"), asked(ASK, "a1"), asked("write me a poem about autumn leaves falling softly", "a2"),
-            asked("hello", "a2b"), poem_becomes_db, asked(ASK, "a3"),
-            asked(ASK, "a4", hook_event_name="PreToolUse"), asked(ASK, "a5", ""), asked(ASK, "a6", str(FOLDER / "nodir" / "x.jsonl")),
-            asked(ASK, "a/7 x"), asked(ASK, "a8", str(FOLDER) + "//./cur.jsonl"), asked("", "a9"),
-            asked(ASK, None), marks_as_json, lambda: shutil.rmtree(FOLDER.parent, ignore_errors=True)]
-
-
 # ---- memory.errors -----------------------------------------------------------------------------------------
 ERROR = ("Traceback (most recent call last):\n  File \"/r/app.py\", line 3, in <module>\n    main()\n"
          "ValueError: invalid literal for int() with base 10: 'abc' at /r/app.py:12 0x7ffd1234 deadbeef1 3.14\n")
@@ -250,7 +176,6 @@ CASES = {
     "recent_files": ("kits/find/recent/recent.files/recent_files.py", [], aged, recent_events, {}),
     "recent_files (files in several commits)": ("kits/find/recent/recent.files/recent_files.py", [], aged_hot, recent_events, {}),
     "read_search": ("kits/find/reads/reads.search/read_search.py", [], lambda t: None, read_search_events, {}),
-    "again": ("kits/find/recall/recall.again/again.py", [], lambda t: None, again_events, {}),
     "error_atlas": ("kits/remember/memory/memory.errors/error_atlas.py", [], lambda t: None, atlas_events, NO_PROJECT),
 }
 

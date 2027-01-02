@@ -280,9 +280,11 @@ def to_learn(ev: dict, now: float) -> tuple | None:
         return None
     try:
         home = kit.own_home(top)
-        store = common_of(home, top) / synapse.STORE
-        if home == Path(top) / ".claude" or (store.is_file() and now - store.stat().st_mtime < LEARN_EVERY):
-            return None                                      # no git (learn needs it), or learned a while ago
+        common = common_of(home, top)
+        store = common / synapse.STORE
+        if home == Path(top) / ".claude" or (store.is_file() and (common != home or now - store.stat().st_mtime < LEARN_EVERY)):
+            return None              # no git (learn needs it), learned a while ago, or a linked worktree: its few sessions
+                                     # would replace the table every checkout shares
         found = sorted(((f.stat().st_mtime, f.stat().st_size, f) for f in synapse.transcripts_in([synapse.transcripts_folder(Path(top).resolve())])), reverse=True)
     except OSError:
         return None
@@ -876,6 +878,19 @@ def selftest() -> int:
         bad += [f"after one start with five transcripts the card is {got!r}"] * ("billing.py (edited 5 of 5 times)" not in got)
         bad += ["a table learned just now would be learned again"] * (to_learn(begin, time.time()) is not None)
         bad += ["a table of yesterday would not be learned again"] * (to_learn(begin, time.time() + 2 * LEARN_EVERY) is None)
+        side = away / "side"
+        kit.git(fresh, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--no-verify", "--allow-empty", "-m", "first")
+        kit.git(fresh, "worktree", "add", "-q", "--detach", str(side))
+        if side.is_dir():
+            own_folder = synapse.transcripts_folder(side.resolve())
+            own_folder.mkdir(parents=True)
+            (own_folder / "w.jsonl").write_text("{}\n", encoding="utf-8")
+            there = {**begin, "cwd": str(side)}
+            bad += ["a worktree's start would overwrite the shared table with its own few sessions"] * (to_learn(there, time.time() + 2 * LEARN_EVERY) is not None)
+            table.unlink()
+            bad += ["a worktree's start learned nothing though there was no table"] * (to_learn(there, time.time()) is None)
+        else:
+            notrun.append("a worktree's start")
     finally:
         for name, value in was.items():
             os.environ.pop(name, None) if value is None else os.environ.update({name: value})

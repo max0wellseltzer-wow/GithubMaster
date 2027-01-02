@@ -1,6 +1,6 @@
 // Service worker for the GithubMaster web app. It caches the app shell (the page, styles, scripts and icons) so the app
 // opens without a network. API calls under /api/ are never cached: they carry the token and must show live data.
-const CACHE = "ghm-shell-v2";
+const CACHE = "ghm-shell-v3";
 const SHELL = [
   "./",
   "./index.html",
@@ -45,24 +45,19 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.includes("/api/")) return;
 
-  if (request.mode === "navigate") {
-    // Pages: try the network first and keep the newest copy of the page; offline, use the cached page.
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put("./index.html", copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match("./index.html", { ignoreSearch: true }))
-    );
-    return;
-  }
-
-  // Styles, scripts, icons: the cached copy first, the network when there is none.
+  // Everything else: the network first, keeping the newest copy; the cached copy when there is no network. Scripts
+  // were cache-first until 2027-01-01, so an updated ghm served new pages with old scripts until CACHE was renamed by hand.
+  const page = request.mode === "navigate";
+  const kept = () => caches.match(page ? "./index.html" : request, { ignoreSearch: true });
   event.respondWith(
-    caches.match(request, { ignoreSearch: true }).then((hit) => hit || fetch(request))
+    fetch(request)
+      .then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(page ? "./index.html" : request, copy));
+        }
+        return response;
+      })
+      .catch(() => kept())
   );
 });

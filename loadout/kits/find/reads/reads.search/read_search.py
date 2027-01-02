@@ -57,8 +57,10 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
         found = f"{len(out['content'].splitlines())} lines"
     else:
         found = f"{out.get('numFiles', len(out.get('filenames') or []))} files"
+    same = ("nothing changed" if isinstance(out.get("content"), str) else
+            "the same files; what is inside them may have changed since")      # a list of names says nothing of their text
     note = (f"[reads.search: this {tool} gave exactly this answer ({found}) {ago} search{'es' if ago > 1 else ''} "
-            f"ago in this context: nothing changed. Use that copy. If it is not in your context, ask again with another "
+            f"ago in this context: {same}. Use that copy. If it is not in your context, ask again with another "
             f"head_limit.]")
     changed = {**out, "filenames": [note]} if "filenames" in out else dict(out)
     if isinstance(out.get("content"), str):
@@ -85,6 +87,7 @@ def selftest() -> int:
     grep = ask("Grep", "def reply")
     bad += ["a repeated Grep passed whole"] * (grep is None or "reads.search" not in grep["hookSpecificOutput"]["updatedToolOutput"]["content"])
     bad += ["a Grep that shows lines was called '0 files'"] * ("0 files" in json.dumps(grep) or "40 lines" not in json.dumps(grep))
+    bad += ["a repeated file list was said to mean nothing changed"] * ("nothing changed" in json.dumps(ask(pattern="*.md") or ask(pattern="*.md")))
     reply({"hook_event_name": "SessionStart", "session_id": "s1", "source": "compact"}, home)
     bad += ["after a compaction the first copy was still assumed"] * (ask() is not None)
     reply({"hook_event_name": "PreCompact", "session_id": "s1"}, home)

@@ -69,6 +69,12 @@ async function vscInstallTools(folder) {
 async function vscUpdate() {
   const cli = vscCurrentCli();
   if (!cli) return;
+  const go = await vscode.window.showWarningMessage(
+    'Update GithubMaster and every tracked workspace?',
+    { modal: true, detail: 'This runs ghm update: it changes files in every workspace GithubMaster tracks, in a terminal you can see.' },
+    'Update',
+  );
+  if (go !== 'Update' || !vscTrustedOrWarn()) return;
   vscRunInTerminal('update', [vscGhmLine(cli, ['update'], process.platform)], undefined);
 }
 

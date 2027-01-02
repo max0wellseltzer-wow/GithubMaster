@@ -12,7 +12,7 @@ BUILD.json is the file the workshop saves (Get it, Save the build). put joins se
 are there, adds instructions to the end of a CLAUDE.md that exists, and stops before changing anything if a file of yours
 would be replaced. Standard library only; it works alone, outside GithubMaster too (all but map and index).
 """
-import json, os, pathlib, re, sys, tempfile
+import json, os, pathlib, re, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 BUILDS = HERE / "builds"

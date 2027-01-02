@@ -19,15 +19,18 @@ What install does: copies the variant folder (without its evals/, which only the
 so a skill can call GithubMaster's tools from any repo. Installed into GithubMaster itself (any clone or worktree of
 it), {{GHM}} becomes `.` instead: an absolute path would hold the one checkout it was installed from, and a session
 runs from the repo's root. `disable-model-invocation: true` in the header keeps a skill out of the model's listing
-(0 bytes at start; the owner types /<name>). Safe to run again: a changed skill replaces its copy.
+(0 bytes at start; the owner types /<name>). Safe to run again: a changed skill replaces its copy, and a copy that
+differs from it (an old one, or one written by hand) is moved to <repo>/.claude/skills-kept/, never deleted.
 A name or theme the catalogue does not have is refused before anything is written. Standard library only.
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent              # loadout/
@@ -35,7 +38,9 @@ GHM = HERE.parent                                   # GithubMaster
 CATALOGUE = HERE / "skills"
 sys.dont_write_bytecode = True     # it loads skill_cap.py, and must leave no cache among the code, even when run without -B
 sys.path.insert(0, str(HERE / "kits" / "limit" / "skills" / "skills.cap"))
+sys.path.append(str(CATALOGUE / "forge" / "skill-dupe-check"))
 import skill_cap  # noqa: E402  (the body-size and tool-name rule every skill here must pass)
+import skill_pairs  # noqa: E402  (near-twin skills, by the words of their descriptions)
 
 NAME_RULE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 FIELDS = {"name", "description", "license", "allowed-tools", "metadata", "compatibility", "disable-model-invocation"}
@@ -96,6 +101,13 @@ def faults(rows: list[dict]) -> list[str]:
     return bad
 
 
+def twins(rows: list[dict]) -> list[str]:
+    """Pairs of ideas that describe themselves in nearly the same words. Advice: `check` names them and still passes."""
+    items = [(row["name"], row["fields"].get("description", ""), row["folder"] / "SKILL.md") for row in rows]
+    return [f"near-twins {score:.2f}: {a[0]} ~ {b[0]} (one skill with variants, or say how they differ)"
+            for score, a, b in skill_pairs.pairs(items, 0.30)]
+
+
 def choose(wanted: list[str], every: bool) -> list[dict]:
     rows = catalogue()
     if every:
@@ -113,21 +125,49 @@ def is_ghm(repo: Path) -> bool:
     return (Path(repo).resolve() / "loadout" / "skillsGHM.py").is_file()
 
 
+def contents(folder: Path) -> dict:
+    """A skill folder as {path: bytes}, line ends alike (git on Windows may check a copy out with CRLF)."""
+    return {p.relative_to(folder).as_posix(): p.read_bytes().replace(b"\r\n", b"\n")
+            for p in sorted(folder.rglob("*")) if p.is_file() and "__pycache__" not in p.parts}
+
+
+def set_aside(repo: Path, target: Path, old: dict) -> Path:
+    """Move a copy that differs out of the way, never delete it: someone may have written it by hand. It goes beside
+    .claude/skills, where nothing lists it, under its own hash, so the same content is kept once."""
+    digest = hashlib.sha256(repr(sorted(old.items())).encode()).hexdigest()[:8]
+    kept = repo / ".claude" / "skills-kept" / f"{target.name}.{digest}"
+    if kept.exists():
+        shutil.rmtree(target)
+    else:
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(target, kept)
+    return kept
+
+
 def install(repo: Path, rows: list[dict]) -> list[str]:
     home = "." if is_ghm(repo) else GHM.as_posix()
+    repo = Path(repo).resolve()
     for row in rows:
-        target = Path(repo).resolve() / ".claude" / "skills" / row["name"]
-        if target.exists():
-            shutil.rmtree(target)
-        shutil.copytree(row["folder"], target, ignore=shutil.ignore_patterns("evals", "__pycache__"))
-        for page in target.rglob("*.md"):
-            text = page.read_text(encoding="utf-8")
-            if "{{GHM}}" in text:
-                page.write_text(text.replace("{{GHM}}", home), encoding="utf-8")
+        target = repo / ".claude" / "skills" / row["name"]
+        with tempfile.TemporaryDirectory() as tmp:
+            new = Path(tmp) / row["name"]
+            shutil.copytree(row["folder"], new, ignore=shutil.ignore_patterns("evals", "__pycache__"))
+            for page in new.rglob("*.md"):
+                text = page.read_text(encoding="utf-8")
+                if "{{GHM}}" in text:
+                    page.write_text(text.replace("{{GHM}}", home), encoding="utf-8", newline="\n")
+            if target.exists():
+                old = contents(target)
+                if old == contents(new):
+                    continue
+                print(f"{row['name']}: the copy that was there differs; kept in {set_aside(repo, target, old).as_posix()}")
+            shutil.copytree(new, target)
     return [row["name"] for row in rows]
 
 
 def selftest() -> int:
+    import contextlib
+    import io
     import tempfile
     bad, rows = [], catalogue()
     bad += ["the catalogue is empty"] * (not rows)
@@ -149,6 +189,26 @@ def selftest() -> int:
             (repo / "loadout" / "skillsGHM.py").write_text("", encoding="utf-8")
             text = (repo / ".claude" / "skills" / install(repo, ghm_rows)[0] / "SKILL.md").read_text(encoding="utf-8")
             bad += ["install into GithubMaster: {{GHM}} not made relative (./)"] * ("./" not in text or GHM.as_posix() in text)
+    if rows:
+        copy = repo / ".claude" / "skills" / rows[0]["name"]
+        (copy / "mine.txt").write_text("my own", encoding="utf-8")
+        install(repo, rows[:1])
+        kept = list((repo / ".claude" / "skills-kept").glob("*/mine.txt"))
+        bad += ["install: a hand-written file in a same-named skill is gone"] * (len(kept) != 1)
+        bad += ["install: the skill was not replaced"] * (copy / "mine.txt").exists()
+        before = len(list((repo / ".claude" / "skills-kept").iterdir()))
+        page = copy / "SKILL.md"
+        page.write_bytes(page.read_bytes().replace(b"\n", b"\r\n"))
+        install(repo, rows[:1])
+        bad += ["install: a CRLF checkout of the same skill counted as edited"] * (
+            len(list((repo / ".claude" / "skills-kept").iterdir())) != before)
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+        codes = [main(["list", "--theme"]), main(["list", "--theme", "no-such-theme"])]
+    bad += [f"list --theme with none or a wrong one: rc {codes}"] * (codes != [2, 2])
+    twin = [{"name": n, "folder": Path(f"x/{n}/{n}.base"), "fields": {"description": "write the session handoff with done left watch"}}
+            for n in ("handoff", "endnote")]
+    bad += [f"twins are not named: {twins(twin)}"] * (len(twins(twin)) != 1)
     bad += ["header: disable-model-invocation is refused"] * ("disable-model-invocation" not in FIELDS)
     try:
         choose(["no-such-skill"], False)
@@ -166,13 +226,20 @@ def main(argv: list[str]) -> int:
     if argv[0] == "--selftest":
         return selftest()
     if argv[0] == "list":
-        theme = argv[argv.index("--theme") + 1] if "--theme" in argv else ""
+        theme = ""
+        if "--theme" in argv:
+            themes = sorted({row["theme"] for row in catalogue()})
+            theme = "".join(argv[argv.index("--theme") + 1:][:1])
+            if theme not in themes:
+                print("REFUSED: --theme takes one of " + ", ".join(themes), file=sys.stderr)
+                return 2
         for row in catalogue(theme):
             print(f"{row['theme']:<12} {row['name']:<34} {row['fields'].get('description', '')[:90]}")
         return 0
     if argv[0] == "check":
-        bad = faults(catalogue())
-        print("\n".join(bad) or f"check: ok ({len(catalogue())} skills)")
+        rows = catalogue()
+        bad = faults(rows)
+        print("\n".join(twins(rows) + (bad or [f"check: ok ({len(rows)} skills)"])))
         return 1 if bad else 0
     if argv[0] == "install" and len(argv) >= 2:
         names = install(Path(argv[1]), choose(argv[2:], "--all" in argv))

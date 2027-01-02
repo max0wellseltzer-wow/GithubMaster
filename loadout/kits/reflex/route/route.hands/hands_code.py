@@ -89,7 +89,7 @@ def unused_imports(desk, globs: list, edit: bool = False) -> list:
             if not isinstance(node, (ast.Import, ast.ImportFrom)) or getattr(node, "module", "") == "__future__":
                 continue
             own = "\n".join(rows[node.lineno - 1:node.end_lineno])
-            if "#" in own or ";" in own:                           # noqa, a type comment, a reason: somebody meant it
+            if "#" in own or ";" in own:                           # a noqa, a type comment, a reason: somebody meant it
                 continue
             rest = "\n".join(rows[:node.lineno - 1] + rows[node.end_lineno:])
             idle = [a for a in node.names if a.name != "*" and a.asname != a.name

@@ -1,0 +1,2 @@
+# command: hook.py < {sandbox}/in/start.json
+[exit 0]

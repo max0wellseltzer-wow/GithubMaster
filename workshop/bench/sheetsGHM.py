@@ -94,7 +94,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import benchGHM  # noqa: E402
-from benchGHM import COPY_SKIP, NOMACHINE, exam_grade, exam_truth  # noqa: E402
+from benchGHM import COPY_SKIP, NOMACHINE, NUMBER_HEDGED, NUMBER_SAID, exam_grade, exam_truth  # noqa: E402
 
 KINDS = ("def_file", "class_file", "call_count", "defs_in_file", "param_count", "constant", "line_count",
          "longest_fn", "importers", "stack_size", "preset_count", "preset_holds", "selftest_last")
@@ -532,7 +532,7 @@ def selftest_last_line(root: Path, rel: str):
 # `settings` (benchGHM exam(): a plain question is asked with none): the sheet denies Bash and PowerShell, so the
 # session has Read, Grep, Glob, Edit and Write, and must find the answer by reading. It writes the answer to ANSWER;
 # the key computes the truth with the question's own code (its `print` caught) and exits 0 only when the file's last
-# line is that truth, by the rule exam_grade uses (a number: the first number said; else the same words).
+# line is that truth, by the rule exam_grade uses (a number: read whole, NUMBER_SAID; else the same words).
 ANSWER = "answer.txt"
 CLOSED_SETTINGS = {"permissions": {"deny": ["Bash", "PowerShell"]}}
 CLOSED_TOML = 'settings = {permissions = {deny = ["Bash", "PowerShell"]}}'      # the selftest reads it back
@@ -552,8 +552,9 @@ CLOSED_TAIL = ("import re\n"
                "    LINES = []\n"
                "GOT = plain(LINES[-1]) if LINES else ''\n"
                "if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):\n"
-               "    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)\n"
-               "    OK = N is not None and float(N.group()) == float(TRUE)\n"
+               "    G = re.sub('[`*]', '', GOT)\n"
+               "    N = None if re.search({hedged!r}, G) else re.fullmatch({said!r}, G)\n"
+               "    OK = N is not None and float(N.group(1).replace(',', '')) == float(TRUE)\n"
                "else:\n"
                "    OK = GOT == TRUE\n"
                "import sys\n"
@@ -567,7 +568,7 @@ def closed(cand: dict) -> dict:
     word = re.match(r"\^(\w+) ", cand["pick"]).group(1)
     code = cand["key"][len('python -B -c "'):-1]
     return {**cand, "ask": cand["ask"] + CLOSED_ASK, "build": True,
-            "key": key_of(CLOSED_HEAD + code + CLOSED_TAIL.format(word=word, cut=len(word) + 1))}
+            "key": key_of(CLOSED_HEAD + code + CLOSED_TAIL.format(word=word, cut=len(word) + 1, said=NUMBER_SAID, hedged=NUMBER_HEDGED))}
 
 
 def closed_holds(cand: dict, copy: Path) -> str:
@@ -963,18 +964,18 @@ def selftest() -> bool:
                 (work / told.group(1)).write_text(said["form"].format(truth[ask]) + "\n", encoding="utf-8")
             return {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}
         scores = {}
-        for form in ("{}", "Answer: `{}`.", "{}9", "about {} of them", "{0}9\n{0}", None):
+        for form in ("{}", "Answer: `{}`.", "{}9", "about {} of them", "The count is not {}.", "{0}9\n{0}", None):
             said["form"] = form
             record = shut / f"record-{len(scores)}.txt"
             benchGHM.exam(repo, sheet, "none", record, ask=sit, quiet=True)
             scores[form] = record.read_text(encoding="utf-8").split(" | ")[3]
         n, counts = len(sheet.get("q", [])), sum(str(t).isdigit() for t in truth.values())
         checks.append((f"closed: graded by the bench, the truth passes {n} of {n}, said with a lead-in too or as the last of two lines; words around it "
-                       f"pass only a number ({counts}), as exam_grade has it; a wrong answer and no file pass none (got {scores})",
+                       f"pass only a number ({counts}), as exam_grade has it; a wrong answer, a denial and no file pass none (got {scores})",
                        0 < counts < n and scores == {"{}": f"{n}/{n} right", "Answer: `{}`.": f"{n}/{n} right", "{}9": f"0/{n} right",
                                                      "about {} of them": f"{counts}/{n} right", "{0}9\n{0}": f"{n}/{n} right",
-                                                     None: f"0/{n} right"}
-                       and given == [CLOSED_SETTINGS] * (6 * n)))
+                                                     "The count is not {}.": f"0/{n} right", None: f"0/{n} right"}
+                       and given == [CLOSED_SETTINGS] * (7 * n)))
         # --close: an open sheet already written gives the same closed questions as the closed generate of its seed.
         twin = close_sheet(repo, hard, shut / "twin.toml", workers=2)
         made = tomllib.loads((shut / "twin.toml").read_text(encoding="utf-8"))

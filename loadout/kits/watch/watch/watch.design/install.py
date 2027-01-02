@@ -1,12 +1,12 @@
-"""watch.design: an edit that brings a colour the design system lacks is told the nearest token.
+"""watch.design: an edit that brings a colour, radius or font size past the design system is told the nearest token.
 
 Why: Max's notes of 2026-12-02 (the shipping video): the design system is what makes a brand look "the same
 everywhere you go". index.design finds drift after the fact; this names it at the edit that brings it, while the
 session still holds the file, so the fix is one word (var(--brand)) instead of an audit later.
 What it adds: watch_design.py, index_design.py (index.design's reader, shared) and hookkit.py in .claude/hooks/; a
 PostToolUse hook on Edit, Write and MultiEdit.
-Cost every session: 0 bytes at start; on an edit to a style file that writes a raw colour, one scan of the
-workspace's style files and ~150 bytes per colour named. Silent where no colour token exists. Measured: not measured.
+Cost every session: 0 bytes at start; on an edit to a style file that writes a raw colour, radius or font size, a scan of
+the workspace's style files and ~150 bytes per value named, once per session and file. Silent where no token exists. Measured: not measured.
 
     python -B install.py <repo>          copies the scripts and hookkit.py to .claude/hooks/, wires the hook
 """

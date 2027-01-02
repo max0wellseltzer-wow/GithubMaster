@@ -1,0 +1,5 @@
+# command: assay.py keep log.csv {sandbox}/in/bad.csv --gate
+REFUSED log.csv: earlier rows were removed or changed in place
+  log.csv had never lost a line through 3 versions; now 3 earlier line(s) are gone
+  log.csv had only ever been appended to through 3 versions; now earlier bytes changed and 3 line(s) are gone
+[exit 1]

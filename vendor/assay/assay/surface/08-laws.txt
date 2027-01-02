@@ -1,0 +1,15 @@
+# command: assay.py laws r.csv
+r.csv: 8 laws of the file itself, from every commit that touched it
+  through   5 versions it has never started with a byte-order mark
+  through   5 versions it has always been UTF-8
+  through   5 versions it has never held a merge-conflict marker
+  through   5 versions it has every row as wide as its header
+  through   5 versions it has never held a duplicate row
+  through   4 versions it has never lost a line
+  through   4 versions it has only ever been appended to
+  through   4 versions it has kept the same header
+3 laws on r.csv (mined at a4949e9e, {today}; each held through every edit to its files in 5 snapshots)
+  held   4 edits | OK: 1 | tail -c 1 r.csv | wc -l
+  held   4 edits | OK: id,v | head -1 r.csv
+  held   4 edits | OK: 0 | sort r.csv | uniq -c | awk '$1!=1' | wc -l
+[exit 0]

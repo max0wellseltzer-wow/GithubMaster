@@ -1,0 +1,3 @@
+# command: hook.py < {sandbox}/in/post.json
+{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "Assay: after this edit, a law no longer holds: r.csv had never lost a line through 4 versions; now 3 earlier line(s) are gone (1 more such). Either the edit is a mistake or it changes the rule on purpose; this is a fact about the file, not a block."}}
+[exit 0]

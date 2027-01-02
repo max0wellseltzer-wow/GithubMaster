@@ -22,16 +22,18 @@ import hookkit as kit  # noqa: E402
 
 TOP, CAP = 5, 600
 PIN = re.compile(r"^\s*pin:\s*(.+?)\s*$", re.M)
+HEAD = re.compile(r"\A\ufeff?---\r?\n(.*?)\n---\r?\n", re.S)
+REPLACES = re.compile(r"^replaces:[ \t]*(\S.*?)[ \t\r]*$", re.M)
 SKIP = {".git", ".claude", "node_modules", "archive", ".venv"}
 
 
 def pinned_text(root: Path) -> str:
-    lines = []
-    for note in sorted(root.rglob("*.md")):
-        if SKIP & set(note.relative_to(root).parts) or not note.is_file():     # a link to a note that is gone
-            continue
-        for hit in PIN.finditer(note.read_text(encoding="utf-8", errors="replace")):
-            lines.append(f"{note.name}: {hit.group(1)}")
+    notes = {note.relative_to(root).as_posix(): note.read_text(encoding="utf-8", errors="replace")
+             for note in sorted(root.rglob("*.md")) if not SKIP & set(note.relative_to(root).parts) and note.is_file()}     # a link to a note that is gone
+    heads = (HEAD.match(text) for text in notes.values())
+    gone = {name for head in heads if head for name in REPLACES.findall(head[1])}    # a replaced note's pin is not kept
+    lines = [f"{Path(name).name}: {hit.group(1)}" for name, text in notes.items() if name not in gone
+             for hit in PIN.finditer(text)]
     if not lines:
         return ""
     text = "Keep these pinned facts in the summary:\n" + "\n".join(lines[:TOP])
@@ -46,8 +48,10 @@ def selftest() -> int:
     bad = ["more than 5 pinned lines were kept"] * (len(text) != TOP + 1)
     bad += ["the first pinned line is missing"] * (not text or "a.md: the deploy key is in vault A" not in text)
     bad += ["a plain line was kept as pinned"] * any("plain line" in line for line in text)
-    (top / "a.md").unlink()
-    (top / "b.md").unlink()
+    (top / "c.md").write_text("---\nreplaces: a.md\n---\nplain\n", encoding="utf-8")
+    bad += ["a replaced note's pin was kept"] * ("vault A" in pinned_text(top))
+    for name in ("a.md", "b.md", "c.md"):
+        (top / name).unlink()
     bad += ["a folder with no pins said something"] * bool(pinned_text(top))
     return kit.report("RECALL.PINNED", bad)
 

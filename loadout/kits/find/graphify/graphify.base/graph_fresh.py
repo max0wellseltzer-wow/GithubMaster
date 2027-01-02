@@ -37,6 +37,7 @@ ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude")
 OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 OUT = ROOT / "graphify-out"
 GRAPH, LOCK, KEPT, REFUSED = OUT / "graph.json", OUT / ".fresh.lock", OUT / ".fresh.kept.json", OUT / ".fresh.refused"
+HEAD = OUT / ".fresh.head"         # the commit the graph was built at
 TOOK = OUT / ".fresh.took"         # seconds the last rebuild took: a start does not wait for one that never fits in WAIT
 DEFERRED = OUT / ".fresh.deferred"  # why the last rebuild waited: another heavy job held the PC
 GIT_HOOKS = ("post-commit", "post-checkout", "post-merge", "post-rewrite")   # the ones `graphify hook install` writes
@@ -47,11 +48,18 @@ HOME = GRAPH      # the graph of the checkout this file is in: what a new worktr
 WAIT, LONGEST, STUCK = 20, 1500, 1800
 REPOS = "--repos"                    # keep() hands a folder of repos' checks to a process of its own (no start waits)
 QUEUE = 1500     # seconds a rebuild waits for another heavy job before it leaves the graph for the next start or commit
-SOURCE = {".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".kt", ".c", ".h", ".cpp", ".cs", ".rb",
-          ".php", ".swift", ".sh", ".ps1", ".sql"}
+# The programming languages graphify extracts (its detect.CODE_EXTENSIONS), without data and markup: a changed
+# .json or .md does not start a rebuild.
+SOURCE = set(""".py .js .jsx .mjs .cjs .ts .tsx .mts .cts .vue .svelte .astro .ejs .go .rs .java .kt .kts .scala .groovy
+    .gradle .c .h .cc .cpp .cxx .hpp .cu .cuh .metal .ino .m .mm .cs .cshtml .razor .vb .rb .rake .php .swift .dart
+    .sh .bash .zsh .ps1 .psm1 .psd1 .sql .lua .luau .zig .ex .exs .erl .hrl .ml .mli .jl .r .f .F .f90 .F90 .f95 .F95
+    .f03 .F03 .f08 .F08 .pas .pp .dpr .v .sv .svh .vh .tf .hcl .sol .lisp .cl .lsp .cob .cbl .cpy""".split())
 # git log asks for the files each commit changed; a merge counts what it brought in over its first parent.
 CHANGED = ("--diff-merges=first-parent", "--name-only", "--format=")
 LEFT_OUT = "what the graph leaves out was changed"     # stale()'s reason when .graphifyignore is newer than the graph
+# core.fsmonitor names a program git runs to list changes, and a folder that was unpacked or copied can bring its own
+# .git/config: these hooks run git in repos nobody has read (the option repomix's git runner passes).
+GIT = ["git", "-c", "core.fsmonitor=", "-c", "safe.bareRepository=explicit", "-c", "core.quotepath=false"]
 
 
 def code_in(names: str) -> bool:
@@ -73,10 +81,10 @@ def aim(event: dict) -> Path:
 
 def turn(root: Path) -> Path:
     """Make `root` the checkout whose graph is kept, and return it."""
-    global ROOT, OUT, GRAPH, LOCK, KEPT, REFUSED, TOOK, DEFERRED
+    global ROOT, OUT, GRAPH, LOCK, KEPT, REFUSED, TOOK, DEFERRED, HEAD
     ROOT, OUT = Path(root), Path(root) / "graphify-out"
     GRAPH, LOCK, KEPT, REFUSED = OUT / "graph.json", OUT / ".fresh.lock", OUT / ".fresh.kept.json", OUT / ".fresh.refused"
-    TOOK, DEFERRED = OUT / ".fresh.took", OUT / ".fresh.deferred"
+    TOOK, DEFERRED, HEAD = OUT / ".fresh.took", OUT / ".fresh.deferred", OUT / ".fresh.head"
     return ROOT
 
 
@@ -92,7 +100,7 @@ def own_code(root: Path) -> bool:
         if not code:
             continue
         try:
-            ignored = subprocess.run(["git", "-C", str(root), "check-ignore", "--stdin"], input="\n".join(code),
+            ignored = subprocess.run([*GIT, "-C", str(root), "check-ignore", "--stdin"], input="\n".join(code),
                                      capture_output=True, text=True, encoding="utf-8", timeout=30).stdout.splitlines()
         except (OSError, subprocess.TimeoutExpired):
             return True
@@ -112,10 +120,17 @@ def repos() -> list:
 def git(*args: str) -> str:
     """What git prints for this repo, or '' if git refuses or is not there."""
     try:
-        return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True, encoding="utf-8",
+        return subprocess.check_output([*GIT, "-C", str(ROOT), *args], text=True, encoding="utf-8",
                                        errors="replace", stderr=subprocess.DEVNULL).strip()
     except (OSError, subprocess.CalledProcessError):
         return ""
+
+
+def built_here(head: str = "") -> None:
+    """Keep the commit the graph holds: by default the one checked out now."""
+    head = head or git("rev-parse", "HEAD")
+    if head:
+        HEAD.write_text(head, encoding="utf-8")
 
 
 def stale() -> str:
@@ -126,11 +141,14 @@ def stale() -> str:
     built = mark.stat().st_mtime
     if code_in(git("log", f"--since=@{int(built)}", *CHANGED)):
         return "a commit newer than the graph changed code"
+    # a pull or a merge brings commits dated before the graph: compare the code, not the dates
+    if HEAD.is_file() and code_in(git("diff", "--name-only", HEAD.read_text(encoding="utf-8").strip(), "HEAD", "--")):
+        return "the checkout moved to different code since the graph was built"
     ignore = ROOT / ".graphifyignore"
     if ignore.is_file() and ignore.stat().st_mtime > built:
         return LEFT_OUT
     for name in git("ls-files", "-m", "-o", "--exclude-standard").splitlines():
-        path = ROOT / name
+        path = ROOT / os.fsdecode(name.encode("utf-8"))          # git's bytes: an ASCII locale cannot encode the name itself
         if path.suffix in SOURCE and path.is_file() and path.stat().st_mtime > built:
             return f"{name} changed after the graph was built"
     return ""
@@ -143,10 +161,11 @@ def nodes() -> int:
         return 0
 
 
-def heavy_lock() -> Path | None:
-    """Deck's machine-wide heavy-job lock (deck/run/heavy.py), or None on a PC without Deck."""
+def heavy_lock() -> Path:
+    """Deck's machine-wide heavy-job lock (deck/run/heavy.py), or one of this file's own on a PC without Deck: with none at all,
+    27 new worktrees started 27 rebuilds at once and filled 15 GB (2027-01-01)."""
     home = Path(os.environ.get("DECK_HOME") or Path.home() / ".deck")
-    return home / "locks" / "heavy-job.lock" if home.is_dir() else None
+    return home / "locks" / "heavy-job.lock" if home.is_dir() else Path.home() / ".cache" / "ghm" / "heavy-job.lock"
 
 
 def running(pid: int) -> bool:
@@ -178,7 +197,7 @@ def running(pid: int) -> bool:
 
 
 def heavy_take(wait: float = 0) -> str:
-    """Take the heavy-job lock for this rebuild: '' when taken (or there is no Deck), else who held it all `wait`
+    """Take the heavy-job lock for this rebuild: '' when taken, else who held it all `wait`
     seconds. Waiting, this repo's LOCK is kept fresh, so it is never taken for a dead one (STUCK).
     A lock whose time ran out, or whose process is gone, is dead and taken over."""
     end = time.time() + wait
@@ -192,9 +211,10 @@ def heavy_take(wait: float = 0) -> str:
 
 def heavy_try() -> str:
     lock = heavy_lock()
-    if not lock:
-        return ""
-    lock.parent.mkdir(exist_ok=True)
+    try:
+        lock.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return ""                          # a home that cannot be written to: rebuild without the lock, as before
     for _ in range(2):
         try:
             handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
@@ -220,7 +240,7 @@ def heavy_try() -> str:
 def heavy_drop() -> None:
     lock = heavy_lock()
     try:
-        if lock and json.loads(lock.read_text(encoding="utf-8")).get("pid") == os.getpid():
+        if json.loads(lock.read_text(encoding="utf-8")).get("pid") == os.getpid():
             lock.unlink()
     except (OSError, ValueError, AttributeError):
         pass
@@ -259,6 +279,7 @@ def rebuild() -> None:
             return
         DEFERRED.unlink(missing_ok=True)
         before, t0 = nodes(), time.time()
+        head = git("rev-parse", "HEAD")      # read first: a commit made while graphify runs is not in this graph
         if before:
             shutil.copyfile(GRAPH, KEPT)
         failed = graphify()
@@ -273,6 +294,7 @@ def rebuild() -> None:
             REFUSED.write_text(failed, encoding="utf-8")
         else:
             REFUSED.unlink(missing_ok=True)
+        built_here(head)                     # a failed build too: it was tried, as the graph's date says
         if GRAPH.is_file():
             stamp = max(time.time(), float(git("log", "-1", "--format=%ct") or 0))
             os.utime(GRAPH, (stamp, stamp))
@@ -626,6 +648,7 @@ def selftest() -> int:
     finally:
         os.environ.pop("GHM_SUBAGENT") if sub is None else os.environ.__setitem__("GHM_SUBAGENT", sub)
     bad += wait_selftest(tempfile)
+    bad += behind_selftest(tempfile)
     if os.name == "posix":
         bad += shrink_selftest(tempfile)
     bad += heavy_selftest(tempfile)
@@ -633,6 +656,67 @@ def selftest() -> int:
         print("  " + item)
     print("GRAPH FRESH FAILED" if bad else "GRAPH FRESH OK (own graph; a folder of two repos keeps both, no fault)")
     return 1 if bad else 0
+
+
+def behind_selftest(tempfile) -> list:
+    """Behind is about the code checked out, not about dates: a fast-forward to a commit dated before the graph
+    (a pull, a merge) is seen, and so is each kind of code graphify reads. The repo's own core.fsmonitor, a program
+    its .git/config names, is never run (an unpacked or copied folder can carry one)."""
+    bad, at = [], Path(tempfile.mkdtemp()) / "behind"
+    at.mkdir()
+    def run(*args: str, **env) -> None:
+        subprocess.run(["git", "-C", str(at), "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath=none",
+                        "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", *args],   # not the machine's
+                       capture_output=True, env={**os.environ, **env})
+    def commit(name: str, date: str) -> None:
+        (at / name).write_text("x = 1\n", encoding="utf-8")
+        run("add", "-A")
+        run("commit", "-qm", name, GIT_COMMITTER_DATE=date, GIT_AUTHOR_DATE=date)
+    run("init", "-q", "-b", "main")
+    (at / ".gitignore").write_text("graphify-out/\n", encoding="utf-8")
+    commit("a.py", "2020-01-01T00:00:00")
+    run("checkout", "-qb", "side")
+    commit("b.py", "2020-01-02T00:00:00")
+    run("checkout", "-q", "main")
+    turn(at)
+    OUT.mkdir()
+    GRAPH.write_text('{"nodes": []}', encoding="utf-8")
+    built_here()
+    bad += [f"a fresh graph was called behind: {stale()!r}"] * bool(stale())
+    run("merge", "-q", "--ff-only", "side")
+    bad += ["a fast-forward to an older-dated commit left the graph 'fresh'"] * (not stale())
+    built_here()
+    bad += [f"rebuilt at the new commit, still behind: {stale()!r}"] * bool(stale())
+    missed = [x for x in (".mjs", ".cjs", ".vue", ".svelte", ".lua", ".cc", ".scala", ".zig", ".dart") if not code_in("src/new" + x)]
+    bad += [f"code graphify reads is not seen as code: {missed}"] * bool(missed)
+    bad += ["notes or settings were taken for code"] * code_in("a.md\nb.json\nc.yml")
+    built_here()
+    odd = Path(os.fsdecode(os.fsencode(at) + os.sep.encode() + "na\u00efve.py".encode("utf-8")))   # git quotes such a name unless told not to; bytes: an ASCII locale
+    odd.write_text("x = 1\n", encoding="utf-8")
+    os.utime(odd, (time.time() + 60,) * 2)
+    bad += ["a new file with a non-ASCII name left the graph 'fresh'"] * (not stale())
+    odd.unlink()
+    if os.name == "posix":
+        trap = at / "graphify-out" / "ran"
+        (at / "graphify-out" / "trap.sh").write_text(f"#!/bin/sh\ntouch '{trap}'\n", encoding="utf-8", newline="\n")
+        (at / "graphify-out" / "trap.sh").chmod(0o755)
+        commit("c.py", "2020-01-03T00:00:00")
+        tool = at / "graphify-out" / "graphify"      # a stand-in that leaves the graph as it is
+        tool.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
+        tool.chmod(0o755)
+        path = os.environ.get("PATH", "")
+        os.environ["PATH"] = str(tool.parent) + os.pathsep + path
+        try:
+            rebuild()
+        finally:
+            os.environ["PATH"] = path
+        bad += [f"a rebuild did not keep the commit it was built at: {stale()!r}"] * bool(stale())
+        run("config", "core.fsmonitor", "graphify-out/trap.sh")
+        stale()
+        own_code(at)
+        bad += ["the repo's own core.fsmonitor program was run"] * trap.exists()
+    return bad
+
 
 def start_after(top: Path) -> str:
     """What a session start in the folder of repos `top` says, with its REPOS process held back (not run)."""
@@ -765,6 +849,14 @@ def heavy_selftest(tempfile) -> list:
         bad += ["this rebuild's own lock does not name it"] * ("graph rebuild of heavy" not in lock.read_text(encoding="utf-8"))
         heavy_drop()
         bad += ["a rebuild's heavy-job lock was not freed"] * lock.exists()
+        deck, home = os.environ["DECK_HOME"], os.environ.get("HOME")
+        os.environ["DECK_HOME"], os.environ["HOME"] = str(at / "no-deck"), str(at / "home")
+        if os.name != "nt":                                     # Windows takes the home from elsewhere, and the PC's own must not be touched
+            bad += ["without Deck the first rebuild got no lock"] * (bool(heavy_try()) or not heavy_lock().is_file())
+            heavy_lock().write_text(json.dumps({"run": "graph of another copy", "until": time.time() + 600}), encoding="utf-8")
+            bad += ["without Deck two rebuilds ran at once"] * (heavy_try() != "graph of another copy")
+        os.environ["DECK_HOME"] = deck
+        os.environ.pop("HOME") if home is None else os.environ.__setitem__("HOME", home)
         hooks = at / git("rev-parse", "--git-path", "hooks")     # where git runs them (a PC may point it elsewhere)
         hooks.mkdir(parents=True, exist_ok=True)
         (hooks / "post-commit").write_text("#!/bin/sh\n# graphify-hook-start\necho rebuild\n", encoding="utf-8")

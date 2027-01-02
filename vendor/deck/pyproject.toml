@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deck"
+version = "0.4.0"
+description = "A command deck for Max and every Claude session: focus, holds, one-push command strings, shared memory"
+requires-python = ">=3.11"
+
+[project.scripts]
+deck = "deck.entry:entry"
+
+[project.gui-scripts]
+deck-app = "deck.interfaces.app:main"
+
+[tool.setuptools.packages.find]
+# every folder under deck/ (a new one is found without an edit here; a missing one made pip warn, which stops a
+# PowerShell 5 step that runs with errors set to stop)
+include = ["deck*"]
+namespaces = true
+
+[tool.setuptools.package-data]
+deck = ["strings/*.toml", "protocols/*.txt", "flows/*.toml", "triggers/*.toml", "trees/*.toml", "fast/*.cpp", "native/*.cpp", "systems/*.toml", "skills/*/SKILL.md", "phone/*"]

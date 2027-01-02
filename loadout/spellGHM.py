@@ -283,8 +283,8 @@ def pieces(word: str) -> list[tuple[str, str]]:
         if kind_hit or word in names or (len(word) >= 4 and any(name.startswith(word) for name in names)):
             doc = install.read_text(encoding="utf-8", errors="replace").split('"""')
             first = doc[1].strip().splitlines()[0] if len(doc) > 1 and doc[1].strip() else ""
-            found.append((path, first.split(":", 1)[-1].strip()[:110]))
-    return found
+            found.append((not kind_hit, path, first.split(":", 1)[-1].strip()[:110]))
+    return [(path, what) for _, path, what in sorted(found)]         # a kind's own pieces before others that hold the word
 
 
 def breed(text: str, most: int = 4) -> str:

@@ -188,10 +188,19 @@ def in_script(words: list, top: Path) -> bool:
 
 
 def api_write(words: list) -> bool:
-    """`gh api` that moves refs/heads/main on the server: a write method, or a field with no method (which posts)."""
+    """`gh api` that moves refs/heads/main on the server: a write method, or a field with no method (which posts);
+    its merges endpoint with base=main, and curl writing the same ref."""
+    name = words[0].replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".exe") if words else ""
+    trunk = "|".join(map(re.escape, TRUNKS))
+    if name == "curl":
+        return any(re.search(rf"api\.github\.com/repos/.*/git/refs/heads/(?:{trunk})/?$", w) for w in words) \
+            and any(re.fullmatch(r"(?:-X|--request=)?(?:PATCH|POST|DELETE)", w) for w in words)
+    if name == "gh" and words[1:2] == ["api"] and any(re.search(r"repos/.+/merges$", w) for w in words) \
+            and any(re.search(rf"^(?:-[fF])?base=(?:{trunk})$", w) for w in words):
+        return True
     if [w.replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".exe") for w in words[:1]] != ["gh"] or words[1:2] != ["api"]:
         return False
-    if not any(re.search(r"git/refs/heads/(?:main|master)$", w.split("?")[0].rstrip("/")) for w in words[2:]):
+    if not any(re.search(rf"git/refs/heads/(?:{trunk})$", w.split("?")[0].rstrip("/")) for w in words[2:]):
         return False
     said = [words[i + 1] if w in ("-X", "--method") and i + 1 < len(words) else w[2:] if w.startswith("-X") else w.split("=", 1)[1]
             for i, w in enumerate(words) if w.startswith("-X") or w == "--method" or w.startswith("--method=")]
@@ -349,7 +358,12 @@ def lines(ev: dict) -> list:
 
 
 def reply(ev: dict) -> dict | None:
+    global TRUNKS
     top = kit.root(ev)
+    # the remote's own default branch counts too (trunk, develop): git writes it down at clone
+    head = kit.git(Path(str(ev.get("cwd") or top)), "symbolic-ref", "--short", "refs/remotes/origin/HEAD").strip() \
+        if re.search(r"\bpush\b|\bapi\b|api\.github", kit.command(ev)) else ""
+    TRUNKS = ("main", "master", *[head.partition("/")[2]] * ("/" in head))
     said = lines(ev)
     forced_seen, deleted_seen, unread_seen = False, False, False
     line, steps = said[0][0], 0               # a PowerShell line is judged in its Bash words
@@ -488,6 +502,13 @@ def selftest() -> int:
                 "gh api -X PATCH repos/o/r/git/refs/heads/feat -f sha=a", "gh api -X GET repos/o/r/git/refs/heads/main", "gh pr merge 5",
                 "git config alias.p 'push origin feat'", "git config alias.l 'log main'", "bash missing.sh", "cat land.sh", "git commit -m 'run; bash land.sh'", "cat <<'E' > n.txt\nbash land.sh\nE", "echo bash land.sh", "git push origin feat:heads/feat"):
         bad += [f"refused: {cmd}"] * (asks(cmd))
+    for cmd in ("gh api repos/o/r/merges -f base=main -f head=feat", "curl -X PATCH https://api.github.com/repos/o/r/git/refs/heads/main -d '{}'"):
+        bad += [f"passed: {cmd}"] * (not asks(cmd))
+    for cmd in ("gh api repos/o/r/merges -f base=feat -f head=main", "curl https://api.github.com/repos/o/r/git/refs/heads/main", "git push origin trunk"):
+        bad += [f"refused: {cmd}"] * asks(cmd)
+    kit.git(top, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+    bad += ["passed: a push to the remote's own default branch"] * (not asks("git push origin feat:trunk"))
+    kit.git(top, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
     kit.git(top, "config", "branch.feat.remote", "origin")
     kit.git(top, "config", "branch.feat.merge", "refs/heads/main")
     bad += ["refused a plain push of a branch that tracks main"] * asks("git push")

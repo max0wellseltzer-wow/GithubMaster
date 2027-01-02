@@ -1,0 +1,3 @@
+# command: ghm programs run nosuch
+REFUSED: GHM holds no program 'nosuch'. It holds: deck, assay
+[exit 1]

@@ -11,8 +11,8 @@
 
 Dry-run by default: each Deck command it would run is printed, nothing is sent. `--go` runs them. Each item is sent
 once: a hash of what was sent is kept in <repo>/.claude/state/loom-deck-sent.json (a revised memory note has a new
-hash and is sent again, which Deck keeps as a revision of the same key). Deck absent (no `deck` on PATH): says so,
-exits 0. Standard library only; no model.
+hash and is sent again, which Deck keeps as a revision of the same key). No `deck` on PATH: GithubMaster's own
+copy runs (vendor/deck). Neither there: says so, exits 0. Standard library only; no model.
 `findings` reads lines of `ghm clinic` / `ghm doctor` output that carry `needle:` (the clinic's finding format),
 from --from FILE, from stdin when it is not a terminal, else by running `ghmGHM.py clinic <repo>`.
 """
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -33,7 +34,10 @@ JOBS = ("findings", "memory", "pulse", "rejected", "handoff")
 
 
 def ghm_tool(name: str) -> Path | None:
-    for base in [HERE, *HERE.parents]:
+    data = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster")           # a copy in another repo asks where GHM is
+    told = data / "home.txt"
+    spots = [os.environ.get("GHM_HOME") or "", told.read_text(encoding="utf-8").strip() if told.is_file() else "", str(data / "home")]
+    for base in [HERE, *HERE.parents, *(Path(spot) for spot in spots if spot)]:
         if (base / name).is_file():
             return base / name
         if (base / "loadout" / name).is_file():
@@ -42,10 +46,11 @@ def ghm_tool(name: str) -> Path | None:
 
 
 def deck_runner(args: list) -> tuple[int, str]:
-    exe = shutil.which("deck")
-    if not exe:
-        return 127, "deck is not on PATH"
-    done = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
+    exe, own = shutil.which("deck"), ghm_tool("programsGHM.py")        # the owner's own Deck, else the one inside GHM
+    if not exe and not own:
+        return 127, "no deck on PATH and no GithubMaster here"
+    start = [exe] if exe else [sys.executable, "-B", str(own), "run", "deck"]
+    done = subprocess.run([*start, *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
                           stdin=subprocess.DEVNULL, timeout=60)
     return done.returncode, (done.stdout + done.stderr).strip()
 

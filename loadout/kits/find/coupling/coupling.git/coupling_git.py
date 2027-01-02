@@ -1,11 +1,11 @@
-"""An edited file is paired with the files that usually change with it in the last 300 commits.
+"""An edited file is paired with the files that usually change with it in the last 300 commits (merges not counted).
 
     PostToolUse hook (Edit|Write|MultiEdit):  python -S -B .claude/hooks/coupling_git.py
     python coupling_git.py --selftest
 
 Says "[coupling] a.py usually changes with b.py (7/9 commits)" for up to 3 files that changed in the same
 commit as the edited one in at least 3 commits and at least half of its commits. Commits touching more than 30
-files are ignored. Once per file per session. The commit table is kept in the git folder (coupling-git.json) and
+files are ignored, and a partner that no longer exists is not named. Once per file per session. The commit table is kept in the git folder (coupling-git.json) and
 rebuilt when HEAD changes. Silent when there is no history, no partner, the partner was
 edited already in this session, or the file was already named.
 """
@@ -29,20 +29,20 @@ def table(top: Path, head: str) -> list:
     have = kit.load(top, TABLE)
     if have.get("head") == head and "commits" in have:
         return have["commits"]
-    out = kit.git(top, "log", f"-{COMMITS}", "--name-only", "--no-renames", "--format=%x00")
+    out = kit.git(top, "log", f"-{COMMITS}", "--no-merges", "--name-only", "--no-renames", "--format=%x00")
     commits = [c for c in ([x for x in block.splitlines() if x] for block in out.split("\0")) if 0 < len(c) <= WIDE]
     kit.save(top, TABLE, {"head": head, "commits": commits})
     return commits
 
 
-def partners(commits: list, path: str) -> tuple:
+def partners(commits: list, path: str, here=lambda name: True) -> tuple:
     mine = [c for c in commits if path in c]
     count = {}
     for c in mine:
         for f in c:
             count[f] = count.get(f, 0) + 1
     count.pop(path, None)
-    best = sorted(((n, f) for f, n in count.items() if n >= NEED and n >= SHARE * len(mine)), key=lambda r: (-r[0], r[1]))
+    best = sorted(((n, f) for f, n in count.items() if n >= NEED and n >= SHARE * len(mine) and here(f)), key=lambda r: (-r[0], r[1]))
     return len(mine), best[:NAMED]
 
 
@@ -63,7 +63,7 @@ def reply(ev: dict) -> dict | None:
         return None
     mine.append(path)
     kit.save(top, SEEN, dict(list(seen.items())[-20:]))
-    total, best = partners(table(top, head), path)
+    total, best = partners(table(top, head), path, lambda name: (top / name).is_file())
     best = [(n, f) for n, f in best if f not in mine]      # edited already in this session: not forgotten
     if not best:
         return None
@@ -108,6 +108,36 @@ def selftest() -> int:
             kit.git(wide, "commit", "-q", "--no-verify", "-m", f"w{i}")
         got = reply({"cwd": str(wide), "session_id": "w", "tool_input": {"file_path": str(wide / "w0.py")}})
         bad += [f"a commit of {width} files {'was ignored' if named else 'counted'}"] * (bool(got) != named)
+    # a partner that is gone is not named, and does not use up one of the 3 places
+    gone = kit.sandbox()
+    for i in range(3):
+        for name in ("a.py", "0.py", "old.py", "x.py", "y.py"):
+            (gone / name).write_text(f"{i}\n", encoding="utf-8")
+        kit.git(gone, "add", "-A")
+        kit.git(gone, "commit", "-q", "--no-verify", "-m", f"g{i}")
+    kit.git(gone, "rm", "-q", "0.py", "old.py")
+    kit.git(gone, "commit", "-q", "--no-verify", "-m", "gone")
+    text = (reply({"cwd": str(gone), "session_id": "g", "tool_input": {"file_path": str(gone / "a.py")}}) or {})
+    text = text.get("hookSpecificOutput", {}).get("additionalContext", "")
+    bad += [f"a deleted partner was named, or a living one lost its place: {text}"] * ("old.py" in text or "y.py" not in text)
+    # merge commits list no files: they must not use up the window of commits read
+    merged = kit.sandbox()
+    trunk = kit.git(merged, "branch", "--show-current").strip()
+    for i in range(3):
+        kit.git(merged, "checkout", "-q", "-b", f"side{i}")
+        for name in ("a.py", "b.py"):
+            (merged / name).write_text(f"{i}\n", encoding="utf-8")
+        kit.git(merged, "add", "-A")
+        kit.git(merged, "commit", "-q", "--no-verify", "-m", f"s{i}")
+        kit.git(merged, "checkout", "-q", trunk)
+        kit.git(merged, "merge", "-q", "--no-ff", "--no-verify", "-m", f"m{i}", f"side{i}")
+    tip = kit.git(merged, "rev-parse", "HEAD").strip()
+    global COMMITS
+    whole, COMMITS = COMMITS, 4
+    try:
+        bad += ["merge commits used up the window"] * (len([c for c in table(merged, tip) if "a.py" in c]) != 3)
+    finally:
+        COMMITS = whole
     return kit.report("COUPLING GIT", bad)
 
 

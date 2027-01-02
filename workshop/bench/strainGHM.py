@@ -10,7 +10,8 @@
     python -B workshop/bench/strainGHM.py --all       every piece (about five minutes)
     python -B workshop/bench/strainGHM.py --selftest
 
-A change to loadout/kits/hookkit.py strains the guards, which all read commands through it. Exit 1 when a piece is empty, asleep
+A change to loadout/kits/hookkit.py strains the guards, which all read commands through it, and it or settings_merge.py
+also strains a sample of the other pieces that import it. Exit 1 when a piece is empty, asleep
 or breaks; `slow` and `differs` lines are for you to judge (a line that prints the hour differs by design). Pieces are
 installed in throwaway repos and no command is ever run. Why: each strain found a real fault with every selftest green, a
 way past the guards on 2026-12-24 and two pieces silent since a tool was renamed on 2026-12-25. The three live in
@@ -37,6 +38,8 @@ import supernova  # noqa: E402
 
 FAULTS = ("ASLEEP", "BREAKS", "EMPTY")
 KIT = "loadout/kits/hookkit.py"
+SHARED = {KIT: "hookkit", "loadout/settings_merge.py": "settings_merge"}   # files many pieces import
+SAMPLE = 8                                                                  # importers strained for each one changed
 
 
 def changed(top: Path = ROOT) -> list[str]:
@@ -49,10 +52,17 @@ def changed(top: Path = ROOT) -> list[str]:
 
 
 def touched(paths: list[str], homes: list[Path]) -> list[Path]:
-    """The pieces these paths belong to; the guards when the kit they read commands with is among them."""
+    """The pieces these paths belong to. A shared file among them adds SAMPLE of the pieces that import it, spread over
+    the list; the kit also adds every guard, which all read commands through it."""
     under = [h.relative_to(ROOT).as_posix() for h in homes]
-    return [h for h, name in zip(homes, under) if any(p.startswith(name + "/") for p in paths)
-            or KIT in paths and name.startswith("loadout/guards/")]
+    got = {h for h, name in zip(homes, under) if any(p.startswith(name + "/") for p in paths)
+           or KIT in paths and name.startswith("loadout/guards/")}
+    for path, module in SHARED.items():
+        if path in paths:
+            wants = re.compile(rf"(?m)^\s*(?:from|import)\s[^#\n]*\b{module}\b")
+            users = [h for h in homes if h not in got and any(wants.search(f.read_text(encoding="utf-8", errors="replace")) for f in h.glob("*.py"))]
+            got |= set(users[::max(1, -(-len(users) // SAMPLE))])
+    return [h for h in homes if h in got]
 
 
 def empty(piece: Path) -> str:
@@ -95,6 +105,9 @@ def selftest() -> int:
     homes = gage.pieces([])
     names = lambda *paths: [h.name for h in touched(list(paths), homes)]  # noqa: E731
     assert names("loadout/kits/find/route/route.dupspawn/route_dupspawn.py") == ["route.dupspawn"]
+    shared = names("loadout/settings_merge.py")
+    assert 0 < len(shared) <= SAMPLE, shared
+    assert set(names(KIT)) - {n for n in names(KIT) if n.startswith("guard.")}, "the kit strains more than the guards"
     assert not names("README.md", "loadout/kits/find/route/README.md") and "guard.forcepush" in names(KIT)
     with tempfile.TemporaryDirectory() as tmp:
         fake = Path(tmp) / "install.py"

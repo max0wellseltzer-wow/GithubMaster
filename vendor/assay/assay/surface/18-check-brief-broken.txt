@@ -1,0 +1,3 @@
+# command: assay.py check --brief
+ASSAY 2 file laws BROKEN, longest-held: r.csv had never lost a line through 4 versions; now 3 earlier line(s) are gone
+[exit 1]

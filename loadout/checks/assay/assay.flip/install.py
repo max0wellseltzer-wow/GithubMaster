@@ -1,5 +1,6 @@
 """Install the assay.flip script (assay_flip.py): flips one comparison in a source copy and reports KILLED or SURVIVED
-(RED ALREADY when the test fails before the flip).
+(RED ALREADY when the test fails before the flip,
+TOO SLOW when it runs past 90 s before the flip).
 
     python <GithubMaster>/loadout/checks/assay/assay.flip/install.py <repo>
 

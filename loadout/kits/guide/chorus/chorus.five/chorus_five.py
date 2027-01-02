@@ -59,7 +59,7 @@ TROUBLE = re.compile(
 CORRECTION = re.compile(
     r"^\W*(no|nope|wrong|stop|don'?t|incorrect)\b(?! (problem|worries|need|rush|idea))"
     r"|\b(i (already )?(said|told you|asked (you )?(for|to|not)|meant)|(thats|that'?s|this is|that is) (not (what|how|right|it)|wrong)|"
-    r"not what i|op+osite of what|you (ignored|misread|misunderstood|skipped|missed|forgot|should(n'?t)? have|were supposed)|from now on|"
+    r"not what i|actually,? i (wanted|meant|asked for)|op+osite of what|you (ignored|misread|misunderstood|skipped|missed|forgot|should(n'?t)? have|were supposed)|from now on|"
     r"why (did|are|would|must|do) you|next time|i (don'?t|never) (want|need|asked?|like)|didn'?t (ask|want|say|mean)|"
     r"(too|so) (long|short|vague|wordy|complicated)|still (not|wrong|broken|there)|stop (doing|saying|asking|using|being)|again\?)", re.I)
 KEPT = "One plain line of at most 30 words. No preamble, no markdown."
@@ -155,6 +155,19 @@ def left(said: str) -> str:
     return "; ".join(re.findall(r"^\W*(?:OPEN|LATER)\W+(\w.*?)\s*$", said, re.M))
 
 
+def shorten(said: str, room: int) -> str:
+    """`said` in at most `room` characters, cut at the strongest stop that fits (a line, a sentence, a clause, a word)
+    and saying how much was left out. A stop in the first tenth would keep next to nothing and does not count."""
+    if len(said) <= room:
+        return said
+    head = said[:room - 24]
+    for stop in ("\n", ". ", "! ", "? ", "\u3002", "; ", ", ", " "):
+        if (at := head.rfind(stop)) >= room // 10:
+            head = head[:at + len(stop.rstrip())].rstrip(";,")
+            break
+    return f"{head} (+{len(said) - len(head)} characters)"
+
+
 # ---------------------------------------------------------------- which voice wakes (fixed words, no call)
 
 def wakes(words: str, answered: bool) -> str:
@@ -203,7 +216,7 @@ def work(job: Path) -> None:
         voice, said = answered(task)
         if said and not re.match(r"\W*none\b", said, re.I):
             ready = job.with_suffix(".tmp")
-            ready.write_text(json.dumps({"voice": voice, "said": said[:900]}), encoding="utf-8")
+            ready.write_text(json.dumps({"voice": voice, "said": shorten(said, 900)}), encoding="utf-8")
             ready.replace(job.with_suffix(".say"))
     finally:
         job.unlink(missing_ok=True)
@@ -421,6 +434,11 @@ def selftest() -> int:
         cases = json.loads((HERE / "cases.json").read_text(encoding="utf-8")) if (HERE / "cases.json").is_file() else []
         bad += [f"cases.json: {case['about']} is for no voice, or its rule takes an empty answer" for case in cases
                 if case["voice"] not in SAID or re.search(case["want"], "", re.I | re.S)]
+        long = "the help page is not written; " * 40
+        got = shorten(long, 900)
+        bad += [f"a long answer was cut inside an item: {got[-60:]!r}"] * (len(got) > 900 or not re.search(r"written \(\+\d+ characters\)$", got))
+        bad += ["a short answer was changed"] * (shorten("two. lines", 900) != "two. lines")
+        bad += ["a sentence end is the strongest stop"] * (not shorten("It is done. " + "and, " * 40, 80).startswith("It is done. (+"))
         bad += ["the voices wrote nothing in the ledger"] * (len(calls_today()) < 4)
         if tools := loadout():
             sys.path.insert(0, str(tools))
@@ -447,7 +465,9 @@ def selftest() -> int:
         off.write_text("off", encoding="utf-8")
         bad += ["a voice would call when switched off"] * (not resting())
         off.unlink()
-        for words, answered, voice in (("no, that's wrong", True, "lesson"), ("no problem, go on", True, ""), ("no, that's wrong", False, ""),
+        for words, answered, voice in (("no, that's wrong", True, "lesson"), ("no problem, go on", True, ""),
+                                       ("actually I wanted tabs", True, "lesson"), ("actually, I meant the other file", True, "lesson"),
+                                       ("actually that works, go on", True, ""), ("no, that's wrong", False, ""),
                                        ("you keep forgetting what I told the last session", False, "hint"), ("fix the login bug in auth.py", True, ""),
                                        ("why does the build fail on CI but not locally", True, "")):
             bad += [f"{words!r} woke {wakes(words, answered)!r}, not {voice!r}"] * (wakes(words, answered) != voice)

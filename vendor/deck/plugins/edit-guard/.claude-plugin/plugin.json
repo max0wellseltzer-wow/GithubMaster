@@ -1,0 +1,9 @@
+{
+  "name": "edit-guard",
+  "description": "Refuses an Edit or Write that would leave a Python, JSON or TOML file unparsable (with the line), and lands an Edit whose old text is off only by whitespace. Two of Deck's braces; needs Python 3.11+, not Deck.",
+  "version": "0.1.0",
+  "author": {
+    "name": "max0wellseltzer-wow"
+  },
+  "homepage": "https://github.com/max0wellseltzer-wow/deck/tree/main/plugins/edit-guard"
+}

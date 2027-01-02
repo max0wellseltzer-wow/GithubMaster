@@ -1,0 +1,8 @@
+about = "Build a feature: plan, build, test, hand off"
+steps = [
+  "Write the one-line goal and how you will know it works (deck log)",
+  "Build the smallest version that works",
+  { text = "Run Deck's tests", run = "deck-selftest" },
+  { text = "Red team it: a second session tries to break it (deck redteam)", size = "large" },
+  "Save a handoff: what changed, what is left (deck handoff TEXT)",
+]

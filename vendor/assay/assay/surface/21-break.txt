@@ -1,0 +1,3 @@
+# command: assay.py break r.csv never_loses_a_line --to {sandbox}/broken.csv
+wrote {sandbox}/broken.csv: r.csv with the smallest edit that breaks never_loses_a_line. Feed it to your pipeline; if nothing complains, nothing is checking.
+[exit 0]

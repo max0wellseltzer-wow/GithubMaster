@@ -112,9 +112,14 @@ def secret_name(path: str) -> bool:
 def secret_file(file: Path) -> bool:
     try:
         with open(file, "rb") as handle:
-            return bool(SECRET_TEXT.search(handle.read(READ)))
+            tail = b""
+            while part := handle.read(READ):                # the whole file, READ bytes at a time, with a seam kept
+                if SECRET_TEXT.search(tail + part):
+                    return True
+                tail = part[-256:]
     except OSError:
-        return False
+        pass
+    return False
 
 
 def secret_files(tree: Path, paths: list[str], index: Path) -> set[str]:
@@ -135,6 +140,21 @@ def secret_files(tree: Path, paths: list[str], index: Path) -> set[str]:
 
 
 # ---- what is only here ----
+
+
+def leaked(repo: Path, *span: str) -> list[str]:
+    """The files in which a commit of `span` adds or removes a token or a private key: a name says nothing of the text,
+    and a key committed in notes.txt went to the remote under refs/backup."""
+    # a stash is a merge commit, whose changes log shows only when told to
+    text = out(repo, "log", "--diff-merges=first-parent", "--format=", "--name-only", "-G", SECRET_TEXT.pattern.decode(), *span)
+    return sorted({n for n in text.splitlines() if n})
+
+
+def named_or_holding(repo: Path, sha: str, base: str = "") -> list[str]:
+    """The files of a commit that a push must not carry: by name, or by what a commit on the way wrote in them."""
+    found = [n for n in changed_names(repo, sha, base) if secret_name(n)]
+    span = (f"{base}..{sha}",) if base else (sha, "--not", "--remotes")
+    return found + [n for n in leaked(repo, *span) if n not in found]
 
 def repos(start: Path) -> tuple[list[Path], Path]:
     """(one checkout per repo, the scan folder): the start's repo, the repos beside it, their submodules."""
@@ -277,6 +297,8 @@ def survey(repo: Path, session: str, push: bool) -> dict:
         if row.get("detached") and row.get("HEAD"):
             if head_mine:
                 found["personal"].append(f"detached {tree.name}")
+            elif count and (held := leaked(repo, row["HEAD"], *unpushed)):
+                found["secrets"].append(f"detached {tree.name} ({', '.join(held[:SHOWN])})")
             elif count:
                 found["specs"].append(f"{row['HEAD']}:refs/backup/{session}/detached/{tree.name}")
                 found["what"].append(f"detached {tree.name} {count} commit{'s' * (count != 1)}")
@@ -287,7 +309,7 @@ def survey(repo: Path, session: str, push: bool) -> dict:
     def weigh(line: str) -> tuple:
         branch, sha, upstream = (line.split("\t") + ["", ""])[:3]
         count = int(out(repo, "rev-list", "--count", sha, *unpushed) or 0) if only_here is None or sha in only_here else 0
-        secret = [n for n in changed_names(repo, sha) if secret_name(n)] if count else []
+        secret = named_or_holding(repo, sha) if count else []
         behind = int(out(repo, "rev-list", "--count", f"{sha}..{base}") or 0) if upstream and base and upstream != base else 0
         return branch, sha, count, secret, behind, bool(count) and personal(repo, sha, remote)
     refs = out(repo, "for-each-ref", "refs/heads", "--format=%(refname:short)\t%(objectname)\t%(upstream:short)").splitlines()
@@ -304,7 +326,7 @@ def survey(repo: Path, session: str, push: bool) -> dict:
                 found["behind"].append(f"{branch} is {behind} behind {base}")
     stashes = out(repo, "stash", "list", "--format=%H").split()
     for n, sha in enumerate(stashes):
-        secret = [x for x in changed_names(repo, sha, f"{sha}^1") if secret_name(x)]
+        secret = named_or_holding(repo, sha, f"{sha}^1")
         if secret:
             found["secrets"].append(f"stash@{{{n}}} ({', '.join(secret[:SHOWN])})")
         elif personal(repo, sha, remote):
@@ -317,7 +339,7 @@ def survey(repo: Path, session: str, push: bool) -> dict:
     head = out(repo, "rev-parse", "-q", "--verify", "HEAD")
     for line in points:
         name, sha = line.split("\t")
-        secret = [x for x in changed_names(repo, sha, head) if secret_name(x)] if head else []
+        secret = named_or_holding(repo, sha, head) if head else []
         if not secret and personal(repo, sha, remote):
             found["personal"].append(f"savepoint {name}")
         elif not secret:
@@ -724,11 +746,37 @@ def selftest() -> int:
         "changed, kept" not in out(origin, "show", "refs/backup/s11/files/work:README.md"))
     bad += ["a kept secret was uploaded"] * ("kept dir/.env" in tree)
 
+    far, near = nest / "far.git", nest / "near"          # a key in a committed file, under a harmless name
+    git(nest, "init", "-q", "--bare", str(far))
+    git(nest, "clone", "-q", str(far), str(near))
+    for args in (("config", "user.email", "t@t"), ("config", "user.name", "t"), ("config", "commit.gpgsign", "false")):
+        git(near, *args)
+    (near / "r").write_text("x", encoding="utf-8")
+    for args in (("add", "-A"), ("commit", "-q", "-m", "a"), ("push", "-q", "origin", "HEAD:main"), ("fetch", "-q")):
+        git(near, *args)
+    (near / "notes.txt").write_text("key: " + "gh" + "p_" + "a" * 36 + "\n", encoding="utf-8")
+    git(near, "add", "-A")
+    git(near, "commit", "-q", "-m", "b")
+    said = reply({"hook_event_name": "Stop", "cwd": str(near), "session_id": "leak"}) or {}
+    bad += ["a committed token was pushed under refs/backup"] * bool(out(far, "for-each-ref", "refs/backup"))
+    bad += ["the file holding the token was not named"] * ("notes.txt" not in str(said))
+
+    git(near, "reset", "-q", "--hard", "origin/main")
+    (near / "r").write_text("gh" + "p_" + "a" * 36 + "\n", encoding="utf-8")
+    git(near, "stash", "push", "-q")
+    reply({"hook_event_name": "Stop", "cwd": str(near), "session_id": "leak2"})
+    bad += ["a stashed token was pushed under refs/backup"] * ("/stash/" in out(far, "for-each-ref", "refs/backup"))
+
     plain = Path(tempfile.mkdtemp(prefix="unsaved-plain-"))
     bad += ["spoke outside git"] * (reply({"hook_event_name": "Stop", "cwd": str(plain), "session_id": "p"}) is not None)
     bad += ["spoke on another event"] * (reply(ev("UserPromptSubmit")) is not None)
     shutil.rmtree(nest, ignore_errors=True)
     shutil.rmtree(plain, ignore_errors=True)
+    # the fallback read the first READ bytes only: a token further down was pushed
+    deep = Path(tempfile.mkdtemp()) / "deep.txt"
+    for at in (READ + 5000, READ - 10):
+        deep.write_bytes(b"." * at + b" " + b"ghp_" + b"a1B2" * 9 + b"\n")
+        bad += [f"a token at byte {at} passed the fallback scan"] * (not secret_file(deep))
     return kit.report("unsaved.push", bad)
 
 

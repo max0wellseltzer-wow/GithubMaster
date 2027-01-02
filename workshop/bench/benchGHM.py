@@ -1166,8 +1166,8 @@ def selftests_in() -> list[tuple[str, bool]]:
                                    ("hooks_selftest", "checkup hook paths")))]
     inproc = [("bench arms `<preset>@<KEY>=<value>` and `<preset>+<piece>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
               ("bench --incidents rows", incidents_selftest),
-              ("bench --exam with nothing to pay with", unpaid_selftest), ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
-              ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --exam a refused session", refused_selftest), ("bench --exam a wrong answer is kept", said_wrong_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
+              ("bench --exam with nothing to pay with", unpaid_selftest), ("bench --exam", exam_selftest), ("bench --exam: no known-wrong answer passes its grade", grade_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
+              ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --exam a refused session", refused_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest), ("bench --exam a wrong answer is kept", said_wrong_selftest),
               ("bench --rent, --startload", rent_selftest), ("bench --favourites", favourites_selftest), ("bench --hindsight", hindsight_selftest),
               ("no piece makes a repo that is no folder", stray_selftest), ("bench --odds", odds_selftest),
               ("bench --power", power_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
@@ -1866,6 +1866,15 @@ def exam_truth(repo: Path, q: dict, env: dict) -> str | None:
     return str(q["map"].get(got, q.get("default", got))) if "map" in q else got
 
 
+# A number answered: the number, with at most a short lead-in that names it and a few words of unit. An answer is read
+# whole: before 2027-01-01 the first number anywhere counted, so "The count is not 12." was RIGHT for 12. Both are
+# matched against text in lower case with ` and * taken out. sheetsGHM writes them into its closed-book keys, which
+# may hold no backslash.
+NUMBER_SAID = ("(?:(?:[a-z][a-z _-]{0,40}?(?::|=| is| are)|about|around|roughly|exactly|approximately|=) ?)?[$]?"
+               "(-?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[.][0-9]+)?)(?: ?%)?(?: ?[a-z][a-z_-]*){0,4}(?: ?[(][^()0-9]*[)])?")
+NUMBER_HEDGED = "(?:(?<![a-z0-9_])(?:not|no|never|none|cannot|wrong|incorrect|unknown|unsure|maybe|or|failed)|n.t)(?![a-z0-9_])"
+
+
 def exam_grade(answer: str, truth: str, tolerance: float = 0.0) -> bool:
     """Right only when the answer is the truth: the same words, or for a number the same within `tolerance`."""
     def plain(text: str) -> str:
@@ -1873,9 +1882,22 @@ def exam_grade(answer: str, truth: str, tolerance: float = 0.0) -> bool:
         return re.sub(r"\s+", " ", re.sub(r"^[`*\"'\s]+|[`*\"'\s.]+$", "", text)).lower()
     said, true = plain(answer), plain(truth)
     if re.fullmatch(r"-?\d+(\.\d+)?", true):
-        number = re.search(r"-?\d+(\.\d+)?", said)
-        return number is not None and abs(float(number.group()) - float(true)) <= tolerance
+        said = re.sub("[`*]", "", said)
+        number = None if re.search(NUMBER_HEDGED, said) else re.fullmatch(NUMBER_SAID, said)
+        return number is not None and abs(float(number.group(1).replace(",", "")) - float(true)) <= tolerance
     return said == true
+
+
+def grade_selftest() -> bool:
+    """gradeproof (loadout/checks/grade/grade.proof) fires its wrong and honest answers at exam_grade: none of the
+    wrong ones is RIGHT, none of the honest ones WRONG."""
+    sys.path.insert(0, str(G / "checks" / "grade" / "grade.proof"))
+    import grade_proof
+    found = [grade_proof.prove(exam_grade, kind) for kind in ("number", "word")]
+    if any(f["gaps"] or f["misses"] for f in found):
+        print("\n".join(grade_proof.report(f) for f in found), file=sys.stderr)
+        return False
+    return True
 
 
 def grade_checks(stdout: str) -> tuple[int, int] | None:

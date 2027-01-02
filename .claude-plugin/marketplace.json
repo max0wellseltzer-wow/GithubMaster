@@ -4,7 +4,7 @@
     "name": "GithubMaster"
   },
   "metadata": {
-    "description": "GithubMaster's plugin marketplace: githubmaster (ghm as slash commands, a skill and a start check), caveman (GithubMaster's reply style for Max, with its switches), ghm-free (the chat-app savers for free accounts: skills only), and four plugins of pieces as hooks, with no fixed context cost: ghm-lean (savers and orbit checks), ghm-guard (guards and the way back), ghm-find (no reread or search paid twice) and ghm-guide (goal, time box, picked up where left)."
+    "description": "GithubMaster's plugin marketplace: githubmaster (ghm as slash commands, a skill and a start check), caveman (GithubMaster's reply style for Max, with its switches), ghm-free (the chat-app savers for free accounts: skills only), and four plugins of pieces as hooks, which add text only when they have something to say: ghm-lean (savers and orbit checks, plus an MCP server whose 9 tools a client may list at every start), ghm-guard (guards and the way back), ghm-find (no reread or search paid twice) and ghm-guide (goal, time box, picked up where left)."
   },
   "plugins": [
     {
@@ -323,6 +323,17 @@
               {
                 "type": "command",
                 "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_keep.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/compact/compact.base/compact_keep.py\"",
+                "timeout": 1800
+              }
+            ]
+          }
+        ],
+        "PostCompact": [
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_keep.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/compact/compact.base/compact_keep.py\" --note",
                 "timeout": 1800
               }
             ]
@@ -648,7 +659,7 @@
             ]
           },
           {
-            "matcher": "Write|Edit|MultiEdit",
+            "matcher": "Write|Edit|MultiEdit|NotebookEdit",
             "hooks": [
               {
                 "type": "command",
@@ -738,6 +749,15 @@
               {
                 "type": "command",
                 "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/scope_path.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/scope/scope.path/scope_path.py\"",
+                "timeout": 90
+              }
+            ]
+          },
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/dry_switch.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/dry/dry.switch/dry_switch.py\"",
                 "timeout": 90
               }
             ]
@@ -988,6 +1008,17 @@
               {
                 "type": "command",
                 "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/shutdown_stub.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/shutdown/shutdown.stub/shutdown_stub.py\" --end",
+                "timeout": 1800
+              }
+            ]
+          }
+        ],
+        "PostToolUse": [
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/timebox_minutes.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/timebox/timebox.minutes/timebox_minutes.py\"",
                 "timeout": 1800
               }
             ]

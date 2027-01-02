@@ -4,8 +4,8 @@ what it is doing.
     PostToolUse hook:  python -S -B .claude/hooks/watch_silence.py
     python watch_silence.py --selftest
 
-watch.mood's neighbour: that one hears the owner, this one keeps the owner hearing the session. The last 512 KB
-of the transcript is read for the newest timestamp of the owner's words or of the session's text; when that is
+watch.mood's neighbour: that one hears the owner, this one keeps the owner hearing the session. The end of
+the transcript is read for the newest timestamp of the owner's words or of the session's text; when that is
 over 5 minutes ago (GHM_SILENCE_MINUTES to change it), and no nudge was given since, the session gets one line
 of context. One nudge per silence: the next comes only after 5 more silent minutes. State: watch-silence.json
 in the git folder. Silent when the transcript cannot be read.
@@ -36,11 +36,20 @@ def stamp(text: str) -> float:
         return 0.0
 
 
-def last_spoken(path: Path) -> float:
-    """The newest time the owner wrote or the session said text, from the transcript's tail; 0 when none."""
+def last_spoken(path: Path, tails: tuple = (TAIL, 8 * TAIL, 64 * TAIL)) -> float:
+    """The newest time the owner wrote or the session said text, from the transcript's tail; 0 when none. One large
+    tool result can fill a tail, so a tail without any words is read again, longer (up to 32 MB)."""
     with open(path, "rb") as f:
-        f.seek(max(0, f.seek(0, 2) - TAIL))
-        lines = f.read().decode("utf-8", "replace").splitlines()
+        size = f.seek(0, 2)
+        for tail in tails:
+            f.seek(max(0, size - tail))
+            spoke = newest(f.read().decode("utf-8", "replace").splitlines())
+            if spoke or tail >= size:
+                return spoke
+    return 0.0
+
+
+def newest(lines: list) -> float:
     for line in reversed(lines):
         try:
             entry = json.loads(line)
@@ -60,19 +69,23 @@ def last_spoken(path: Path) -> float:
 
 
 def reply(ev: dict, now: float | None = None) -> dict | None:
+    now, limit = now or time.time(), 60 * float(os.environ.get("GHM_SILENCE_MINUTES") or 5)
+    path = Path(str(ev.get("transcript_path")))
     try:
-        spoken = last_spoken(Path(str(ev.get("transcript_path"))))
+        spoken = last_spoken(path, (TAIL,))
+        if spoken and now - spoken < limit:        # the usual call: no git run for the state
+            return None
+        top, session = kit.root(ev), str(ev.get("session_id"))
+        state = kit.load(top, STATE)
+        nudged = float(state.get(session, 0))
+        if now - nudged < limit:
+            return None
+        spoken = spoken or last_spoken(path)
     except OSError:
         return None
-    if not spoken:
+    if not spoken or now - max(spoken, nudged) < limit:
         return None
-    now, limit = now or time.time(), 60 * float(os.environ.get("GHM_SILENCE_MINUTES") or 5)
-    top = kit.root(ev)
-    state = kit.load(top, STATE)
-    nudged = float(state.get(str(ev.get("session_id")), 0))
-    if now - max(spoken, nudged) < limit:
-        return None
-    state[str(ev.get("session_id"))] = now
+    state[session] = now
     kit.save(top, STATE, dict(list(state.items())[-20:]))
     return kit.context("PostToolUse", f"[watch.silence] Nothing said to the owner for {int((now - spoken) // 60)} "
                                       "minutes. Before the next tool: one plain line on what you are doing and what "
@@ -100,6 +113,16 @@ def selftest() -> int:
     summed = json.dumps({"timestamp": iso(t0 + 390), "isCompactSummary": True, "message": {"role": "user", "content": "Summary"}})
     path.write_text("\n".join([says(t0), tool(t0 + 100), summed]), encoding="utf-8")
     bad += ["a compaction summary counted as the owner writing"] * (reply({**ev, "session_id": "u"}, t0 + 400) is None)
+    big = json.dumps({"timestamp": iso(t0 + 50), "message": {"role": "user", "content": [{"type": "tool_result",
+                      "content": "x" * 600_000}]}})
+    path.write_text("\n".join([says(t0), tool(t0 + 10), big, tool(t0 + 60)]), encoding="utf-8")
+    bad += ["no nudge when a big tool result hides the last words"] * (reply({**ev, "session_id": "big"}, t0 + 3600) is None)
+    path.write_text(says(t0 + 5000), encoding="utf-8")
+    asked, real = [], kit.git
+    kit.git = lambda *a, **k: asked.append(a) or real(*a, **k)
+    bad += ["spoke within 5 minutes of words"] * (reply({**ev, "session_id": "c"}, t0 + 5100) is not None)
+    bad += [f"git was run {len(asked)} times on a call that cannot nudge"] * bool(asked)
+    kit.git = real
     bad += ["no transcript spoke"] * (reply({"cwd": str(top)}) is not None)
     inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
     if inst.is_file():

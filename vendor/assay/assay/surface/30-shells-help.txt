@@ -1,0 +1,11 @@
+# command: shells.py --help
+usage: shells.py [-h] {ci,copies,contract,attest,fleet,selftest} ...
+
+Assay in the dialects other systems speak.
+
+positional arguments:
+  {ci,copies,contract,attest,fleet,selftest}
+
+options:
+  -h, --help            show this help message and exit
+[exit 0]

@@ -1,0 +1,6 @@
+# command: assay.py explain first-line:r.csv
+bred:first-line:r.csv: INVARIANT; its files changed 4 times in 5 snapshots, its answer moved 0 times, and has held 4 edits since
+  head -1 r.csv
+  reads: r.csv
+  now: id,v
+[exit 0]

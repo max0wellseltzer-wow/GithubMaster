@@ -1,0 +1,26 @@
+# command: assay.py --help
+usage: assay.py [-h] {run,laws,check,diff,ack,keep,mend,break,kept,explain,selftest} ...
+
+Assay: backtest every check you own against your own history.
+
+positional arguments:
+  {run,laws,check,diff,ack,keep,mend,break,kept,explain,selftest}
+    run                 mine: replay every probe across history and write the report
+    laws                the laws that name a path: read before editing it
+    check               did the uncommitted work break a law? exit 1 if so
+    diff                what a commit or a range did to the answers; laws it broke come first
+    ack                 record a person's ruling on a break, so it is remembered and not asked
+                        about again
+    keep                hand over the next version of anything that is not in git (a file, or a
+                        command's output piped in); --gate refuses one that breaks a law
+    mend                the smallest edit that makes a file's broken laws hold again, as a diff;
+                        it is offered only if the gate then passes
+    break               the opposite use: write a copy of a file with the smallest edit that
+                        breaks one law, to test whether a pipeline notices
+    kept                the laws of a kept thing, and every break in its kept history
+    explain             one probe's whole history: every move, dated and pinned to its commit
+    selftest            planted worlds; exit 1 on any miss
+
+options:
+  -h, --help            show this help message and exit
+[exit 0]

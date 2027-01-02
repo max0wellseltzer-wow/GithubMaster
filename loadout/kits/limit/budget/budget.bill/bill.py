@@ -16,6 +16,7 @@ the cost in units of the input price (a cache read 0.1, a 5-minute write 1.25, a
 prompt-caching page), the turn where the context grew most (with the largest tool result that came before it), every turn where the cache broke (a request that read
 under half of the prompt the request before it held, on the same model, when that prompt held 2,000 tokens or
 more), and the bytes each hook put into the session.
+The priced total is also split by model and by the tool each request called (shares).
 Added: dollars per model, from prices.json beside this file (or --prices). A model is priced only under its own
 name: the table's name, with nothing after it but a date (`-20261001`) or a bracket (`[1m]`). Haiku 5.5 takes its
 higher tier when a request's prompt is over 100,000 tokens. Any other model, and a request in fast mode, has no
@@ -48,6 +49,7 @@ REQUEST_KINDS = ("input", "output", "cache_read", "cache_write_5m", "cache_write
 BREAK_SHARE = 0.50        # a request that reads back less than this share of the prompt before it (same model) broke the cache
 PRICES_MAX_DAYS = 30      # prices.json older than this is flagged STALE (carried from spend.rates)
 BREAK_FLOOR = 2000        # ... when that prompt was at least this many tokens: a tiny first exchange breaks nothing
+TOOLS_SHOWN = 8           # tool lines in the report; the rest are summed into one
 
 
 def tally(used: dict) -> dict:
@@ -90,11 +92,11 @@ def cost(prices: dict, one: dict) -> dict | None:
 
 
 def requests_in(text: str, billed: set | None = None) -> list[dict]:
-    """Every request in transcript text once, in order: {id, model, helper, and its tokens by REQUEST_KINDS}.
+    """Every request in transcript text once, in order: {id, model, helper, tools (the names it called), and its tokens by REQUEST_KINDS}.
     A message id that repeats (one line a content block) is counted once, at its largest output count; a stream-json
     line carries a message's output count at its start, and its message_delta the final one. Given `billed` (the ids
     counted earlier in the run), a request already in it is left out and the rest are added to it (see fresh)."""
-    seen, late, current = {}, {}, None
+    seen, late, current, called = {}, {}, None, {}
     names, biggest, after = {}, None, {}          # the largest lead tool result since the last request (budget.plot's)
     for line in text.split("\n"):
         if '"usage"' not in line and '"tool_result"' not in line:
@@ -126,6 +128,9 @@ def requests_in(text: str, billed: set | None = None) -> list[dict]:
         key = message.get("id") or f"no id {len(seen)}"
         if key not in after and not event.get("isSidechain"):
             after[key], biggest = biggest, None
+        for block in body if isinstance(body, list) else []:      # one line a content block, so the calls are gathered by id
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                called.setdefault(key, {})[block.get("id")] = block.get("name", "?")
         one = {"id": key, "model": (message.get("model") or "") + (" fast" if used.get("speed") == "fast" else ""),
                "helper": bool(event.get("isSidechain")),
                "input": turn["input"], "output": turn["output"], "cache_read": turn["read"],
@@ -135,6 +140,7 @@ def requests_in(text: str, billed: set | None = None) -> list[dict]:
     for key, one in seen.items():
         one["output"] = max(one["output"], late.get(key, 0))
         one["after"] = after.get(key)
+        one["tools"] = list(called.get(key, {}).values())
     found = list(seen.values())
     return fresh(found, billed) if billed is not None else found
 
@@ -263,6 +269,38 @@ def priced(bill: dict, prices: dict) -> dict:
     return {"usd": usd, "unpriced": unpriced}
 
 
+def shares(bill: dict, prices: dict) -> list[str]:
+    """The priced total split two ways: by model, and by the tool each request called. A request that called several
+    gives each call an equal part, so the tool lines add up to the total; requests with no tool, and what only the
+    running total holds, have their own lines. This is what the calling requests cost, not what carrying a tool's
+    result cost later."""
+    models, tools = {}, {}                                     # name -> [dollars, requests or calls, not priced]
+    for one in bill["requests"] + bill["unseen_requests"]:
+        spent = cost(prices, one)
+        usd = sum(spent.values()) if spent else 0.0
+        called = one.get("tools", [])
+        none = "(no tool called)" if "tools" in one else "(no request line)"
+        row = models.setdefault(one["model"], [0.0, 0, 0])
+        row[0], row[1], row[2] = row[0] + usd, row[1] + 1, row[2] + (spent is None)
+        for name in called or [none]:
+            row = tools.setdefault(name, [0.0, 0, 0])
+            row[0], row[1] = row[0] + usd / max(len(called), 1), row[1] + 1
+        for name in set(called or [none]):
+            tools[name][2] += spent is None
+
+    def line(kind: str, name: str, row: list, unit: str, joined: str) -> str:
+        return (f"{kind} {name}: ${row[0]:.4f}{joined}{row[1]} {unit}{'s' * (row[1] != 1)}"
+                + (f", {row[2]} request{'s' * (row[2] != 1)} not priced" if row[2] else ""))
+    most = lambda item: (-item[1][0], item[0])
+    ranked = sorted(tools.items(), key=most)
+    out = [line("model", name, row, "request", " in ") for name, row in sorted(models.items(), key=most)]
+    out += [line("by tool", name, row, "request" if name.startswith("(") else "call", ", ") for name, row in ranked[:TOOLS_SHOWN]]
+    rest = ranked[TOOLS_SHOWN:]
+    if rest:
+        out.append(f"by tool ({len(rest)} others): ${sum(row[0] for _, row in rest):.4f}")
+    return out
+
+
 def held(turn: dict) -> int:
     return turn["read"] + turn["write_1h"] + turn["write_5m"] + turn["input"]
 
@@ -327,6 +365,7 @@ def report(bill: dict, usd_in: float = 0.0, usd_out: float = 0.0, every: bool = 
         lines.append(f"dollars at prices.json ({prices['read_on']}; {prices['unit']}), each model at its own row: ${got['usd']:.4f}"
                      + (" (INCOMPLETE: some tokens are not priced, below)" if got["unpriced"] else ""))
         lines += [f"not priced, no row in the table for {model!r}: {tokens:,} tokens" for model, tokens in got["unpriced"].items()]
+        lines += shares(bill, prices)
     else:
         lines.append("dollars: not computed (give --usd-in and --usd-out, or a prices file)")
     grew = [(held(turn) - held(turns[i]), i + 2) for i, turn in enumerate(turns[1:])]
@@ -494,6 +533,20 @@ def selftest() -> int:
         bad += [f"cache-hit line wrong (9,000 of 9,010 plus 10 earlier): {text!r}"] * ("cache hit: 99.8% of input-side tokens came from cache (9,000 of 9,020" not in text)
         bad += [f"prompts/requests line wrong: {text!r}"] * ("prompts 1, requests 2" not in text)
         bad += [f"biggest tool output not listed: {text!r}"] * ("4,000 bytes Read" not in text)
+        # dollars by model and by tool (2026-01-01): one request over two lines calls two tools; their shares add up
+        def use(mid: str, model: str, out: int, *tools: str) -> str:
+            return json.dumps({"type": "assistant", "message": {"id": mid, "model": model, "usage": {"input_tokens": 0, "output_tokens": out},
+                               "content": [{"type": "tool_use", "id": f"{mid}-{t}", "name": t} for t in tools]}})
+        shares = Path(tmp) / "s.jsonl"
+        shares.write_text("\n".join([use("s1", "claude-opus-5-5", 1000, "Bash"), use("s1", "claude-opus-5-5", 1000, "Read"),
+                                     use("s2", "claude-opus-5-5", 3000, "Read"), use("s3", "claude-haiku-5-5", 2000),
+                                     use("s4", "claude-opus-5-9", 50, "Edit")]), encoding="utf-8")
+        text = "\n".join(report(read(shares), prices=prices))
+        opus, haiku = price_of(prices, "claude-opus-5-5")["out"] / 1e6, price_of(prices, "claude-haiku-5-5")["out"] / 1e6
+        for want in (f"model claude-opus-5-5: ${4000 * opus:.4f} in 2 requests", f"model claude-haiku-5-5: ${2000 * haiku:.4f} in 1 request",
+                     f"by tool Read: ${3500 * opus:.4f}, 2 calls", f"by tool Bash: ${500 * opus:.4f}, 1 call",
+                     f"by tool (no tool called): ${2000 * haiku:.4f}", "by tool Edit: $0.0000, 1 call, 1 request not priced"):
+            bad += [f"the shares do not say {want!r}: {text!r}"] * (want not in text)
         billed = set()
         text = "\n".join(report(merge_bills([read(priced_only, billed=billed), read(both, billed=billed)]), prices=prices))
         bad += ["a request in two transcripts was counted twice"] * ("requests 4:" not in text)

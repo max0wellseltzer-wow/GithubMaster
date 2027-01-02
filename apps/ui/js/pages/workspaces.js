@@ -62,6 +62,28 @@
     ]);
   }
 
+  /** What the quick clinicians found (`clinic_findings` of `ghm api status`), and a button that prints it. */
+  function clinicBlock(ws, output) {
+    const found = ws.clinic_findings || 0;
+    if (!found) return null;
+    const show = el("button", {
+      className: "btn quiet",
+      text: "Show them",
+      attrs: { type: "button" },
+      on: {
+        click: async function () {
+          output.replaceChildren(GHM.dom.notice("info", "Asking the clinic. Please wait."));
+          try {
+            GHM.dom.showResult(output, await GHM.adapter.run(["clinic", ws.path, "--only", "acupuncturist,coroner,somnologist"]));
+          } catch (err) {
+            output.replaceChildren(GHM.dom.notice("bad", GHM.adapter.messageOf(err)));
+          }
+        },
+      },
+    });
+    return el("p", { className: "clinic" }, ["The clinic found " + found + (found === 1 ? " thing" : " things") + " to look at. ", show]);
+  }
+
   function workspaceCard(ws, index, programs) {
     const verdict = verdictOf(ws);
     const titleId = "ws-title-" + index;
@@ -128,6 +150,7 @@
           ])
         : null,
       missingBlock(ws, programs, output),
+      clinicBlock(ws, output),
       el("div", { className: "actions" }, [doctorButton, morningButton, el("a", { className: "btn quiet", text: "More buttons", attrs: { href: "#buttons" } }), untrackButton]),
       output,
     ]);

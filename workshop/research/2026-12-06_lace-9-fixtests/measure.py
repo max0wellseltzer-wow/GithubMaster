@@ -87,7 +87,7 @@ def table(rows: list[dict]) -> str:
 def selftest() -> int:
     bad = []
     bad += ["command"] if not CMD.is_file() else []
-    bad += [f"fixture {n}"] if any(not p.is_dir() for n, p in FIXTURES.items()) else []
+    bad += [f"fixture {n}" for n, p in FIXTURES.items() if not p.is_dir()]
     bad += ["targets"] if targets("fx-twostage") != ["parcel/surcharge.py", "parcel/weights.py"] else []
     bad += ["changed"] if changed({"a": b"1", "b": b"2"}, {"a": b"1", "b": b"3", "c": b""}) != ["b", "c"] else []
     rows = [{"fixture": "x", "outcome": "FIXED", "right": True, "changed": ["a"], "reference": ["a"], "usd": 0.002, "turns": 5, "seconds": 9.0},

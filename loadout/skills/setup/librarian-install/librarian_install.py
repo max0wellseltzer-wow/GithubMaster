@@ -38,7 +38,8 @@ def add(name: str, repo: Path) -> int:
     if out.startswith("[found]"):
         print(f"refused: {name} is a found skill (read it, do not install it): {out}")
         return 1
-    if not out.startswith("Read and follow "):
+    own = out.startswith("[ghm]")                         # GithubMaster's catalogue: its installer fills in paths
+    if not own and not out.startswith("Read and follow "):
         print(out or f"NO SKILL named {name}")
         return 1
     src = Path(out[len("Read and follow "):].strip()).parent
@@ -46,7 +47,13 @@ def add(name: str, repo: Path) -> int:
     if dest.exists():
         print(f"already there: {dest}")
         return 1
-    shutil.copytree(src, dest, ignore=shutil.ignore_patterns("evals", "__pycache__"))
+    if own:
+        r = subprocess.run([sys.executable, "-B", str(GM / "loadout" / "skillsGHM.py"), "install", str(repo), name], capture_output=True, text=True)
+        if r.returncode or not dest.is_dir():
+            print((r.stdout + r.stderr).strip() or f"NO SKILL named {name}")
+            return 1
+    else:
+        shutil.copytree(src, dest, ignore=shutil.ignore_patterns("evals", "__pycache__"))
     with open(repo / ".claude" / "skills" / LIST, "a", encoding="utf-8") as f:
         f.write(name + "\n")
     print(f"installed {name} -> {dest} (a session started after this lists it; remove-session takes it out)")
@@ -83,7 +90,9 @@ def selftest() -> int:
             os.environ["SKILL_LIBRARY"] = str(t / "missing")
             if not any(Path(p).is_dir() for p in ("/home/user/brain/skill-library", GM.parent / "brain" / "skill-library",
                                                   GM / "skill-library", "C:/Autotrade/skill-library")):
-                assert add("foo-bar", repo) == 3 and not (repo / ".claude/skills/foo-bar").exists()
+                assert add("foo-bar", repo) == 1 and not (repo / ".claude/skills/foo-bar").exists()
+                page = repo / ".claude/skills/twin-check-new/SKILL.md"      # no library: GithubMaster's own skills answer
+                assert add("twin-check-new", repo) == 0 and "{{GHM}}" not in page.read_text(encoding="utf-8")
         finally:
             os.environ.pop("SKILL_LIBRARY", None) if old is None else os.environ.__setitem__("SKILL_LIBRARY", old)
     print("librarian_install selftest OK")

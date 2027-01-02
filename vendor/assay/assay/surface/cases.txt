@@ -1,0 +1,39 @@
+# Assay's surface: one line per pinned command, run in order in one sandbox (see assay/surface.py and CONTRACT.md).
+# `<case> | <script> <args>` ; `@ write <path> <text>` changes a file between cases.
+01-help | assay.py --help
+02-bare | assay.py
+03-laws-before-run | assay.py laws r.csv
+04-check-before-run | assay.py check --brief
+05-explain-before-run | assay.py explain first-line
+06-hook-before-run | hook.py < {sandbox}/in/start.json
+07-run | assay.py run
+08-laws | assay.py laws r.csv
+09-laws-json | assay.py laws r.csv --json
+10-check-clean | assay.py check
+11-check-brief-clean | assay.py check --brief
+12-diff | assay.py diff HEAD~1 HEAD
+13-explain-several | assay.py explain r.csv
+14-explain-one | assay.py explain first-line:r.csv
+15-hook-start | hook.py < {sandbox}/in/start.json
+16-hook-before-edit | hook.py < {sandbox}/in/pre.json
+@ write r.csv id,v\n1,x1\n2,x2\n
+17-check-broken | assay.py check
+18-check-brief-broken | assay.py check --brief
+19-hook-after-edit | hook.py < {sandbox}/in/post.json
+20-mend | assay.py mend r.csv
+21-break | assay.py break r.csv never_loses_a_line --to {sandbox}/broken.csv
+22-ack | assay.py ack HEAD r.csv --by surface --reason "a planted ruling"
+23-keep-first | assay.py keep log.csv {sandbox}/in/v1.csv --label one
+24-keep-next | assay.py keep log.csv {sandbox}/in/v2.csv
+25-keep-more | assay.py keep log.csv {sandbox}/in/v3.csv
+26-keep-last | assay.py keep log.csv {sandbox}/in/v4.csv
+27-keep-gate-refused | assay.py keep log.csv {sandbox}/in/bad.csv --gate
+28-kept | assay.py kept log.csv
+29-kept-no-kind | assay.py kept notes
+30-shells-help | shells.py --help
+31-attest | shells.py attest
+32-contract | shells.py contract r.csv
+33-ci | shells.py ci HEAD~1
+34-plugin-check | pack.py --check
+35-commons-bare | commons.py
+36-remedy-bare | remedy.py

@@ -1,0 +1,4 @@
+about = "Deck's own tests"
+where = "any"
+cwd = "{deck}"
+steps = ["\"{python}\" -m unittest discover -s tests -q"]

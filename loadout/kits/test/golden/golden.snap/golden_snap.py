@@ -5,8 +5,9 @@
     python -S -B .claude/hooks/golden_snap.py update <name>               rerun one and keep the new output
     python golden_snap.py --selftest
 
-A snapshot is tests/golden/<name>.txt: a first line `# command: <command>`, then stdout and stderr of the command
-run from the repo root. `check` is a gate check: it prints a short diff for each snapshot that changed and exits 1.
+A snapshot is tests/golden/<name>.txt: a first line `# command: <command>`, a second `# exit: <code>`, then stdout
+and stderr of the command run from the repo root (one stored without the second line is compared without it).
+`check` is a gate check: it prints a short diff for each snapshot that changed and exits 1.
 A deliberate change is accepted with `update <name>`. Silent and exit 0 when there are no snapshots.
 """
 
@@ -25,7 +26,7 @@ if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      #
     sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
-HEAD = "# command: "
+HEAD, CODE = "# command: ", "# exit: "
 SHOWN = 12          # diff lines per snapshot
 
 
@@ -36,7 +37,7 @@ def folder(top: Path) -> Path:
 def make(top: Path, command: str) -> str:
     done = subprocess.run(command, shell=True, cwd=str(top), capture_output=True, text=True, encoding="utf-8",
                           errors="replace", timeout=300)
-    return HEAD + command + "\n" + (done.stdout + done.stderr).replace("\r\n", "\n")
+    return f"{HEAD}{command}\n{CODE}{done.returncode}\n" + (done.stdout + done.stderr).replace("\r\n", "\n")
 
 
 def store(top: Path, name: str, command: str) -> Path:
@@ -60,6 +61,8 @@ def check(top: Path) -> list:
             now = make(top, command)
         except subprocess.SubprocessError as why:
             now = f"{HEAD}{command}\n[could not run: {why}]\n"
+        if not (old.split("\n") + [""])[1].startswith(CODE):      # stored before the exit code was
+            now = re.sub(rf"\n{CODE}-?\d+(?=\n)", "", now, count=1)
         if now != old:
             rows = [r for r in difflib.unified_diff(old.splitlines(), now.splitlines(), "stored", "now", lineterm="", n=0)]
             out += [f"golden.snap: {path.name} changed ({command}); `golden_snap.py update {path.stem}` keeps the new output:"]
@@ -81,6 +84,14 @@ def selftest() -> int:
     store(top, "other", f"{py} \"print(open('x.txt').read())\"")
     bad += ["update did not accept"] * bool(check(top))
     bad += ["bad name accepted"] * (not _refused(top))
+    (top / "code.txt").write_text("0", encoding="utf-8")
+    store(top, "code", f"{py} \"print('same'); raise SystemExit(int(open('code.txt').read()))\"")
+    (top / "code.txt").write_text("3", encoding="utf-8")
+    bad += ["a new exit code with the same output was not reported"] * ("code.txt changed" not in "\n".join(check(top)))
+    old = folder(top) / "code.txt"
+    old.write_text(old.read_text(encoding="utf-8").replace("# exit: 0\n", ""), encoding="utf-8", newline="\n")
+    bad += ["a snapshot stored without an exit line was reported"] * ("code.txt changed" in "\n".join(check(top)))
+    old.unlink()
     me = [sys.executable, "-S", "-B", str(Path(__file__).resolve())]
 
     def cli(*words):
@@ -90,7 +101,7 @@ def selftest() -> int:
     added = cli("add", "viacli", "--", cmd)
     bad += [f"add: {added.returncode} {added.stdout!r}"] * (added.returncode != 0 or added.stdout.strip() != "stored tests/golden/viacli.txt")
     bad += ["add made no snapshot of the output"] * (not (top / "tests/golden/viacli.txt").is_file() or
-                                                     (top / "tests/golden/viacli.txt").read_text(encoding="utf-8") != HEAD + cmd + "\n1\n")
+                                                     (top / "tests/golden/viacli.txt").read_text(encoding="utf-8") != HEAD + cmd + "\n# exit: 0\n1\n")
     quiet = cli("check")
     bad += [f"check on an unchanged snapshot: {quiet.returncode} {quiet.stdout!r}"] * (quiet.returncode != 0 or quiet.stdout.strip() != "")
     (top / "y.txt").write_text("2\n", encoding="utf-8")

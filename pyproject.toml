@@ -48,6 +48,7 @@ bypass-selection = true
 
 [tool.hatch.build.targets.wheel.force-include]
 "loadout" = "githubmaster/loadout"
+"vendor" = "githubmaster/vendor"
 "workshop/bench" = "githubmaster/workshop/bench"
 "workshop/maps" = "githubmaster/workshop/maps"
 "apps/ui" = "githubmaster/apps/ui"
@@ -55,7 +56,7 @@ bypass-selection = true
 "CONTRACT.md" = "githubmaster/CONTRACT.md"
 
 [tool.hatch.build.targets.sdist]
-include = ["loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md", "CONTRACT.md", "pyproject.toml", "install"]
+include = ["loadout", "vendor", "workshop/bench", "workshop/maps", "apps/ui", "README.md", "CONTRACT.md", "pyproject.toml", "install"]
 exclude = ["**/__pycache__"]
 # The piece map is generated and git-ignored (benchGHM.py --map writes it before a build): without this line the
 # build leaves every git-ignored file out, and the installed `ghm` has no map.

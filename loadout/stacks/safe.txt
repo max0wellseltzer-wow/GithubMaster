@@ -9,6 +9,9 @@
 # refs, and what could not be named is said (unsaved.push). No saving measured.
 guards/mainpush/mainpush.githook
 guards/secrets/secrets.githook
+# what guard.compose --shut generated, and a placeholder where hidden code belongs, are not committed (same git hook, chained)
+guards/secrets/secrets.generated
+guards/unfiltered/unfiltered.commit
 checks/gate/gate.base --commits
 guards/secrets/secrets.write
 guards/bigwrite/bigwrite.cap
@@ -29,6 +32,10 @@ kits/remember/unsaved/unsaved.push
 guards/guard/guard.forcepush
 guards/guard/guard.rmroot
 guards/guard/guard.worktree
+# a live system git cannot bring back (terraform destroy, DROP TABLE, a volume, a disk) is put to the owner first
+guards/guard/guard.live
+# before `docker compose up`: ports open to every network and passwords printed in the file; asks once a session, 4 of 4 real AI apps had them
+guards/guard/guard.compose
 guards/guard/guard.emptybody
 # the finish rule CLAUDE.md states ("Done when `X` prints `Y`") held at Stop; config/checks.txt changed by any route sent back
 checks/claims/claims.laws

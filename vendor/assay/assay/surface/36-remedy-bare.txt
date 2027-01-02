@@ -1,0 +1,20 @@
+# command: remedy.py
+remedy.py: diagnose, mend, and (the opposite use) break. Laws read as an error-correcting code.
+
+A file's laws are parity checks. In an error-correcting code the pattern of failed checks, the syndrome, names the
+fault and often lets you undo it. Three uses follow:
+
+  diagnose   many broken laws become one sentence: "every row was written twice", "the file was emptied",
+             "rows were removed", "a row is the wrong width", "two branches' rows were interleaved".
+  mend       the smallest edit that makes the broken laws hold again, built from the version before. A mend is only
+             offered when the result passes the very gate that raised the alarm; otherwise it says CANNOT MEND and why.
+  break      the opposite: the smallest edit that breaks one named law, written to a new file. A fault-injection kit:
+             feed the broken copy to your own pipeline and see whether anything notices.
+
+  python -I -B remedy.py mend  PATH [--prev FILE] [--write]      (default prev: PATH at HEAD in git) prints a unified diff
+  python -I -B remedy.py break PATH LAW [--out FILE]             laws: see BREAKERS; never touches PATH
+  python -I -B remedy.py selftest
+
+Standard library. mend changes PATH only with --write; break never changes PATH.
+
+[exit 2]

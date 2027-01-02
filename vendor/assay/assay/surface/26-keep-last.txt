@@ -1,0 +1,3 @@
+# command: assay.py keep log.csv {sandbox}/in/v4.csv
+KEPT log.csv
+[exit 0]

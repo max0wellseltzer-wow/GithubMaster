@@ -24,6 +24,7 @@ a new auto row without an `example`, or one that waits for an event or a tool Cl
 throwaway repo, plays the example's events and wants the piece to answer the last one and to stay silent on ordinary work,
 so a moment that can never come, or a piece that has nothing to say at it, does not pass.
     "example": {"files": {path: text}, "events": [{"event": ..., ...}, ...], "says": "a word of its answer"}
+    (a file whose text starts with #! can be run)
 `{TOP}` in an event stands for the repo. The makers of a piece write its row: `makeGHM.py piece ... --wakes`.
 
 Not seen: that the moment is a good one, or comes often: the ears (loadout/kits/ears.py) count that later. A starter named
@@ -256,7 +257,9 @@ def prove(names: list | None = None, top: Path = GM) -> list:
             repo = Path(tmp).resolve() / "repo"
             for rel, text in {"README.md": "# probe\n", **example.get("files", {})}.items():
                 (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-                (repo / rel).write_text(text, encoding="utf-8")
+                (repo / rel).write_text(text, encoding="utf-8", newline="\n" if text.startswith("#!") else None)      # no shell runs a script with Windows newlines
+                if text.startswith("#!"):
+                    (repo / rel).chmod(0o755)
             env = {**{k: v for k, v in settings_merge.unsigned().items() if k != "CLAUDE_CODE_CHILD_SESSION"}, "CLAUDE_PROJECT_DIR": str(repo), "GHM_DATA": str(Path(tmp) / "data"),
                    **{f"GIT_{r}_{p}": "t@t.invalid" for r in ("AUTHOR", "COMMITTER") for p in ("NAME", "EMAIL")}}
             for args in (["init", "-q"], ["config", "core.autocrlf", "false"], ["config", "core.hooksPath", ".git/none"], ["add", "-A"], ["commit", "-qm", "probe"]):

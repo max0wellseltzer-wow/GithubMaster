@@ -1,6 +1,6 @@
-"""loop.repeat: the third identical tool call in a row, after two that gave the same answer, is refused.
+"""loop.repeat: a third identical tool call, or a third round of the same few calls, with the same answers is refused.
 
-    PreToolUse, PostToolUse, UserPromptSubmit hook:  python -S -B .claude/hooks/loop_repeat.py --hook
+    PreToolUse, PostToolUse, PostToolUseFailure, UserPromptSubmit hook:  python -S -B .claude/hooks/loop_repeat.py --hook
     python loop_repeat.py --selftest
 
 A session that calls the same tool with the same input again and again, getting the same answer back each time, is
@@ -13,17 +13,24 @@ time in a row.
                       ` make ` are one call) adds one, anything else starts at 1. At AFTER (3) it is refused,
                       unless the earlier answers in the row differed: a poll whose answer moves (CI status, a
                       log tail, a queue) is not a loop and goes through
-    PostToolUse       records a fingerprint of the answer the call got back
+    PostToolUse       records a fingerprint of the answer the call got back (PostToolUseFailure: of the error),
+                      timings blanked: "built in 3.1s" and "built in 3.4s" are one answer, and so are two results that
+                      differ only in the harness's durationMs. Counts, statuses and countdowns are left as they are
     UserPromptSubmit  the person spoke: the row starts over (they may have asked for exactly this again)
 
 Where no answer was recorded (no PostToolUse wired, or the call was refused before it ran), the answers count as
 the same, so it refuses as plainly as Forge's loop piece. Counted per session and per agent: a subagent's row is its
-own. Free: TodoWrite, TaskCreate, TaskUpdate, TaskList (bookkeeping, repeated by design). GHM_LOOP_AFTER in the
-session's environment sets another AFTER (2 or more). Not caught: the same loop with one flag changed each time.
+own. A cycle of 2 to 4 different calls (A B A B, A B C A B C) is refused when it would start its third round and
+both rounds so far got, call for call, the same answers; any other call in between, or one moving answer, breaks it,
+and a call with no recorded answer proves nothing, so it is let through. Free: TodoWrite, TaskCreate, TaskUpdate, TaskList (bookkeeping, repeated by design). GHM_LOOP_AFTER in the
+session's environment sets another AFTER (2 or more). Not caught: the same loop with one flag changed each time, a
+cycle longer than 4, and an answer that changes only by a clock time or a random id.
 
 Why: Forge (max0wellseltzer-wow/forge, forge/pieces/loop.py) refuses the third identical call in a row; GithubMaster
 had no guard for a repeated call that neither edits nor fails. Forge's version also refuses a legitimate poll; this
-one lets a poll through when the answers changed (hybrid, 2026-12-10).
+one lets a poll through when the answers changed (hybrid, 2026-12-10). The cycle search follows the repeated-tail test of
+vLLM (Apache-2.0, vllm/v1/core/sched/utils.py) and gemini-cli's loop detector, with the same-answers condition that
+neither has.
 Cost every session: one hook process before and after each tool call and on each prompt; no tokens unless it
 refuses, and then one refusal in place of another identical round.
 Measured: not measured on the bench; every Forge loop example agrees (scratch replay, 2026-12-10).
@@ -45,6 +52,12 @@ import hookkit as kit  # noqa: E402
 STATE = "loop-repeat.json"
 FREE = {"TodoWrite", "TaskCreate", "TaskUpdate", "TaskList"}
 KEEP = 16                                  # rows kept: one per session and agent
+RING = 16                                  # the newest calls of a row, each with its answer, searched for a cycle
+PERIOD = 4                                 # the longest cycle looked for
+CLOCKS = ("durationMs", "durationSeconds")  # fields the harness adds to a result: new on every call
+TIMING = re.compile(                       # how long it took, said in the output: never news
+    r"(?i)(\b(?:(?:built|passed|failed|finished|completed|compiled|done|succeeded) in|took|duration:|real|user|sys)\s*)"
+    r"(?:\d+m)?\d+(?:\.\d+)?\s*(?:ms|µs|us|ns|s|secs?|seconds?|m|min|minutes?)\b|\(\d+(?:\.\d+)?\s?ms\)")
 
 
 def after() -> int:
@@ -73,6 +86,33 @@ def print_of(value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
 
 
+def calm(value):
+    """A tool's answer with its timings blanked, so the same result a few milliseconds later is the same answer."""
+    if isinstance(value, dict):
+        return {k: calm(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [calm(v) for v in value]
+    return TIMING.sub(r"\1#", value) if isinstance(value, str) else value
+
+
+def answered(value) -> str:
+    if isinstance(value, dict):
+        value = {k: v for k, v in value.items() if k not in CLOCKS}
+    return print_of(calm(value))
+
+
+def cycle(ring: list, call: str) -> int:
+    """The length (2 to PERIOD) of the cycle `call` would carry on, or 0: the calls before it ran the same round,
+    with the same answers, after() - 1 times (never fewer than 2). A call with no answer recorded proves nothing."""
+    rounds = max(2, after() - 1)
+    for period in range(2, PERIOD + 1):
+        tail = ring[-period * rounds:]
+        if (len(tail) == period * rounds and tail[0][0] == call and len({c for c, _ in tail}) > 1
+                and all(step[1] and step == tail[i % period] for i, step in enumerate(tail))):
+            return period
+    return 0
+
+
 def reply(ev: dict) -> dict | None:
     name = ev.get("hook_event_name")
     who = f"{ev.get('session_id') or ''}|{ev.get('agent_id') or ''}"
@@ -88,7 +128,10 @@ def reply(ev: dict) -> dict | None:
     else:
         call = print_of([ev.get("tool_name"), normal({k: v for k, v in ev["tool_input"].items() if k != "description"})])   # a reworded description is the same call
         where = folder(ev["tool_input"])
+        ring = row.get("ring", [])
+        step = call + where                                 # the same words in another folder are another step
         if name == "PreToolUse":
+            period = cycle(ring, step)
             if row.get("call") == call and where in ("", row.get("where") or where):
                 row.update(count=row.get("count", 0) + 1, where=where or row.get("where") or "")
             else:
@@ -99,9 +142,19 @@ def reply(ev: dict) -> dict | None:
                 answer = kit.deny(f"[loop.repeat] This exact {ev.get('tool_name')} call is number {row['count']} in "
                                   "a row, and the earlier ones got the same answer back. Asking again will not change "
                                   "it: read that answer, change something, try another way, or ask the person.")
-        elif name == "PostToolUse" and row.get("call") == call:
-            row.setdefault("answers", []).append(print_of(ev.get("tool_response")))
-            row["answers"] = row["answers"][-after():]
+            elif period:
+                answer = kit.deny(f"[loop.repeat] This {ev.get('tool_name')} call starts another round of the same "
+                                  f"{period} calls, and each round so far got the same answers back (timings aside). "
+                                  "Change something between rounds, try another way, or ask the person.")
+            row["ring"] = ring if answer else (ring + [[step, ""]])[-RING:]     # a refused call never ran
+        elif name in ("PostToolUse", "PostToolUseFailure") and not ev.get("is_interrupt"):
+            got = answered(ev.get("tool_response", ev.get("error")))
+            for last in reversed(ring):                     # parallel calls: the newest one still waiting
+                if last[0] == step and not last[1]:
+                    last[1] = got
+                    break
+            if row.get("call") == call:
+                row["answers"] = (row.get("answers", []) + [got])[-after():]
     state[who] = row
     kit.save(top, STATE, dict(list(state.items())[-KEEP:]))
     return answer
@@ -143,6 +196,36 @@ def selftest() -> int:
         pre("p", "gh run view 2")
         post("p", "gh run view 2", out)
     bad += ["a poll whose answer moved was refused"] * (pre("p", "gh run view 2") is not None)
+    # a cycle: A B A B with the same answers is refused at the third round; one moving answer in it is not a cycle
+    def ring(sid, commands, answers, fail=False):
+        seen = []
+        for c, out in zip(commands, answers):
+            seen.append(pre(sid, c))
+            if seen[-1] is None:
+                reply({"hook_event_name": "PostToolUseFailure" if fail else "PostToolUse", "cwd": str(top), "session_id": sid,
+                       "tool_name": "Bash", "tool_input": {"command": c},
+                       **({"error": out} if fail else {"tool_response": {"stdout": out}})})
+        return seen
+    bad += ["A-B-A-B with the same answers went on"] * (ring("k2", ["cat x", "cat y"] * 3, ["1", "2"] * 3) != [None] * 4 + ["deny", None])
+    bad += ["A-B-C with the same answers went on"] * (ring("k3", ["a", "b", "c"] * 3, ["1", "2", "3"] * 3)[:7] != [None] * 6 + ["deny"])
+    bad += ["a failing build-test cycle went on"] * (ring("kf", ["make", "make test"] * 3, ["boom", "bang"] * 3, True)[4] != "deny")
+    bad += ["a cycle whose answers moved was refused"] * any(ring("km", ["cat x", "ci"] * 4, [o for i in range(4) for o in ("1", f"step {i}")]))
+    bad += ["a cycle with an edit inside was refused"] * any(ring("ke", ["t", "fix 1", "t", "fix 2", "t", "fix 3"], ["no", "ok"] * 3))
+    bad += ["a cycle with no answers recorded was refused"] * any([pre("kn", c) for c in ["a", "b"] * 4])
+    # a timing is not news: the same result a few milliseconds apart is the same answer, a moving count is not
+    timed = lambda sid, outs: ring(sid, ["make"] * len(outs), outs)[-1]                               # noqa: E731
+    for n, outs in enumerate((("built in 3.1s FAIL", "built in 3.4s FAIL", "x"), ("2 passed in 0.12s", "2 passed in 0.31s", "x"),
+                              ("ok (5 ms)", "ok (7 ms)", "x"), ("real\t0m1.204s", "real\t0m1.377s", "x"), ("Duration: 812ms", "Duration: 790ms", "x"))):
+        bad += [f"a changing timing passed for a new answer: {outs[0]!r}"] * (timed(f"tm{n}", outs) != "deny")
+    for n, outs in enumerate((("3 errors in 5 files", "3 errors in 4 files", "x"), ("retry in 30s", "retry in 20s", "x"),
+                              ("running, elapsed 1m", "running, elapsed 2m", "x"), ("done in 2 steps", "done in 3 steps", "x"))):
+        bad += [f"news was blurred away: {outs[0]!r}"] * (timed(f"nw{n}", outs) is not None)
+    for sid, ms in (("g1", (3, 9)), ("g2", (4, 4000))):
+        for d_ms in ms:
+            pre(sid, "*.py", tool="Glob")
+            reply({"hook_event_name": "PostToolUse", "cwd": str(top), "session_id": sid, "tool_name": "Glob",
+                   "tool_input": {"command": "*.py"}, "tool_response": {"filenames": ["a.py"], "durationMs": d_ms}})
+        bad += ["the harness's own durationMs passed for a new answer"] * (pre(sid, "*.py", tool="Glob") != "deny")
     # the person speaking starts the row over
     pre("u", "ls"), pre("u", "ls")
     reply({"hook_event_name": "UserPromptSubmit", "cwd": str(top), "session_id": "u", "prompt": "again"})

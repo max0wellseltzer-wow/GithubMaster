@@ -5,8 +5,11 @@
 
 Why: 2026-12-18, a session ran `git worktree remove --force` on its own worktree and lost a changed file Max had not
 seen. Refused: `git worktree remove` with --force or -f (any count), and a plain `git worktree remove` or `rm -r` of a
-worktree that has a changed or new file, or a commit on no remote branch. A clean worktree whose commits are pushed
-is let through; `git worktree prune` is let through. `rm -r` of a folder above worktrees (`.claude/worktrees`), or of a
+worktree that has a changed or new file, or a commit on no remote branch. Also work that plain `git status` does not
+show (2027-01-01, read out of two worktree managers): new files hidden by status.showUntrackedFiles=no, edits behind
+assume-unchanged or skip-worktree, and an ignored .env, key or database that the main checkout does not hold. Also
+`orca worktree rm|remove|delete` with --force, or without it for a worktree that holds such work. A clean worktree whose commits are pushed is let through; `git worktree prune` is let
+through. `rm -r` of a folder above worktrees (`.claude/worktrees`), or of a
 pattern (`.claude/worktrees/*`), is refused when one in it holds such work.
 The line is read with kit.commands, as guard.forcepush reads it.
 Cost every session: 0 at start; one parse per shell command, and git status only when a worktree is being removed.
@@ -15,6 +18,7 @@ Measured: not measured.
 
 from __future__ import annotations
 
+import filecmp
 import glob
 import os
 import re
@@ -28,19 +32,53 @@ import hookkit as kit  # noqa: E402
 
 GIT_TAKES = ("-c", "--git-dir", "--work-tree", "--namespace", "--exec-path")
 LOOK = 2000          # folders looked through for worktrees below one that rm -r names
+PRECIOUS = (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "*.db", "*.sqlite", "*.sqlite3")
+SPECS = [f":(glob)**/{name}" for name in PRECIOUS] + [f":(exclude,glob)**/{name}" for name in
+         ("node_modules/**", ".venv/**", "venv/**", "*.example", "*.sample", "*.template")]
 
 
 def worktree_risk(folder: Path) -> str:
     """Why removing this worktree would lose work, or "" when everything in it is committed and on a remote."""
     if not (folder / ".git").exists():
         return ""
-    changed = kit.git(folder, "status", "--porcelain").splitlines()
+    changed = kit.git(folder, "status", "--porcelain", "--untracked-files=normal").splitlines()   # whatever the config says
     if changed:
         return f"{len(changed)} changed or new file(s), e.g. {changed[0].strip()}"
+    hidden = hidden_edits(folder) or ignored_only_here(folder)
+    if hidden:
+        return f"{len(hidden)} file(s) git status does not show, e.g. {hidden[0]}"
     unpushed = kit.git(folder, "rev-list", "HEAD", "--not", "--remotes").split()
     if unpushed:
         return f"{len(unpushed)} commit(s) on no remote branch"
     return ""
+
+
+def hidden_edits(folder: Path) -> list[str]:
+    """Files edited behind `update-index --assume-unchanged` (a lower-case tag) or `--skip-worktree` (S)."""
+    found = []
+    for row in kit.git(folder, "ls-files", "-v", "-s", "-z").split("\0"):
+        meta, _, name = row.partition("\t")
+        parts = meta.split()
+        if name and (parts[0].islower() or parts[0] == "S") and parts[1].startswith("100") and (folder / name).is_file():
+            if kit.git(folder, "hash-object", "--", name).strip() != parts[2]:
+                found.append(name)
+    return found
+
+
+def ignored_only_here(folder: Path) -> list[str]:
+    """Ignored keys, .env files and databases, which nothing rebuilds. One the main checkout holds byte for byte at
+    the same place (copied in when the worktree was made) is not lost."""
+    names = [n for n in kit.git(folder, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", *SPECS).split("\0") if n]
+    if not names:
+        return []
+    main = Path(kit.git(folder, "worktree", "list", "--porcelain").partition("\n")[0].removeprefix("worktree "))
+
+    def kept(name: str) -> bool:
+        try:
+            return filecmp.cmp(folder / name, main / name, shallow=False)
+        except OSError:
+            return False
+    return [n for n in names if not kept(n)]
 
 
 def worktrees_below(folder: Path) -> list[Path]:
@@ -61,6 +99,20 @@ def worktrees_below(folder: Path) -> list[Path]:
     return found
 
 
+def orca_folder(words: list[str], cwd: Path) -> Path | None:
+    """The folder `--worktree path:P`, `id:REPO::P` or `branch:B` names; None for a selector only Orca can resolve."""
+    text = " ".join(words)
+    named = re.search(r"--worktree[= ](path:|id:[^ ]*?::|branch:(?:refs/heads/)?)(.+?)(?= --|$)", text)
+    if not named:
+        return None
+    if not named[1].startswith("branch:"):
+        return (cwd / named[2]).resolve()
+    for block in kit.git(cwd, "worktree", "list", "--porcelain").split("\n\n"):
+        if f"\nbranch refs/heads/{named[2]}\n" in f"{block}\n":
+            return Path(block.partition("\n")[0].removeprefix("worktree "))
+    return None
+
+
 def removals(command: str, cwd: Path) -> list[tuple[str, Path | None]]:
     """(the forced flag or "", the folder) for each worktree the command removes. Follows `cd` and `git -C`."""
     found = []
@@ -70,7 +122,12 @@ def removals(command: str, cwd: Path) -> list[tuple[str, Path | None]]:
         if words[:1] == ["cd"] and len(words) > 1:
             cwd = (cwd / os.path.expanduser(words[1])).resolve()
             continue
-        if words and words[0].lower() in ("git", "git.exe"):
+        if words[:2] == ["orca", "worktree"] and words[2:3] in (["rm"], ["remove"], ["delete"]):   # Orca's own removal
+            if "--force" in words:
+                found.append(("--force", None))
+            else:                   # unforced, it still destroys ignored files
+                found.append(("", orca_folder(words, cwd)))
+        elif words and words[0].lower() in ("git", "git.exe"):
             at, rest = cwd, words[1:]
             while rest[:1] and rest[0].startswith("-"):
                 if rest[0] == "-C" and len(rest) > 1:
@@ -104,7 +161,8 @@ def verdict(command: str, cwd: Path) -> str:
             continue
         why = worktree_risk(folder)
         if why:
-            return f"{folder.name} still has {why}. Commit and push them (or ask Max), then remove it."
+            keep = "Copy the ones you need out of it" if "does not show" in why else "Commit and push them"
+            return f"{folder.name} still has {why}. {keep} (or ask Max), then remove it."
         if forced == "rm -r":
             return f"{folder.name} is a git worktree. Use `git worktree remove {folder}` so git can check it first."
     return ""
@@ -166,6 +224,46 @@ def selftest() -> int:
         run("push", "-q", "origin", "w", at=wt)
         bad += ["a pushed worktree was refused"] * bool(verdict("git worktree remove wt", top))
         bad += ["rm -r of a clean worktree was not sent to git worktree remove"] * (not verdict("rm -rf wt", top))
+        gone = "git worktree remove wt"
+        run("config", "status.showUntrackedFiles", "no")
+        (wt / "hidden.txt").write_text("x")
+        bad += ["a new file that the git config hides was not protected"] * (not verdict(gone, top))
+        (wt / "hidden.txt").unlink()
+        run("config", "--unset", "status.showUntrackedFiles")
+        (top / ".git" / "info" / "exclude").write_text(".env*\nkeys/\nnode_modules/\n*.log\n*.sqlite3\n", encoding="utf-8")
+        for name in (".env", ".env.local", "keys/deploy.pem", "data.sqlite3"):
+            (wt / name).parent.mkdir(exist_ok=True)
+            (wt / name).write_text("made here")
+            bad += [f"an ignored {name} was not protected"] * (name not in verdict(gone, top))
+            (wt / name).unlink()
+        for name in ("run.log", "node_modules/x/.env", ".env.example"):
+            (wt / name).parent.mkdir(parents=True, exist_ok=True)
+            (wt / name).write_text("can be made again")
+            bad += [f"refused for a file that can be made again: {name}"] * bool(verdict(gone, top))
+        (top / ".env").write_text("K=1")
+        (wt / ".env").write_text("K=1")
+        bad += ["refused for a .env that the main checkout also holds"] * bool(verdict(gone, top))
+        (wt / ".env").write_text("K=2")
+        bad += ["an ignored .env that differs from the main one was not protected"] * (not verdict(gone, top))
+        (wt / ".env").unlink()
+        for flag in ("assume-unchanged", "skip-worktree"):
+            run("update-index", f"--{flag}", "a.txt", at=wt)
+            bad += [f"refused for an unedited {flag} file"] * bool(verdict(gone, top))
+            (wt / "a.txt").write_text("mine")
+            bad += [f"an edit behind {flag} was not protected"] * ("a.txt" not in verdict(gone, top))
+            (wt / "a.txt").write_text("a")
+            run("update-index", f"--no-{flag}", "a.txt", at=wt)
+        orca = "orca worktree rm --worktree path:wt --force"
+        bad += [f"not refused: {orca}"] * (not verdict(orca, top))
+        bad += ["orca's unforced removal of a clean worktree was refused"] * bool(verdict("orca worktree rm --worktree path:wt", top))
+        for line in ("orca worktree remove --worktree path:wt --force", "orca worktree delete --worktree path:wt --force"):
+            bad += [f"not refused: {line}"] * (not verdict(line, top))
+        (wt / ".env").write_text("only here")
+        for line in ("orca worktree rm --worktree path:wt", "orca worktree remove --worktree=branch:w",
+                     f"orca worktree delete --worktree id:r::{wt.as_posix()}"):
+            bad += [f"orca's removal of an ignored .env was let through: {line}"] * (".env" not in verdict(line, top))
+        bad += ["orca listing was refused"] * bool(verdict("orca worktree list", top))
+        (wt / ".env").unlink()
         for line in ("echo git worktree remove --force wt", "git commit -m 'git worktree remove --force wt'", "git -c a=b worktree list"):
             bad += [f"refused: {line}"] * bool(verdict(line, top))
         bad += ["a plain rm was refused"] * bool(verdict("rm -rf other", top))

@@ -57,6 +57,8 @@ _SESSION = os.environ.get("CLAUDE_PROJECT_DIR")   # run from a plugin, this file
 if _SESSION and Path(_SESSION).is_dir() and Path(_SESSION).resolve() not in (ROOT, *HERE.parents):
     ROOT = Path(_SESSION).resolve()               # the session's repo, which Claude Code names to every hook
 FILES = 40          # uncommitted files named; past this they are counted
+SMALLEST = 4000     # bytes; a size line below this is not said
+PACKED = 5200       # bytes of words given back where .claude/startpack.txt routes this hook: past 6000 it is cut whole
 WORDS, ONE = 8000, 2000     # bytes of the owner's newest messages kept through a compaction; bytes of any one
 OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 KEEP = f"""Keep in the summary, word for word where quoted:
@@ -98,6 +100,20 @@ INJECTED = re.compile(r"<(system-reminder|command-[a-z]+|local-command-[a-z]+|ta
 NOT_SAID = ("[Request interrupted by user", "The conversation before this point was summarized.")
 
 
+# A key by its own shape, a password inside an address, or the value after a word that names a secret (PGPASSWORD=,
+# Bearer): the owner's words are written to a file and read back, and a pasted secret must not travel with them.
+SHAPED = re.compile(r"(?:ghp|gho|ghs|ghu)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}"
+                    r"|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]+"
+                    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)"
+                    r"|(?<=://)[^/\s:@]{1,64}:[^/\s@]+(?=@)|(?<=Bearer )[A-Za-z0-9._~+/-]{16,}=*", re.S)
+NAMED = re.compile(r"(?i)((?:pass(?:word|wd|phrase|code)|pwd|secret|token|api[ _-]?key|access[ _-]?key)s?"
+                   r"(?:\s+(?:is|was|to|now)\b|\s*[:=])*\s*[\"'`]?)(?=[^\s\"'`]*[0-9!@#$%^&*+])([^\s\"'`(){}\[\]$<]{6,})")
+
+
+def hide(text: str) -> str:
+    return NAMED.sub(r"\1[secret left out]", SHAPED.sub("[secret left out]", text))
+
+
 def typed(entry: dict, strict: bool = False) -> str:
     """What the owner typed in one transcript line, without what a hook or the harness added; "" if none.
     `strict`: the transcript marks typed turns (origin.kind "human"), so a line without the mark is not one."""
@@ -112,11 +128,21 @@ def typed(entry: dict, strict: bool = False) -> str:
     if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in blocks):
         return ""
     texts = [INJECTED.sub("", b.get("text") or "").strip() for b in blocks if isinstance(b, dict) and b.get("type") == "text"]
-    return "\n".join(t for t in texts if t and not t.startswith(NOT_SAID)).strip()
+    return hide("\n".join(t for t in texts if t and not t.startswith(NOT_SAID)).strip())
+
+
+READ: dict = {}      # (path, bytes, mtime) -> its rows: one PreCompact asks five times, and a long transcript is megabytes
 
 
 def keep_entries(transcript: Path) -> list[dict]:
     """Every JSON object line of a transcript; [] when it cannot be read."""
+    try:
+        seen = os.stat(transcript)
+    except OSError:
+        return []
+    key = (str(transcript), seen.st_size, seen.st_mtime_ns)
+    if key in READ:
+        return READ[key]
     entries = []
     try:
         with open(transcript, encoding="utf-8", errors="replace", newline="") as lines:
@@ -128,6 +154,8 @@ def keep_entries(transcript: Path) -> list[dict]:
                 entries += [entry] * isinstance(entry, dict)
     except OSError:
         return []
+    READ.clear()
+    READ[key] = entries
     return entries
 
 
@@ -189,9 +217,9 @@ def size_line(event: dict) -> str:
                 path = Path(str(raw)) if Path(str(raw)).is_absolute() else ROOT / str(raw)
                 if path.is_file():
                     files.add(path.resolve())
-    if not files:
-        return ""
     total = sum(f.stat().st_size for f in files)
+    if total * 1.25 < SMALLEST:       # "keep the summary to about 25 bytes" beside a list to keep word for word
+        return ""
     return (f"Keep the summary to about {int(total * 1.25)} bytes: the next task is likely to read {len(files)} file(s), "
             f"{total} bytes, named in the last 20 turns, plus a 25 percent margin.")
 
@@ -230,6 +258,27 @@ def keep_words(event: dict) -> None:
         where.unlink(missing_ok=True)                       # never give back an older compaction's words
 
 
+def fitted(text: str) -> str:
+    """The newest of the kept words within PACKED bytes, where cache.startpack carries this hook: it drops an output over
+    its own cap whole, so 8 prompts of 800 bytes came back as a pointer and no word of them."""
+    try:
+        packed = "compact_keep" in (ROOT / ".claude" / "startpack.txt").read_text(encoding="utf-8")
+    except OSError:
+        packed = False
+    if not packed or len(text.encode("utf-8")) <= PACKED:
+        return text
+    kept, used = [], 0
+    for part in reversed(text.split("\n\n---\n\n")):
+        size = len(part.encode("utf-8")) + 7
+        if used + size > PACKED:
+            if not kept:
+                kept.append(part.encode("utf-8")[:PACKED].decode("utf-8", "ignore"))
+            break
+        kept.append(part)
+        used += size
+    return "(older messages are in the file named above)\n\n" + "\n\n---\n\n".join(kept[::-1])
+
+
 def give_back(event: dict) -> str:
     where = saved(str(event.get("session_id") or ""))
     if event.get("source") not in (None, "compact") or not where.is_file():
@@ -237,7 +286,7 @@ def give_back(event: dict) -> str:
     return (f"The conversation before this point was summarized. These are the last messages {OWNER} typed, word "
             f"for word, oldest first (copied from the transcript before the summary was written: "
             f"{where.relative_to(ROOT).as_posix()}). Where the summary differs from them, they are right. "
-            f"Do not redo work the summary says is done.\n\n" + where.read_bytes().decode("utf-8", "replace"))
+            f"Do not redo work the summary says is done.\n\n" + fitted(where.read_bytes().decode("utf-8", "replace")))
 
 
 EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
@@ -380,11 +429,33 @@ def file_note(event: dict, now: str | None = None) -> tuple[Path, str]:
 
 
 def selftest() -> int:
+    import shutil
     import tempfile
     global ROOT
     problems = []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         ROOT = Path(tmp).resolve()
+        made = "gh" + "p_" + "q7Rk2ZtB9wLxC4mN8vYpD1sHf5JgT3aE6uKo"
+        leaky = (("token " + made, made), ("DATABASE_URL=postgres://admin:" + "hunter2x@db/x", "hunter2x"),
+                 ("export PGPASS" + "WORD=s3cretpw9", "s3cretpw9"), ("Authorization: Bear" + "er abcdefghijklmnop1234", "abcdefghijklmnop1234"))
+        if any(s in hide(x) for x, s in leaky) or hide("the token: count() is wrong") != "the token: count() is wrong":
+            problems.append("a secret in the owner's words was kept, or ordinary words were hidden")
+        (ROOT / "tiny.txt").write_text("x" * 20, encoding="utf-8")
+        (ROOT / "r.jsonl").write_text(json.dumps({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "Read", "input": {"file_path": "tiny.txt"}}]}}), encoding="utf-8")
+        if size_line({"transcript_path": str(ROOT / "r.jsonl")}):
+            problems.append("a summary of a few dozen bytes was asked for")
+        long = "\n\n---\n\n".join(f"prompt {n} " + "w" * 800 for n in range(8))
+        if fitted(long) != long:
+            problems.append("the words were cut where no start packet carries them")
+        (ROOT / ".claude").mkdir()
+        (ROOT / ".claude" / "startpack.txt").write_text("compact_keep.py --after\n", encoding="utf-8")
+        short = fitted(long)
+        if len(short.encode()) > 5400 or "prompt 7 " not in short or "prompt 0 " in short:
+            problems.append("behind cache.startpack the newest words did not fit under its cap")
+        shutil.rmtree(ROOT / ".claude")
+        (ROOT / "r.jsonl").unlink()
+        (ROOT / "tiny.txt").unlink()
         if facts() != "":
             problems.append("a folder that is not a git repo must give no facts, not fail")
         subprocess.run(["git", "init", "-q"], cwd=ROOT, capture_output=True)
@@ -490,11 +561,11 @@ def selftest() -> int:
             os.environ["GHM_COMPACT_DIR"] = "notes/c"
             if note_home() != ROOT / "notes" / "c":
                 problems.append("GHM_COMPACT_DIR was not obeyed")
-        (ROOT / "sized.txt").write_text("z" * 1000, encoding="utf-8")
+        (ROOT / "sized.txt").write_text("z" * 4000, encoding="utf-8")
         sized = ROOT / "sized.jsonl"
         sized.write_text(json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [
             {"type": "tool_use", "name": "Read", "input": {"file_path": str(ROOT / "sized.txt")}}]}}), encoding="utf-8")
-        if "about 1250 bytes" not in size_line({"transcript_path": str(sized)}) or size_line({"transcript_path": str(ROOT / "none.jsonl")}):
+        if "about 5000 bytes" not in size_line({"transcript_path": str(sized)}) or size_line({"transcript_path": str(ROOT / "none.jsonl")}):
             problems.append("the size-target line (from compact.budget) is wrong or spoke with no file")
         namey = ROOT / "namey.jsonl"
         namey.write_text("\n".join(json.dumps({"type": "user", "message": {"content": t}}) for t in (

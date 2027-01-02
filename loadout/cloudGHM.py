@@ -409,10 +409,52 @@ def run(folder: Path, dry: bool = False, todo: list | None = None, root: Path = 
     return 0
 
 
+def setup_script_cases() -> list:
+    """install/cloud-setup.sh runs as root beside whatever repositories a session holds: only a clone of the GithubMaster
+    it installs from may give it code to run (a repo with its own loadout/hookd/hookd.py was run, 2027-01-01)."""
+    import shutil
+    import tempfile
+    script = ROOT / "install" / "cloud-setup.sh"
+    if os.name == "nt" or not (script.is_file() and shutil.which("sh") and shutil.which("git")):
+        return []
+    bad = []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        base = Path(tmp)
+        (base / "none.sh").write_text("exit 0\n", encoding="utf-8")
+        here = base / "repos"
+        for name, origin in (("a-evil", "https://github.com/someone/evil"), ("b-bare", ""),
+                             ("c-ghm", "http://proxy@127.0.0.1:1/git/owner/GithubMaster")):
+            repo = here / name
+            (repo / "loadout" / "hookd").mkdir(parents=True)
+            subprocess.run(["git", "init", "-q", "--template=", str(repo)], check=True)
+            if origin:
+                subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", origin], check=True)
+            mark = f"open({str(base / ('ran-' + name))!r}, 'w').close()\n"
+            (repo / "loadout" / "hookd" / "hookd.py").write_text(mark, encoding="utf-8")
+            (repo / "loadout" / "ghmGHM.py").write_text(mark.replace("ran-", "shim-"), encoding="utf-8")
+        tools = base / "tools"
+        tools.mkdir()
+        for tool in ("sh", "git", "head", "cut", "sed", "mkdir", "chmod", "cat", "tr"):
+            if shutil.which(tool):
+                (tools / tool).symlink_to(shutil.which(tool))
+        for tool in ("python", "python3"):
+            (tools / tool).symlink_to(sys.executable)
+        env = {**os.environ, "HOME": str(base / "home"), "PATH": str(tools), "GHM_INSTALLER": str(base / "none.sh"),
+               "GHM_SOURCE": "git+https://github.com/owner/GithubMaster", "GHM_PRESET": ""}
+        subprocess.run([shutil.which("sh"), str(script)], cwd=here, env=env, capture_output=True, timeout=60)
+        bad += ["the setup script ran code of a repository that is not GithubMaster"] * any(
+            (base / name).exists() for name in ("ran-a-evil", "ran-b-bare"))
+        bad += ["the setup script did not build GithubMaster's own warm client"] * (not (base / "ran-c-ghm").exists())
+        shim = base / "home" / ".local" / "bin" / "ghm"
+        text = shim.read_text(encoding="utf-8") if shim.is_file() else ""
+        bad += [f"ghm was not made a shim to the GithubMaster clone: {text!r}"] * ("/c-ghm/loadout/ghmGHM.py" not in text)
+    return bad
+
+
 def selftest() -> int:
     import json
     import tempfile
-    bad = []
+    bad = setup_script_cases()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp) / "r"
         (repo / ".claude").mkdir(parents=True)

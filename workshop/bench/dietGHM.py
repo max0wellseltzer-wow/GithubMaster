@@ -119,6 +119,15 @@ def ledger_name(command: str) -> str:
     return found[-1] if found else (command.split() or ["?"])[0]
 
 
+def placed(text: str, *folders) -> str:
+    """The text with these folders' paths (and where a link in them leads) read as <at>: a longer temp folder is no growth.
+    The home folder too: Deck names its own launcher's, and that line grew with the gate's temp folder (2027-01-01)."""
+    forms = {form for folder in map(Path, folders) if folder.is_absolute() for at in (folder, folder.resolve()) for form in (str(at), at.as_posix())}
+    for form in sorted(forms - {"/"}, key=len, reverse=True):
+        text = text.replace(form, "<at>")
+    return text
+
+
 def day(repo: Path, home: dict | None = None, heard: list | None = None) -> dict:
     """{moment: {hook: [times started, bytes told, processor ms]}} for one DAY in the folder. `heard` is filled with each
     hook's whole answer (moment, hook, exit code, stdout, stderr): lensproofGHM compares two workspaces by it."""
@@ -152,8 +161,7 @@ def day(repo: Path, home: dict | None = None, heard: list | None = None) -> dict
             text = told(event, done.returncode, done.stdout, done.stderr)
             if heard is not None:
                 heard.append((moment, ledger_name(command), done.returncode, done.stdout, done.stderr))
-            for form in {str(repo), repo.as_posix(), str(LOADOUT.parent), LOADOUT.parent.as_posix()}:      # a longer temp folder is no growth
-                text = text.replace(form, "<at>")
+            text = placed(text, repo, LOADOUT.parent, *(value for key, value in (home or {}).items() if key != "PATH"))
             cell = row.setdefault(ledger_name(command), [0, 0, 0])
             sleeper = ASLEEP.match(command)                       # its setting is off: the shell ended the line, no program started
             cell[0], cell[1], cell[2] = cell[0] + (not (sleeper and not env.get(sleeper[1]))), cell[1] + len(text.strip().encode("utf-8")), cell[2] + round((spent() - began) * 1000)
@@ -229,12 +237,22 @@ def put_on(name: str, repo: Path, home: dict, loadout: Path = LOADOUT) -> str:
     return "" if not done.returncode else (said.strip().splitlines() or ["no output"])[-1][:600]      # whole: the path in it is longer on some machines
 
 
+def path_with_graphify(folder: Path) -> str:
+    """PATH, with a silent graphify at its end: where the real one is not installed (GitHub's machines) the graph's hook
+    says so at every start, and that line is the machine's, not the piece's (2027-01-02: 98 bytes called growth)."""
+    folder.mkdir()
+    (folder / "graphify").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
+    (folder / "graphify").chmod(0o755)
+    (folder / "graphify.cmd").write_text("@exit /b 0\n", encoding="utf-8")
+    return os.pathsep.join(filter(None, (os.environ.get("PATH"), str(folder))))
+
+
 def measured(name: str) -> dict:
     """{"day", "standing"} of a preset, stack or piece in a fresh repo, or {"refused": why}."""
     with tempfile.TemporaryDirectory(prefix="diet-", ignore_cleanup_errors=True) as tmp:
         repo, own = folder(Path(tmp)), Path(tmp) / "home"      # a home of its own: this PC's notes and lists are not the pieces' cost
         own.mkdir()
-        home = {"HOME": str(own), "USERPROFILE": str(own), "GHM_DATA": str(own / ".githubmaster")}
+        home = {"HOME": str(own), "USERPROFILE": str(own), "GHM_DATA": str(own / ".githubmaster"), "PATH": path_with_graphify(Path(tmp) / "bin")}
         why = put_on(name, repo, home)
         if why:
             return {"refused": why.replace(str(Path(tmp)), "<at>")}
@@ -257,6 +275,8 @@ def grew(was: dict, now: dict) -> list[str]:
     two hooks made one, or a text that moved from one to the other, pass."""
     out = []
     if "refused" in now or "refused" in was:
+        if re.search(r"needs [\w-]+ installed first", now.get("refused", "")):      # no dot in the name: not one of our pieces
+            return []                # a tool this machine does not have (rtk on GitHub's) says nothing about the piece
         return [f"no longer installs: {now['refused']}"] if "refused" in now and "refused" not in was else []
     for moment, row in now["day"].items():
         old = was["day"].get(moment, {})
@@ -317,11 +337,21 @@ def many(names: list[str]) -> dict:
         return dict(zip(names, map(judged, pool.map(measured, names))))
 
 
+def calmer(was: dict, now: dict, measure=None) -> dict:
+    """{name: its second day} for each name whose first day cost more than the ledger says and whose second did not."""
+    loud = [name for name, row in was.items() if row and grew(row, now[name])]
+    later = (measure or many)(loud) if loud else {}
+    return {name: later[name] for name in loud if not grew(was[name], later[name])}
+
+
 def check(book: dict | None = None, now: dict | None = None, changed: list | None = None) -> list[str]:
     """The faults, each a sentence that names the piece and the growth."""
     book = ledger() if book is None else book
     changed = pieces_changed() if changed is None else changed
+    again = now is None
     now = many([default(), *changed]) if now is None else now
+    if again:                 # growth counts when a second day shows it too: on a busy machine Deck says once which slow part it set aside
+        now.update(calmer({default(): book["default"], **{n: book["pieces"].get(n) for n in changed}}, now))
     top = now[default()]
     bad = [f"{default()} (the default, in every session): {line}" for line in grew(book["default"], top)] if book["default"] else ["no ledger yet"]
     for name in changed:
@@ -406,6 +436,14 @@ def selftest() -> int:
                         (("SessionStart", 0, '{"systemMessage": "for the owner"}', ""), ""), (("PostToolUse", 0, "chatter", ""), ""),
                         (("Stop", 2, "", "go on"), "go on"), (("Stop", 1, "", "crash"), "")):
         bad += [f"told{given} is {told(*given)!r}"] * (told(*given) != want)
+    more = copy()
+    more["day"]["start"]["a"] = [1, 99]
+    got = calmer({"once": plain, "always": plain, "never": plain, "new": None}, {"once": more, "always": more, "never": plain, "new": more},
+                 lambda names: {name: plain if name == "once" else more for name in names})
+    bad += [f"growth of one day alone, and growth that stays, were not told apart: {sorted(got)}"] * (sorted(got) != ["once"])
+    short, long = Path(tempfile.gettempdir()).resolve() / "h", Path(tempfile.gettempdir()).resolve() / ("h" * 60)
+    said = [placed(f"installed in {(home / 'bin').as_posix()}, not on PATH", home) for home in (short, long)]
+    bad += [f"a longer home folder was counted as growth: {said}"] * (said[0] != said[1] or "<at>/bin" not in said[0])
     with tempfile.TemporaryDirectory(prefix="diet-test-", ignore_cleanup_errors=True) as tmp:      # a loud hook is seen at its moment only
         repo = folder(Path(tmp))
         (repo / ".claude" / "hooks").mkdir(parents=True)

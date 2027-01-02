@@ -1,0 +1,7 @@
+# command: assay.py check
+check: 2 laws of the files themselves no longer hold
+  BROKE: r.csv had never lost a line through 4 versions; now 3 earlier line(s) are gone
+  BROKE: r.csv had only ever been appended to through 4 versions; now earlier bytes changed and 3 line(s) are gone
+check: 11 files differ from the mined commit a4949e9e; 3 laws name them; 0 now give a different answer
+A broken law is a question, not a verdict: either the change is a mistake, or the law is retired by it. `assay.py run` re-mines.
+[exit 1]

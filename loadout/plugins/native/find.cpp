@@ -104,19 +104,6 @@ std::vector<std::string> fd_splitlines(const std::string& s) {                  
     return out;
 }
 
-std::vector<std::string> fd_file_lines(const std::string& raw) {   // open(encoding="utf-8", errors="replace") lines
-    std::vector<std::string> out;
-    std::string text = fd_clean(raw), line;
-    for (size_t i = 0; i < text.size(); ++i) {
-        char c = text[i];
-        if (c != '\n' && c != '\r') { line += c; continue; }
-        if (c == '\r' && i + 1 < text.size() && text[i + 1] == '\n') ++i;
-        out.push_back(line + "\n");
-        line.clear();
-    }
-    if (!line.empty()) out.push_back(line);
-    return out;
-}
 
 size_t fd_len(const std::string& s) {                                             // len(str): code points
     size_t n = 0;
@@ -124,10 +111,6 @@ size_t fd_len(const std::string& s) {                                           
     return n;
 }
 
-std::string fd_lower(std::string s) {                                             // str.lower() (ASCII)
-    for (char& c : s) if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
-    return s;
-}
 
 bool fd_is(const Json& j, const char* s) { return j.is_str() && j.str == s; }
 
@@ -512,9 +495,11 @@ GHM_HOOK(read_search) {
     std::string files = out["content"].kind == Json::Str       // a Grep that shows lines: its numFiles is 0 whatever it found
         ? std::to_string(fd_splitlines(out["content"].str).size()) + " lines"
         : (out.has("numFiles") ? fd_str(out["numFiles"]) : std::to_string(listed)) + " files";
+    std::string same = out["content"].kind == Json::Str ? "nothing changed"
+        : "the same files; what is inside them may have changed since";      // a list of names says nothing of their text
     std::string note = "[reads.search: this " + tool.str + " gave exactly this answer (" + files + ") " +
                        std::to_string(ago) + " search" + (ago > 1 ? "es" : "") +
-                       " ago in this context: nothing changed. Use that copy. If it is not in your context, ask again "
+                       " ago in this context: " + same + ". Use that copy. If it is not in your context, ask again "
                        "with another head_limit.]";
     Json changed = out;
     if (out.has("filenames")) {
@@ -524,258 +509,6 @@ GHM_HOOK(read_search) {
     }
     if (out["content"].is_str()) changed.set("content", note);
     return fd_said("PostToolUse", changed);
-}
-
-// ---- find/recall/recall.again ------------------------------------------------------------------------------
-namespace {
-const std::set<std::string>& again_common() {
-    static const std::set<std::string> common = [] {
-        std::set<std::string> s;
-        for (auto& w : kit::words("this that with from have what when where which there their them they then than will "
-                                  "would could should about into your just like make some more also only very want need "
-                                  "please lets file files code"))
-            s.insert(w);
-        return s;
-    }();
-    return common;
-}
-
-std::set<std::string> again_words(const std::string& text) {      // price_tag.words: [a-z][a-z0-9_]{3,} in text.lower()
-    std::set<std::string> out;
-    std::string low = fd_lower(text);
-    auto inside = [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; };
-    for (size_t i = 0; i < low.size();) {
-        if (!inside(low[i])) { ++i; continue; }
-        size_t end = i;
-        while (end < low.size() && inside(low[end])) ++end;
-        size_t start = i;
-        while (start < end && !(low[start] >= 'a' && low[start] <= 'z')) ++start;
-        if (end - start >= 4) {
-            std::string w = low.substr(start, end - start);
-            if (!again_common().count(w)) out.insert(w);
-        }
-        i = end;
-    }
-    return out;
-}
-
-std::string again_first_prompt(const fs::path& path) {            // price_tag.first_prompt
-    bool ok = false;
-    std::string raw = kit::read_file(path, &ok);
-    if (!ok) return "";
-    for (auto& line : fd_file_lines(raw)) {
-        if (line.find("\"user\"") == std::string::npos) continue;
-        Json event;
-        try { event = fd_parse(line); } catch (...) { continue; }
-        if (!event.is_obj()) throw 0;
-        Json content;
-        if (fd_is(event["type"], "user")) {
-            const Json& message = event["message"];
-            if (message.truthy() && !message.is_obj()) throw 0;
-            content = message["content"];
-        }
-        if (content.kind == Json::Arr) {
-            std::vector<std::string> texts;
-            for (auto& part : content.arr) {
-                if (!part.is_obj() || !fd_is(part["type"], "text")) continue;
-                if (!part.has("text")) { texts.push_back(""); continue; }
-                if (!part["text"].is_str()) throw 0;
-                texts.push_back(part["text"].str);
-            }
-            content = Json(kit::join(texts, " "));
-        }
-        if (content.is_str() && !fd_strip(content.str).empty() && !event["isMeta"].truthy() &&
-            fd_strip(content.str, true, false).rfind("<", 0) != 0)
-            return fd_strip(content.str);
-    }
-    return "";
-}
-
-Json again_outcome(const fs::path& path) {
-    Json seen = Json::object();
-    seen.set("prompt", again_first_prompt(path));
-    seen.set("date", "");
-    seen.set("files", Json::array());
-    seen.set("answer", "");
-    bool ok = false;
-    std::string raw = kit::read_file(path, &ok);
-    if (!ok) return seen;
-    std::string date, answer;
-    Json files = Json::array();
-    static const std::set<std::string> edits = {"Edit", "Write", "MultiEdit", "NotebookEdit"};
-    for (auto& line : fd_file_lines(raw)) {
-        if (line.find("\"assistant\"") == std::string::npos && date.empty()) continue;
-        Json event;
-        try { event = fd_parse(line); } catch (...) { continue; }
-        if (!event.is_obj()) throw 0;
-        if (date.empty()) date = kit::cut_chars(fd_or(event["timestamp"]), 10);
-        if (!fd_is(event["type"], "assistant")) continue;
-        const Json& message = event["message"];
-        if (message.truthy() && !message.is_obj()) throw 0;
-        const Json& parts = message["content"];
-        if (parts.kind != Json::Arr) continue;
-        for (auto& part : parts.arr) {
-            if (!part.is_obj()) continue;
-            if (fd_is(part["type"], "text")) {
-                if (part.has("text") && !part["text"].is_str()) throw 0;
-                if (!fd_strip(part["text"].str).empty()) { answer = fd_strip(part["text"].str); continue; }
-            }
-            if (fd_is(part["type"], "tool_use") && part["name"].is_str() && edits.count(part["name"].str)) {
-                const Json& input = part["input"];
-                if (input.truthy() && !input.is_obj()) throw 0;
-                std::string name = input["file_path"].truthy() ? fd_str(input["file_path"]) : fd_or(input["notebook_path"]);
-                bool have = false;
-                for (auto& f : files.arr) if (f.str == name) have = true;
-                if (!name.empty() && !have) files.arr.push_back(name);
-            }
-        }
-    }
-    seen.set("date", date);
-    seen.set("files", files);
-    seen.set("answer", answer);
-    return seen;
-}
-
-struct PyPath {                         // pathlib's view of a path: its parts, its name, its parent
-    bool absolute = false;
-    std::vector<std::string> parts;
-    explicit PyPath(const std::string& s) {
-#ifdef _WIN32
-        const std::string seps = "/\\";
-#else
-        const std::string seps = "/";
-#endif
-        absolute = !s.empty() && seps.find(s[0]) != std::string::npos;
-        std::string part;
-        for (size_t i = 0; i <= s.size(); ++i) {
-            if (i == s.size() || seps.find(s[i]) != std::string::npos) {
-                if (!part.empty() && part != ".") parts.push_back(part);
-                part.clear();
-            } else part += s[i];
-        }
-    }
-    std::string name() const { return parts.empty() ? "" : parts.back(); }
-    std::string stem() const {
-        std::string n = name();
-        size_t i = n.rfind('.');
-        return i != std::string::npos && i > 0 && i < n.size() - 1 ? n.substr(0, i) : n;
-    }
-    std::string parent() const {
-        std::vector<std::string> up(parts.begin(), parts.empty() ? parts.end() : parts.end() - 1);
-#ifdef _WIN32
-        std::string by = "\\";
-#else
-        std::string by = "/";
-#endif
-        std::string out = (absolute ? by : "") + kit::join(up, by);
-        return out.empty() ? "." : out;
-    }
-};
-
-std::vector<Json> again_earlier(const fs::path& folder, const std::string& folder_text, const std::string& skip,
-                                const fs::path& home) {
-    std::string slug;
-    for (char32_t c : fd_u32(folder_text))
-        slug += (c < 0x80 && (std::isalnum(int(c)) || c == '_' || c == '-')) ? char(c) : '-';
-    if (slug.size() > 120) slug = slug.substr(slug.size() - 120);
-    fs::path cache_path = home / (slug + ".json");
-    Json cache;
-    if (!fd_read_json(cache_path, cache) || !cache.is_obj()) cache = Json::object();
-    Json fresh = Json::object();
-    std::error_code e;
-    fs::directory_iterator it(folder, e), end;
-    for (; !e && it != end; it.increment(e)) {
-        std::string name = it->path().filename().string();
-        if (name.size() < 6 || name.compare(name.size() - 6, 6, ".jsonl") != 0) continue;
-        if (PyPath(name).stem() == skip) continue;
-        double mtime;
-        long long size;
-        if (!fd_stat(it->path(), mtime, size)) throw 0;
-        const Json& had = cache[name];
-        bool same = had.kind == Json::Arr && !had.arr.empty() && had.arr[0].kind == Json::Arr && had.arr[0].arr.size() == 2 &&
-                    had.arr[0].arr[0].kind == Json::Num && had.arr[0].arr[1].kind == Json::Num &&
-                    had.arr[0].arr[0].num() == double(size) && had.arr[0].arr[1].num() == mtime;
-        if (same) { fresh.set(name, had); continue; }
-        Json mark = Json::array();
-        mark.arr.push_back(Json(size));
-        mark.arr.push_back(Json(mtime));
-        Json entry = Json::array();
-        entry.arr.push_back(mark);
-        entry.arr.push_back(again_outcome(it->path()));
-        fresh.set(name, entry);
-    }
-    kit::write_file(cache_path, fd_dumps(fresh));
-    std::vector<Json> found;
-    for (auto& [name, entry] : fresh.obj) {
-        if (entry.kind != Json::Arr || entry.arr.size() != 2 || !entry.arr[1].is_obj()) throw 0;
-        Json seen = entry.arr[1];
-        if (!seen.has("prompt") || !seen.has("answer")) throw 0;
-        if (!seen["prompt"].truthy() || !seen["answer"].truthy()) continue;
-        seen.set("session", name.substr(0, name.size() - 6));
-        found.push_back(seen);
-    }
-    return found;
-}
-
-std::string again_told(const std::vector<Json>& hits) {
-    std::vector<std::string> blocks;
-    for (auto& seen : hits) {
-        std::vector<std::string> names;
-        const auto& all = seen["files"].arr;
-        for (size_t i = all.size() > 6 ? all.size() - 6 : 0; i < all.size(); ++i) names.push_back(all[i].str);
-        std::string files = kit::join(names, ", ");
-        if (files.empty()) files = "none";
-        std::string answer = seen["answer"].str;
-        if (fd_len(answer) > 900) answer = fd_strip(kit::cut_chars(answer, 900), false, true) + " \xE2\x80\xA6(cut)";
-        std::string date = seen["date"].truthy() ? fd_str(seen["date"]) : "no date";
-        blocks.push_back("session " + seen["session"].str + " (" + date + "), asked: " +
-                         kit::cut_chars(kit::join(fd_split(seen["prompt"].str), " "), 160) + "\n  files it edited: " +
-                         files + "\n  its last answer: " + answer);
-    }
-    return "[recall.again: an earlier session here was asked much the same. What it left, as it was then:\n" +
-           kit::join(blocks, "\n") +
-           "\nCheck it fits this request and is still true (files may have changed since), then build on it rather "
-           "than redo it; say to the owner that it was asked before.]";
-}
-}  // namespace
-
-GHM_HOOK(again) {          // prints plain text, not JSON, as again.py does
-    PyPath transcript(fd_or(ev["transcript_path"]));
-    std::error_code e;
-    if (!fd_is(ev["hook_event_name"], "UserPromptSubmit") || transcript.name().empty() ||
-        !fs::is_directory(transcript.parent(), e))
-        return Json();
-    // as again.py: ~/.claude/ghm-again when ~/.claude is a folder (private to the owner), else the temp folder
-#ifdef _WIN32
-    const char* user_home = std::getenv("USERPROFILE");
-#else
-    const char* user_home = std::getenv("HOME");     // unset: the account's home, as Python's Path.home() reads it
-    if (!user_home) { const struct passwd* pw = getpwuid(getuid()); user_home = pw ? pw->pw_dir : nullptr; }
-#endif
-    fs::path claude_dir = user_home && *user_home ? fs::path(user_home) / ".claude" : fs::path();
-    fs::path home = (!claude_dir.empty() && fs::is_directory(claude_dir, e) ? claude_dir : kit::temp_dir()) / "ghm-again";
-    fs::path flag = home / "asked" / fd_session(ev);
-    if (fs::exists(flag, e)) return Json();
-    kit::write_file(flag, "");
-    std::set<std::string> mine = again_words(fd_or(ev["prompt"]));
-    struct Row { double score; std::string date; Json seen; };
-    std::vector<Row> scored;
-    for (auto& seen : again_earlier(transcript.parent(), transcript.parent(), transcript.stem(), home)) {
-        if (!seen["prompt"].is_str()) throw 0;
-        std::set<std::string> theirs = again_words(seen["prompt"].str);
-        size_t common = 0;
-        for (auto& w : mine) common += theirs.count(w);
-        if (!theirs.empty() && common >= 4 && double(common) >= 0.7 * double(std::min(mine.size(), theirs.size())))
-            scored.push_back({double(common) / double(std::max(mine.size(), theirs.size())), seen["date"].str, seen});
-    }
-    std::stable_sort(scored.begin(), scored.end(), [](const Row& a, const Row& b) {
-        return a.score != b.score ? a.score > b.score : a.date > b.date;
-    });
-    if (scored.empty()) return Json();
-    std::vector<Json> hits;
-    for (size_t i = 0; i < scored.size() && i < 2; ++i) hits.push_back(scored[i].seen);
-    std::cout << again_told(hits) << "\n";
-    return Json();
 }
 
 // ---- remember/memory/memory.errors -------------------------------------------------------------------------

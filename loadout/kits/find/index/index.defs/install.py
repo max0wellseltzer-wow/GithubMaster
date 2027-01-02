@@ -3,9 +3,10 @@
     python <GithubMaster>/loadout/kits/find/index/index.defs/install.py <repo>
     python install.py --selftest
 
-Needs dupes.graph installed first: the definitions are its index (graphify's graph, then a scan). Copies defs_map.py
-and kits/hookkit.py into <repo>/.claude/hooks/ and wires one UserPromptSubmit hook (`defs_map.py --hook`); refuses,
-before writing, a repo without dupes_guard.py. `python .claude/hooks/defs_map.py --tokens N` prints the map;
+The definitions are dupes.graph's index (graphify's graph where there is one, then a scan). Copies defs_map.py,
+kits/hookkit.py and, where dupes.graph is not installed, its dupes_guard.py as a library (none of its hooks) into
+<repo>/.claude/hooks/, and wires one UserPromptSubmit hook (`defs_map.py --hook`). It needed dupes.graph, and so
+graphify, installed first, and so nothing ever woke it: the scan answers without either. `python .claude/hooks/defs_map.py --tokens N` prints the map;
 `--where NAME` prints "NAME: file" when exactly one live file defines NAME (its docstring says how). Why: a session
 that knows which definitions the rest of the code leans on finds the right file without reading many (card 37; S21,
 aider's repo map: definitions ranked by references, cut to a budget). The hook: a prompt that asks where a name is
@@ -28,6 +29,7 @@ their own, which a count of references without scopes cannot tell apart. Safe to
 """
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -42,18 +44,20 @@ import settings_merge  # noqa: E402,F401  (every installer resolves the one libr
 
 def install(repo: Path) -> Path:
     repo = Path(repo).resolve()
-    if not (repo / ".claude" / "hooks" / "dupes_guard.py").is_file():
-        raise SystemExit("REFUSED: index.defs needs dupes.graph installed first (its index is the definitions). Nothing was written.")
+    if not (repo / ".claude" / "hooks" / "dupes_guard.py").is_file():    # the library alone: dupes.graph's hooks stay off
+        settings_merge.place(G / "guards" / "dupes" / "dupes.graph", repo, "dupes_guard.py")
     return settings_merge.kit(HERE, repo, "defs_map.py", {"UserPromptSubmit": ""}, "--hook")
 
 
 def selftest() -> int:
     bad, repo = [], Path(tempfile.mkdtemp())
-    try:
-        install(repo)
-        bad.append("a repo without dupes.graph was accepted")
-    except SystemExit:
-        bad += ["a refused install wrote something"] * any(repo.iterdir())
+    alone = Path(tempfile.mkdtemp())
+    install(alone)
+    (alone / "only_here.py").write_text("def only_here():\n    pass\n", encoding="utf-8")
+    ran = subprocess.run([sys.executable, "-S", "-B", str(alone / ".claude" / "hooks" / "defs_map.py"), "--hook"], cwd=alone, capture_output=True,
+                         text=True, encoding="utf-8", input=json.dumps({"prompt": "where is only_here defined", "cwd": str(alone)}),
+                         env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
+    bad += [f"installed with no dupes.graph, the hook said {ran.stdout!r} {ran.stderr[-200:]!r}"] * ("only_here.py" not in ran.stdout)
     entries = defs_map.ranked(G.parent)
     names = [name for _, name, _ in entries]
     # Every installer calls settings_merge's merge() or kit() (kit() calls merge()). Which of the two has more
@@ -110,6 +114,9 @@ def selftest() -> int:
                            ("which file defines `only_once`", "defs.where: only_once is defined in only_once.py"),
                            ("Which file defines the function `only_once`?", "defs.where: only_once is defined in only_once.py"),
                            ("where is the constant LIMIT_ONE", "defs.where: LIMIT_ONE is defined in const.py"),
+                           ("where does only_once live?", "defs.where: only_once is defined in only_once.py"),
+                           ("find the definition of `only_once`", "defs.where: only_once is defined in only_once.py"),
+                           ("where does this live", ""), ("where does twice live", ""),
                            ("where is twice defined", ""), ("fix the bug in twice", ""), ("", "")):
         ran = subprocess.run([sys.executable, "-S", "-B", str(fix_tool), "--hook"], cwd=fix, capture_output=True,
                              text=True, encoding="utf-8", input=json.dumps({"prompt": prompt, "cwd": str(fix)}))
@@ -139,6 +146,10 @@ def selftest() -> int:
     bad += ["--order did not put the read-log def first"] * (not defs_map.order_file(rk, rk / "mod.py")[0].endswith("def public_three():"))
     bad += ["--order did not cut at the budget"] * (len(defs_map.order_file(rk, rk / "mod.py", 5)) >= 3)
     bad += ["--order on a syntax error was not one line"] * (len(defs_map.order_file(rk, rk / "broken.py")) != 1)
+    (rk / ".claude" / "defs_reads.json").unlink()                 # what recall.ledger saw the session read counts too
+    (rk / ".claude" / "ledger").mkdir()
+    (rk / ".claude" / "ledger" / "s.tsv").write_text(f"#forgot\n{rk / 'notes.py'}\tread whole\n", encoding="utf-8")
+    bad += ["--order did not read recall.ledger's list"] * (not defs_map.order_file(rk, rk / "mod.py")[0].endswith("def public_three():"))
     for item in bad:
         print("  " + item)
     print("INDEX DEFS FAILED" if bad else f"INDEX DEFS OK ({len(entries)} definitions of this repo ranked; budgets kept; module, alias and import references counted, json.loads and plain words not)")

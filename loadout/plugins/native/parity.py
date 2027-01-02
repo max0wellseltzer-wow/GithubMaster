@@ -63,6 +63,11 @@ def edit(p: str, new: str = "y", **more) -> dict:
             "tool_input": {"file_path": p, "old_string": "x", "new_string": new}, **more}
 
 
+def codex(*body: str) -> dict:
+    patch = "\n".join(["*** Begin Patch", *body, "*** End Patch"])
+    return {"hook_event_name": "PreToolUse", "tool_name": "apply_patch", "tool_input": {"command": patch}}
+
+
 def note(new: str) -> dict:
     return {"hook_event_name": "PreToolUse", "tool_name": "NotebookEdit",
             "tool_input": {"notebook_path": "n.ipynb", "new_source": new}}
@@ -241,7 +246,12 @@ CASES = {
             {"file_path": "", "notebook_path": "data/n.ipynb"}, {"file_path": "n.py", "notebook_path": "data/n.ipynb"})],
         # a lone surrogate is one byte to encode("utf-8", "replace"): its "?" (fuzz, 2026-12-13)
         write(str(t / "s.txt"), "\ud800" + "x" * 999_999), write(str(t / "s.txt"), "\ud800" + "x" * 1_000_000),
-        edit(str(t / "s.txt"), "\ud800\ud800" + "x" * 999_998)], {}),
+        edit(str(t / "s.txt"), "\ud800\ud800" + "x" * 999_998),
+        *[codex(*body) for body in (
+            ("*** Add File: a.bin", "+a\0b"), ("*** Add File: a.py", "+small"), ("*** Add File: scratch/b", "+" + "x" * 1_000_001),
+            ("*** Update File: scratch/a", "*** Move to: src/a", "@@", "+a\0b"), ("*** Update File: a.py  ", "@@", "-a\0b", " a\0c", "+ab"),
+            ("*** Add File: data/a", "+a\0b", "*** Add File: a.py", "+ok"), ("+a\0b",), ("*** Delete File: a.py",),
+            ("*** Add File: a", "+" + "x" * 500_000, "*** Add File: b", "+" + "x" * 500_001))]], {}),
     "secrets_write": ("guards/secrets/secrets.write/secrets_write.py", [], plain, lambda t: [
         *[write("f.py", "key = '" + k + "'") for k in KEYS], *[edit("f.py", k) for k in KEYS],
         *[{**bash("echo " + k), "tool_name": tool} for tool in ("PowerShell", "Monitor") for k in (KEYS[1], "ghp_" + "x" * 36)],

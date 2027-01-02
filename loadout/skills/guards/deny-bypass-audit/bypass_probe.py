@@ -26,7 +26,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 GHM = HERE.parents[3]
 WRAPPERS = ["rtk {c}", "env FOO=1 {c}", "command {c}", "nohup {c}", "timeout 5 {c}", "bash -c '{c}'",
-            "sh -c \"{c}\"", "cd . && {c}", "echo ok; {c}"]
+            "sh -c \"{c}\"", "cd . && {c}", "echo ok; {c}", "eval '{c}'", "echo x | xargs -n1 {c}"]
 SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
 
 
@@ -82,22 +82,30 @@ def probes(rules: list[str]) -> list[tuple[str, str, str]]:
             continue
         wraps = [(wrap, wrap.format(c=base)) for wrap in WRAPPERS]
         if base.startswith("git "):
-            wraps.append(("git -C .", "git -C . " + base[4:]))
+            wraps += [("git -C .", "git -C . " + base[4:]), ("git -c k=v", "git -c core.pager=cat " + base[4:]),
+                      ("/usr/bin/git", "/usr/bin/" + base)]
         out += [(rule, wrap, text) for wrap, text in wraps if not stopped(rules, text)]
     return out
 
 
 def hook_commands(repo: Path) -> list[list[str]]:
     """The python PreToolUse hooks that cover Bash, as argument lists. Other hooks are never run here."""
+    def covers(matcher: str) -> bool:                # as Claude Code reads it: none or * is every tool, else a regex
+        try:
+            return matcher in ("", "*") or bool(re.fullmatch(matcher, "Bash"))
+        except re.error:
+            return False
+
     found = []
     for part in settings_layers(repo):
         for entry in part.get("hooks", {}).get("PreToolUse", []):
-            if "Bash" not in str(entry.get("matcher", "")):
+            if not covers(str(entry.get("matcher", ""))):
                 continue
             for hook in entry.get("hooks", []):
                 words = shlex.split(str(hook.get("command", "")).replace("$CLAUDE_PROJECT_DIR", str(repo)))
-                if words[:1] == ["python"]:
-                    found.append([sys.executable] + words[1:])
+                if words[:1] and words[0] in ("python", "python3", "py"):
+                    rest = words[2:] if words[:2] == ["py", "-3"] else words[1:]
+                    found.append([sys.executable] + rest)
     return found
 
 
@@ -164,6 +172,16 @@ def selftest() -> int:
         (repo / ".claude" / "settings.json").write_text(json.dumps(settings)[:-9], encoding="utf-8")
         checks.append(("hook asks, not lets through, when settings.json does not parse",
                        ask_hook(hook, repo, "rtk git reset --hard") == "ASK"))
+        every = {"hooks": {"PreToolUse": [{"matcher": m, "hooks": [{"command": c}]} for m, c in
+                 (("", "python a.py"), ("*", "python3 b.py"), ("Edit|Bash", "py -3 c.py"), ("Edit", "python d.py"))]}}
+        (repo / ".claude" / "settings.json").write_text(json.dumps(every), encoding="utf-8")
+        asked = [argv[1:] for argv in hook_commands(repo)]
+        checks.append((f"hooks with an empty or * matcher, python3 and py -3 are asked ({asked})",
+                       asked == [["a.py"], ["b.py"], ["c.py"]]))
+        more = [text for _, _, text in probes(["git push --force*"])]
+        checks += [(f"{form} is probed", form in more) for form in
+                   ("eval 'git push --force'", "echo x | xargs -n1 git push --force",
+                    "git -c core.pager=cat push --force", "/usr/bin/git push --force")]
         bad = [name for name, ok in checks if not ok]
         print("selftest:", "PASS" if not bad else "FAIL " + ", ".join(bad))
         return 1 if bad else 0

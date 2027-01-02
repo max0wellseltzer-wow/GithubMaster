@@ -1,0 +1,3 @@
+# command: assay.py check --brief
+ASSAY 7 laws mined at a4949e9e ({today}); 10 files changed since; 0 laws name them; none broken
+[exit 0]

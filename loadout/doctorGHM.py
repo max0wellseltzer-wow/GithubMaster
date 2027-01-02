@@ -100,6 +100,7 @@ BY_HAND = {"fractal_rules.py",      # copied to be run by a person (`fractal_rul
            # commands, by no hook: each installer's docstring names the command (stacks meters, memory-lab, toolbox)
            "budget_count.py", "cache_lint.py", "changelog.py", "defs_map.py",
            "digests.py", "recall_probe.py", "skill_cap.py", "trigram_index.py",
+           "entropy_zlib.py", "fenced_fetch.py",     # entropy.zlib, fetch.fenced: run on demand; "not run" right after install
            "sleep_cards.py",     # sleep.cards: prints when asked, no night job since 2026-12-23
            "triage.py", "blindspot.py", "helpcost.py", "ledger_run.py",     # lift.triage, recall.blindspot, route.helpcost, ledger.run
            "guide_whyline.py",     # guide.whyline: a tool run on demand
@@ -134,7 +135,7 @@ REMIND = 24 * 3600            # seconds: a fault still there this long after it 
 MEND = {"missing": (True, "ghm apply {ws}"), "broken": (True, "ghm apply {ws}"), "no limit": (True, "ghm apply {ws}"),
         "not run": (True, "ghm apply {ws}"), "disarmed": (True, "ghm apply {ws}"),
         "stand-in": (False, "delete the file, or take out the setting, that the line names"),
-        "differs": (False, "keep the workspace's edit (a line in .claude/hooks/kept-local.txt) or take GithubMaster's copy: ghm apply {ws}"),
+        "differs": (False, "keep the workspace's edit (a line in .claude/hooks/kept-local.txt) or take GithubMaster's copy: delete it, then ghm apply {ws}"),
         "settings": (False, "edit .claude/settings.json by hand: the line says which key"),
         "twice": (False, "take the hook out of the second settings file the line names"),
         "behind": (False, "ghm upstream {ws} --write"),
@@ -288,8 +289,17 @@ def dead_hooks(entries: list, files: list[Path]) -> list[str]:
     error read ALIVE): the program a command starts is not on PATH (readyGHM's programs are the tool fault's), or a wired file does not parse."""
     out = []
     for hook in entries:
-        words = shlex.split(hook["command"], posix=True) if isinstance(hook, dict) and isinstance(hook.get("command"), str) else []
-        words = [w for w in words if not re.fullmatch(r"[A-Za-z_]\w*=.*", w)][:1]
+        try:
+            words = shlex.split(hook["command"], comments=True) if isinstance(hook, dict) and isinstance(hook.get("command"), str) else []
+        except ValueError:                  # one bad line must not end the examination of everything else
+            out.append(f"broken      a hook's command has an unclosed quote: ...{hook['command'][-60:]}")
+            continue
+        words = [w for w in words if not re.fullmatch(r"[A-Za-z_]\w*=.*", w)]
+        script = next((w for w in words[1:] if w in ("-c", "-m", "-p") or not w.startswith("-")), "")
+        if os.name != "nt" and words[:1] and words[0] in ("sh", "bash", "zsh", "node") and script.startswith("/") \
+                and re.search(r"\.(sh|bash|js|mjs|cjs)$", script) and not re.search(r"[$*?]", script) and not os.path.exists(script):
+            out.append(f"broken      a hook runs {script}, which is not there")
+        words = words[:1]
         if words and re.fullmatch(r"[A-Za-z][\w.+-]*", words[0]) and words[0] not in ready.PROGRAMS and not shutil.which(words[0]) \
                 and words[0] not in ("cd", "echo", "exit", "true", "false", "test", "sh", "bash", "cmd", "powershell", "pwsh", "env"):
             out.append(f"broken      a hook starts {words[0]}, which is not a program on this PC: it fails at every call")
@@ -698,9 +708,13 @@ def git_guards_off(repo: Path) -> list[str]:
         source = SHIPPED.get(file.name)
         if source and file.read_bytes().replace(b"\r\n", b"\n") != source.read_bytes().replace(b"\r\n", b"\n"):
             out.append(f"differs     {file.name} in the git folder's ghm-githooks is not the copy GithubMaster holds ({source.relative_to(G).as_posix()})")
-        if file.name.endswith("_githook.py"):
-            runs = [hook for hook, said in lines.items() if any(f"/{file.name}" in line for line in said)]
-            first = [hook for hook in runs if f"/{file.name}" in lines[hook][0] or lines[hook][0].startswith("PY=") and f"/{file.name}" in lines[hook][1]]
+        # hookchain.py notes the scripts that share a hook: git runs one of them, and that one runs the rest
+        mates = {page.stem: names for page in kept.glob("*.list") if file.name in (names := page.read_text(encoding="utf-8", errors="replace").split())}
+        if file.name.endswith("_githook.py") or mates:
+            names = {hook: [file.name, *mates.get(hook.name.partition(".")[0], [])] for hook in lines}
+            named = lambda hook, line: any(f"/{name}" in line for name in names[hook])  # noqa: E731
+            runs = [hook for hook, said in lines.items() if any(named(hook, line) for line in said)]
+            first = [hook for hook in runs if named(hook, lines[hook][0]) or lines[hook][0].startswith("PY=") and named(hook, lines[hook][1])]
             # a hook the owner wrote may do other things first: only one that ends before the guard is a fault
             first += [hook for hook in runs if hook not in first and not re.match(r"exit\b", lines[hook][0])]
             if not first or os.name != "nt" and not any(os.access(hook, os.X_OK) for hook in first):
@@ -803,7 +817,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     parsed = through_board(repo, parsed)       # a switchboard's slots are hooks too; the shape above is the file's own
     # GithubMaster itself, or a git worktree of it, also gets its own checkup (checkupGHM.CHECKS). The checkup run
     # is the examined checkout's own, because a checkup examines the files beside it.
-    itself = repo == G.parent or all((repo / name).is_file() for name in ("workshop/bench/checkupGHM.py", "loadout/doctorGHM.py"))
+    itself = in_own_checkout(repo)
     key = checkup_key(repo) if itself and starting else ""
     said = checkup_said(repo, key) if key else None
     if itself and said is None:
@@ -850,7 +864,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         out += [f"missing     {path.name} ({piece}, {source})" for path in sorted((G / piece).glob("*.py"))
                 if path.name != "install.py" and path.name not in STAYS and not path.name.startswith("test_")       # a piece's own test is copied nowhere
                 and not (repo / ELSEWHERE.get(path.name, ".claude/hooks") / path.name).is_file()
-                and not (path.name.endswith("_githook.py") and ((shared(repo) or repo) / "ghm-githooks" / path.name).is_file())]
+                and not ((shared(repo) or repo) / "ghm-githooks" / path.name).is_file()]
     entries = [hook for groups in parsed.get("hooks", {}).values() if isinstance(groups, list) for group in groups
                if isinstance(group, dict) and isinstance(group.get("hooks"), list) for hook in group["hooks"]]
     out += [f"broken      a hook in the settings is not a command: {str(hook)[:60]}" for hook in entries
@@ -1062,6 +1076,32 @@ def no_hook(repo: Path) -> list[str]:
                     f"Take that line out of {row['source']}")
             out += [line] if line not in out else []
     return out
+
+
+def in_own_checkout(repo: Path) -> bool:
+    """GithubMaster itself, a worktree of it, or a clone of it by its origin. Its file names are not enough: the checkup
+    is the examined checkout's own code, and any repository that had the two files got it run (2027-01-01)."""
+    if repo == G.parent:
+        return True
+    folder = shared(repo)
+    if not folder or not all((repo / name).is_file() for name in ("workshop/bench/checkupGHM.py", "loadout/doctorGHM.py")):
+        return False
+    if folder == shared(G.parent):
+        return True
+    config = file_text(folder / "config")
+    return bool(re.search(r"(?im)^\s*url\s*=\s*\S*[/:]max0wellseltzer-wow/githubmaster(\.git)?/?\s*$", config))
+
+
+def stranger_cases(repo: Path) -> bool:
+    for name in ("workshop/bench/checkupGHM.py", "loadout/doctorGHM.py"):
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text("", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", "--template=", str(repo)], check=True)
+    add = lambda url: subprocess.run(["git", "-C", str(repo), "config", "remote.origin.url", url], check=True)  # noqa: E731
+    add("https://github.com/someone/GithubMaster")
+    stranger = in_own_checkout(repo)
+    add("http://proxy@127.0.0.1:1/git/max0wellseltzer-wow/GithubMaster")
+    return not stranger and in_own_checkout(repo) and in_own_checkout(G.parent)
 
 
 def hook_keys(settings: dict, skip: set = frozenset()) -> set:
@@ -1545,7 +1585,8 @@ def refresh(repo: Path) -> list[str]:
         if not source or path.name in kept or path.read_bytes().replace(b"\r\n", b"\n") == source.read_bytes().replace(b"\r\n", b"\n"):
             continue                           # the same, or kept different on purpose (KEPT)
         tracked = subprocess.run(["git", "ls-files", "--error-unmatch", path.name], cwd=hooks, capture_output=True)
-        if tracked.returncode != 0:
+        noted = apply.ledger(hooks.parent.parent).get(path.name)
+        if tracked.returncode != 0 and (noted in (None, apply.fingerprint(path.read_bytes())) or not apply.works(path.name, path.read_bytes())):
             whole = path.with_name(path.name + ".tmp")     # never half a guard: one cut short lets everything through
             shutil.copyfile(source, whole)
             os.replace(whole, path)
@@ -2067,7 +2108,17 @@ def selftest_all() -> int:
                    len(dead_hooks(cmd("pythonn -B x.py") + cmd("FOO=1 pythonn x"), [])) == 1),
                   ("a path, a variable, a shell word, python or a readyGHM program is not judged",
                    dead_hooks(cmd("/opt/x.sh a") + cmd('"$CLAUDE_PROJECT_DIR/x.sh"') + cmd("echo hi") + cmd("python x.py") + cmd("rtk hook"), []) == []),
-                  ("a hook file that does not parse is broken", len(dead_hooks([], [Path(tmp) / "bad.py"])) == 1)]
+                  ("a hook file that does not parse is broken", len(dead_hooks([], [Path(tmp) / "bad.py"])) == 1),
+                  ("a repository that only has GithubMaster's file names is not run as GithubMaster's checkup",
+                   stranger_cases(Path(tmp) / "stranger")),
+                  ("a hook line with an unclosed quote is a fault, not the end of the examination",
+                   [f.split()[0] for f in dead_hooks(cmd('python -c "pass') + cmd("pythonn x"), [])] == ["broken", "broken"]),
+                  ("an apostrophe in a shell comment is not an unclosed quote", dead_hooks(cmd("echo hi  # it's fine"), []) == []),
+                  ("a shell or node script given by a whole path that is not there is broken",
+                   len(dead_hooks(cmd("bash /no/such/guard.sh") + cmd("node -r x /n.js") + cmd("sh -e /no/such/b.sh || true"), [])) == 2 or os.name == "nt"),
+                  ("a relative, variable or present script, and -c text, are not judged",
+                   dead_hooks(cmd("bash hooks/a.sh") + cmd("bash $HOME/a.sh") + cmd("bash ~/a.sh") + cmd('bash -c "/no/such.sh"')
+                              + cmd(f"sh {(Path(tmp) / 'bad.py').as_posix()}"), []) == [])]
         (plain / ".claude" / "preset.txt").write_text("no-such-preset\n[]\n", encoding="utf-8")
         cases += [("a preset.txt that names no preset file is a fault", any(f.startswith("preset") for f in preset_fault(plain)))]
         (plain / ".claude" / "preset.txt").write_text("lean-long\n[]\n", encoding="utf-8")

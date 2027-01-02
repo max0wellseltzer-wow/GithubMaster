@@ -50,6 +50,9 @@ SYSTEM = ("You decide whether a task is already done, from lines found in a repo
           "session notes and to-do list. Merged PRs and commits on the base count as landed; open PRs, closed-unmerged "
           "PRs and to-do lines do not. Answer with exactly one line: DONE, PARTLY or NEW, a colon, then why in under "
           "25 words naming the commit or PR. When unsure between two, pick the less finished one.")
+# The verdict is the word a line opens with, then a colon, dash or stop, or nothing. Anywhere else it is prose:
+# "This is not DONE yet" once read as DONE. An answer read wrong skips real work; UNJUDGED only asks to look.
+VERDICT = re.compile(r"(?m)^\W*(?:(?i:verdict|answer)\W+)?(DONE|PARTLY|NEW)\b[*_`]*[ \t]*(?:[:.,;\u2013\u2014-]+[ \t]*(.*)|$)")
 
 
 def words(text: str) -> list[str]:
@@ -167,10 +170,10 @@ def verdict(task: str, found: dict, unread: tuple = ()) -> tuple[str, str]:
         return "NEW", f"nothing {where}, cards or UNDONE.md holds half the task's words" + f" (not read: {skipped})" * bool(skipped)
     shown = "\n".join(f"{place} {line}" for place, lines in found.items() for line in lines or [])[:CAP]
     answer = ask(f"TASK: {task}\n\nFOUND:\n{shown}", system=SYSTEM) or ""
-    m = re.search(r"\b(DONE|PARTLY|NEW)\b\s*[:\-]?\s*(.*)", answer)
+    m = VERDICT.search(answer)
     if not m:
         return "UNJUDGED", "matches found (above); no model answer to judge them"
-    return m.group(1), (m.group(2).strip() or "the model gave no reason")[:240]
+    return m.group(1), ((m.group(2) or "").strip() or "the model gave no reason")[:240]
 
 
 def preflight(task: str, repo: Path = Path("."), files: list[str] | None = None, base: str = "master",
@@ -227,6 +230,15 @@ def selftest() -> int:
         os.environ["GHM_ASK_STUB"] = "hmm"
         word, _ = preflight("exporter CSV headers", repo, base=branch, prs=False, fetch=False)
         bad += ["an answer with no verdict was not UNJUDGED"] * (word != "UNJUDGED")
+        # the verdict is the word a line opens with: "This is not DONE yet" read as DONE, and the work was skipped
+        for said, right in (("This is not DONE yet, so NEW: nothing landed", "UNJUDGED"),
+                            ("DONE is more than these lines show; PARTLY: one PR open", "UNJUDGED"),
+                            ("I cannot say it is DONE.", "UNJUDGED"), ("**DONE**: commit abc", "DONE"),
+                            ("Verdict: PARTLY - only the parser", "PARTLY"), ("NEW", "NEW"),
+                            ("The lines show a commit.\nDONE: commit abc", "DONE")):
+            os.environ["GHM_ASK_STUB"] = said
+            got = verdict("t", {"BASE": ["x"]})
+            bad += [f"{said!r} was read as {got[0]}, not {right}"] * (got[0] != right)
         # a fetch that fails is said, and NEW names only what was read (2026-12-26: NEW "on the base, in PRs" after
         # a failed fetch and a skipped PR read). This repo has no origin yet, so its fetch fails on every machine.
         os.environ["GHM_ASK_STUB"] = "should not be asked"

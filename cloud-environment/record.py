@@ -81,13 +81,36 @@ def render_tasks(d: dict) -> dict[str, str]:
     return {"tasks.md": "\n".join(rows) + "\n", "tasks.json": json.dumps(full, indent=1, sort_keys=True) + "\n"}
 
 
+# A value set to a name that says it is a secret, written out (not $OTHER, not a path to a file that holds it).
+NAMED = re.compile(r"(?i)\b([A-Za-z0-9_]*(?:TOKEN|SECRET|PASSWORD|API_?KEY)[A-Za-z0-9_]*=)(\\?[\"']?)(?![$/\[])[^\s\"'\\$;]{8,}")
+
+
+def redact(text: str) -> str:
+    """The record keeps no secret (the folder's rule): the key shapes secrets.write refuses, and named values."""
+    sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "loadout" / "guards" / "secrets" / "secrets.write")]
+    try:
+        from secrets_write import KINDS
+    finally:
+        del sys.path[0]
+    text = re.sub(r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----.*?(?:-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|\Z)",
+                  "[redacted]", text, flags=re.S)
+    for name, pattern in KINDS:
+        if name != "private key":
+            text = re.sub(pattern, "[redacted]@" if name == "password in a URL" else "[redacted]", text)
+    return NAMED.sub(r"\1\2[redacted]", text)
+
+
 def newest(folder: Path) -> Path | None:
     vs = sorted((folder / "versions").glob("v[0-9][0-9][0-9]_*"))
     return vs[-1] if vs else None
 
 
 def record(kind: str, folder: Path, data: dict, who: str, why: str, today: str) -> str:
-    files = (render_env if kind == "env" else render_tasks)(data)
+    rendered = (render_env if kind == "env" else render_tasks)(data)
+    files = {name: redact(text) for name, text in rendered.items()}
+    hidden = [name for name in files if files[name] != rendered[name]]
+    who, why = redact(who), redact(why)
+    note = f"; a secret was redacted in {', '.join(hidden)}: move it to the environment's own secrets" if hidden else ""
     last = newest(folder)
     changed = []
     for name, text in files.items():
@@ -97,7 +120,7 @@ def record(kind: str, folder: Path, data: dict, who: str, why: str, today: str) 
             print("".join(difflib.unified_diff(old.splitlines(True), text.splitlines(True),
                                                f"{last.name if last else 'none'}/{name}", f"new/{name}")))
     if not changed:
-        return f"no change since {last.name}: nothing written"
+        return f"no change since {last.name}: nothing written{note}"
     num = int(re.match(r"v(\d+)", last.name).group(1)) + 1 if last else 1
     new = folder / "versions" / f"v{num:03d}_{today}"
     # Written in a hidden folder first, renamed last: a crash leaves no half version for the next run to compare to.
@@ -114,7 +137,7 @@ def record(kind: str, folder: Path, data: dict, who: str, why: str, today: str) 
     with log.open("a", encoding="utf-8") as f:
         f.write(f"| v{num:03d} | {today} | {', '.join(changed)} | {cell(who)} | {cell(why)} |\n")
     part.rename(new)
-    return f"wrote {new} ({', '.join(changed)} changed)"
+    return f"wrote {new} ({', '.join(changed)} changed){note}"
 
 
 def selftest() -> int:
@@ -153,6 +176,13 @@ def selftest() -> int:
         ok = ok and "v004" in t6 and "Weekly" in kept and "Fresh" in kept and "Re-check PR" not in kept
         ok = ok and "no change" in t2 and "v002" in t3 and "v003" in t4 and "no change" in t5 and "a/b" in next(l for l in glog if l.startswith("| v001")) \
             and not list((g / "versions").glob(".part_*"))
+        made_up = "ghp_" + "Q7rT2mXc9VbN4kLp8sWd" + "3HjF6gZa1YeU0iOq"
+        secret = {**env, "setup_script": f"export GH_TOKEN={made_up}\nexport API_KEY='{made_up[4:]}'\nexport TOKEN=$OTHER\necho hi"}
+        s = Path(tmp) / "S"
+        told = record("env", s, secret, "me", f"rotated {made_up}", "2026-01-01")
+        stored = "".join(p.read_text(encoding="utf-8") for p in s.rglob("*") if p.is_file())
+        ok = ok and made_up[4:] not in stored and "export GH_TOKEN=[redacted]" in stored and "export TOKEN=$OTHER" in stored \
+            and "echo hi" in stored and "redacted" in told and "no change" in record("env", s, secret, "me", "w", "2026-01-02")
     print("selftest", "ok" if ok else "FAILED")
     return 0 if ok else 1
 

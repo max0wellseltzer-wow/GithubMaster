@@ -148,7 +148,10 @@ def open_items(lines: list[dict]) -> list[str]:
 def same(a: str, b: str) -> bool:
     """One item said twice: most of the shorter one's words are in the other."""
     x, y = (set(re.findall(r"[a-z0-9_./#-]{3,}", t.lower())) for t in (a, b))
-    return bool(x and y) and len(x & y) >= 0.7 * min(len(x), len(y)) and min(len(x), len(y)) * 3 >= max(len(x), len(y))
+    if not x or not y or min(len(x), len(y)) * 3 < max(len(x), len(y)):
+        return False
+    # each has a word of its own ("staging", "production"): two items unless almost everything else is shared
+    return len(x & y) >= (0.8 if x - y and y - x else 0.7) * min(len(x), len(y))
 
 
 def book(folder: Path) -> list[dict]:
@@ -426,6 +429,8 @@ def selftest() -> int:
     import tempfile
     global ROOT
     problems = []
+    if same("rotate the staging key", "rotate the production key") or same("test it on Windows now", "test it on macOS now"):
+        problems.append("two different open items were merged into one")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         ROOT = Path(tmp).resolve()
         quiet = io.StringIO()

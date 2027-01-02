@@ -5,6 +5,8 @@
     python -S -B dupe.py --links [repo] [--root index.md]   unreachable notes and dead links (see below)
     python -S -B dupe.py --selftest       proves it on a temp folder; exit 0 means it works
 
+A pair whose bodies each hold a number the other lacks is marked "numbers differ": not a copy, or one is out of date.
+
 Card 209 (recall.dupe), bred from memory.recipes (the same instructions written again by hand) x recall.seen (what
 was read already): shingles catch a near copy that a plain diff misses. Words are lower-case runs of letters and
 digits; a note's shingles are its 5-word runs; two notes pair when shared shingles over all shingles is 0.6 or more.
@@ -23,12 +25,14 @@ from __future__ import annotations
 
 import math
 import re
+import subprocess
 import sys
 import tempfile
 import zlib
 from collections import Counter
 from pathlib import Path
 
+HEAD = re.compile(r"\A\ufeff?---\r?\n.*?\n---\r?\n", re.S)
 LOADED = {"CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"}      # read at start by themselves: no link leads there
 SIZE, SAME = 5, 0.6
 NEAR, NCD, WINDOW = 0.2, 0.35, 30000   # a renamed twin: shingles 0.2+ and compression distance 0.35 or less
@@ -52,6 +56,14 @@ def dupe_files(root: Path) -> list[Path]:
 def dupe_words(text: str) -> set[tuple[str, ...]]:
     words = re.findall(r"[a-z0-9]+", text.lower())
     return {tuple(words[i:i + SIZE]) for i in range(len(words) - SIZE + 1)}
+
+
+def numbers_apart(a: str, b: str) -> tuple[list[str], list[str]] | None:
+    """The numbers each note's body holds and the other lacks, when both have one: then they are not copies of one fact
+    (pull request 12 and 13 paired at 0.64), or one is out of date. None otherwise. The head is left out: its dates
+    always differ. Graphiti refuses to merge two names whose numbers conflict (graphiti_core dedup_helpers, Apache-2.0)."""
+    x, y = (set(re.findall(r"\d+(?:\.\d+)*", HEAD.sub("", text))) for text in (a, b))
+    return (sorted(x - y), sorted(y - x)) if x - y and y - x else None
 
 
 def could_pair(sets: list[set]) -> list[set[int]]:
@@ -116,6 +128,16 @@ def selftest() -> int:
     bad += ["a copy with one word renamed was not paired, or a same-style note was"] * (
         [(p[1], p[2]) for p in dupe_pairs(root2)] != [("cache.md", "store.md")])
     bad += ["an empty folder paired something"] * bool(dupe_pairs(Path(tempfile.mkdtemp())))
+    notes = {"p12.md": f"---\ndate: 2026-01-01\n---\n{body} of pull request 12\n",
+             "p13.md": f"---\ndate: 2026-02-02\n---\n{body} of pull request 13\n"}
+    bad += ["two notes with different numbers were not told apart"] * (numbers_apart(*notes.values()) != (["12"], ["13"]))
+    bad += ["numbers in the head, or on one side only, told notes apart"] * bool(
+        numbers_apart(notes["p12.md"], notes["p12.md"].replace("2026-01-01", "2026-03-03")) or numbers_apart(body, body + " 7"))
+    root5 = Path(tempfile.mkdtemp())
+    for name, text in notes.items():
+        (root5 / name).write_text(text, encoding="utf-8")
+    said = subprocess.run([sys.executable, "-S", "-B", __file__, str(root5)], capture_output=True, text=True).stdout
+    bad += [f"the pair was printed as a plain copy: {said!r}"] * ("numbers differ: 12 | 13" not in said)
     root3 = Path(tempfile.mkdtemp())
     (root3 / "a.md").write_text("# a\nbudget: 500\n", encoding="utf-8")
     (root3 / "b.md").write_text("- Budget = 800\nbudget: 500\n", encoding="utf-8")
@@ -227,7 +249,9 @@ def main(argv: list[str]) -> int:
             print(f"{key}: " + "  vs  ".join(f"{n} at {', '.join(where)}" for n, where in found.items()))
         return 0
     for score, first, second, lines_a, lines_b in dupe_pairs(root):
-        print(f"{score}  {first} ({lines_a} lines)  {second} ({lines_b} lines)")
+        apart = numbers_apart(*((root / name).read_text(encoding="utf-8", errors="replace") for name in (first, second)))
+        print(f"{score}  {first} ({lines_a} lines)  {second} ({lines_b} lines)"
+              + (f"  numbers differ: {' '.join(apart[0][:3])} | {' '.join(apart[1][:3])}" if apart else ""))
     return 0
 
 

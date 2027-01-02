@@ -1,0 +1,3 @@
+# command: assay.py kept notes
+NO QUESTIONS FOR THIS KIND: give notes an ending Assay reads (.bat .cfg .csv .ini .json .jsonl .log .md .ndjson .ps1 .py .sh .toml .tsv .txt .yaml .yml)
+[exit 2]

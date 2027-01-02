@@ -150,7 +150,7 @@ def dials(m):
             if isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Tuple) and isinstance(s.value, ast.Tuple) and s.lineno == s.end_lineno:
                 notes = lines[s.lineno - 1].partition("#")[2].split(";")
                 for i, (t, v) in enumerate(zip(s.targets[0].elts, s.value.elts)):
-                    if t.id in rows.get(f[1].rsplit("/", 1)[-1], ()):
+                    if isinstance(t, ast.Name) and t.id in rows.get(f[1].rsplit("/", 1)[-1], ()):
                         out.append([t.id, v.value, notes[i].strip() if i < len(notes) else "", f[1]])
                 continue
             if not (isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and s.lineno == s.end_lineno):

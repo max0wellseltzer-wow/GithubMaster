@@ -17,11 +17,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-from workkit import Bench, Job, broken, done, git, main, tail
+from workkit import GHM, Bench, Job, broken, done, git, main, tail
+
+
+OWN = [(up / "vendor" / "assay").as_posix() for up in (GHM, *Path(__file__).resolve().parents)]      # GithubMaster's own copy
 
 
 def assay_of(job: Job) -> Path:
-    given = [job.vars.get("assay", ""), (job.repo.parent / "assay").as_posix(), "C:/assay"]
+    given = [job.vars.get("assay", ""), (job.repo.parent / "assay").as_posix(), "C:/assay", *OWN]
     for folder in filter(None, given):
         for at in (Path(folder) / "assay" / "assay.py", Path(folder) / "assay.py"):
             if at.is_file():
@@ -190,7 +193,10 @@ elif a[0] == "check":
 '''
     b = Bench("law_gate", {"rows.jsonl": '{"id": 1}\n{"id": 2}\n{"id": 3}\n'})
     tool = b.top / "assay" / "assay" / "assay.py"
-    b.expect("no Assay beside the repo", mine, "", "no Assay clone")
+    b.expect("no Assay beside the repo: GithubMaster's own reads it", mine, "refused", "no law held 10 versions")
+    own, OWN[:] = OWN[:], []
+    b.expect("no Assay anywhere", mine, "", "no Assay clone")
+    OWN[:] = own
     tool.parent.mkdir(parents=True)
     tool.write_text(fake, encoding="utf-8")
     b.expect("a history with laws", mine, "done", "3 laws on 1 files")

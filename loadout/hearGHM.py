@@ -299,10 +299,20 @@ def as_answer(entry: dict, score: float) -> dict:
     return {**{key: value for key, value in entry.items() if key not in ("head", "body", "phrases")}, "score": round(score, 2)}
 
 
+REMOVES = r"(?:delet|remov|wip|eras|overwrit|uninstall)"
+FORBIDS = re.compile(r"\b(?:do not|don['\u2019]?t|never|stop)\s+(?:let\s+)?(?:(?:claude|it|them|ghm|anything)\s+)?(?:(?:ever|from)\s+)?" + REMOVES, re.I)
+
+
+def forbidden(question: str, entry: dict) -> bool:
+    """A command that removes, offered to words that forbid removing ("dont delete my files"). Pieces stay: they guard."""
+    return bool(entry["kind"] == "command" and FORBIDS.search(question)
+                and re.search(REMOVES, f"{entry['name']} {entry.get('run', '')} {entry['says']}", re.I))
+
+
 def find(question: str, shown: int = SHOWN) -> dict:
     """{"heard", "commands", "pieces"}: at most `shown` of each, sure ones only."""
     out = {"heard": question}
-    rows = ranked(question)
+    rows = [row for row in ranked(question) if not forbidden(question, row[2])]
     best = rows[0][0] if rows else 0.0
     for kind in ("command", "piece"):
         out[kind + "s"] = [as_answer(entry, score) for score, share, entry in rows
@@ -407,7 +417,7 @@ def found_for(question: str, asking=None) -> dict:
     picks = by_meaning(question, asking) if unsure(question) else None
     if picks is None:
         return found
-    scored = [as_answer(entry, SHOWN - at) for at, entry in enumerate(picks)]
+    scored = [as_answer(entry, SHOWN - at) for at, entry in enumerate(picks) if not forbidden(question, entry)]
     return {"heard": question, "by": "meaning", "commands": [row for row in scored if row["kind"] == "command"],
             "pieces": [row for row in scored if row["kind"] == "piece"]}
 
@@ -558,6 +568,11 @@ def selftest() -> int:
     risky = answer(["get rid of it, remove everything"], here)[0]
     cases += [("a command that changes files is said to, and is not the next step",
                "ghm uninstall" in risky and all("--yes" not in line for line in risky.splitlines() if line.startswith("next:")))]
+    for said in ("dont delete my files", "do not remove everything", "never let it wipe my folder", "stop claude deleting my files"):
+        kept = answer(said.split(), here)[0]
+        cases += [(f"an act the words forbid is not offered as a command: {said!r}", "ghm uninstall" not in kept)]
+    cases += [("the piece that guards against it still is", "guard.rmroot" in answer("dont delete my files".split(), here)[0])]
+    cases += [("asking to remove it still names the command", "ghm uninstall" in answer("get rid of it, dont ask, remove everything".split(), here)[0])]
     later, _ = answer(["get the newest version, upgrade"], here)
     cases += [("a command no test pins (`ghm update`) is never the next step itself", "ghm update   (can change files)" in later and "next: ghm update" not in later)]
     vague = "does it really work"

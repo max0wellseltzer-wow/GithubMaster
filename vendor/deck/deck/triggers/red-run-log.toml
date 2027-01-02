@@ -1,0 +1,4 @@
+about = "A string that fails is put in the shared log at once, so Max and every session see it"
+on = ["run_failed"]
+deck = ["log RED RUN: {string} failed (by {by}); whole output: {log}"]
+enabled = true
