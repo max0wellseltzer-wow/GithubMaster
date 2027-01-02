@@ -336,7 +336,10 @@ def keep(wait: int | None = None) -> str:
     (no `wait` given, no GHM_GRAPH_WAIT) that check runs in a process of its own (REPOS) and the start goes on:
     asking git whether each of seven repos was behind took 1.3 to 5 s of every /home/user start (2026-12-31), to say
     that the folder has no code. What each repo's last rebuild left (refused, waiting, rebuilding) is still said
-    there, read from its marker files (marked). Each repo's own start and its git hooks still keep it fresh.
+    there, read from its marker files (marked), and so is a graph that git's own files show is behind: none built
+    yet, or a commit, pull or checkout after it (moved; no git call). A code file changed and not committed is not
+    seen there: that one is said at the next start, once REPOS has rebuilt it or marked why not. Each repo's own
+    start and its git hooks still keep it fresh.
     A subagent's start (GHM_SUBAGENT=1, set by subagent_start.py) rebuilds nothing and says nothing: the
     session that started it keeps the graph fresh, and ten subagents must not start ten rebuilds. When the graph is
     behind it says so in one line: a skipped rebuild that is needed is never silent (handoff 2026-12-13)."""
@@ -351,7 +354,7 @@ def keep(wait: int | None = None) -> str:
     if kids and at_start:
         # what each repo's last rebuild left (no git: a file read each) is said now, as told() says it: a refused or
         # waiting graph is never silent (handoff 2026-12-13); only the slow question "is it behind?" goes on alone
-        news = [f"  {kid.name}: {said}" for kid in kids for said in [marked(kid / "graphify-out")] if said]
+        news = [f"  {kid.name}: {said}" for kid in kids for said in [marked(kid / "graphify-out") or moved(kid)] if said]
         try:                           # not DETACHED_PROCESS, and no window: as begin()'s rebuild (Windows)
             subprocess.Popen([sys.executable, "-S", "-B", str(Path(__file__).resolve()), REPOS, str(home)],
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -393,6 +396,46 @@ def marked(out: Path) -> str:
         if (out / ".fresh.refused").is_file():
             return "THE CODE GRAPH WAS NOT REBUILT: " + (out / ".fresh.refused").read_text(encoding="utf-8", errors="replace") + ". Tell " + OWNER + "."
     except OSError:
+        pass
+    return ""
+
+
+def repo_git_folder(kid: Path) -> Path | None:
+    """A repo's git folder, read from disk (no git): .git, or the folder a worktree's .git file points to."""
+    dot = kid / ".git"
+    try:
+        if dot.is_file():
+            line = dot.read_text(encoding="utf-8", errors="replace").strip()
+            return (kid / line[len("gitdir:"):].strip()).resolve() if line.startswith("gitdir:") else None
+    except OSError:
+        return None
+    return dot if dot.is_dir() else None
+
+
+CHECKED = "graph-fresh-checked"    # in a repo's git folder: when REPOS last checked it (a repo with no code has no graph)
+
+
+def moved(kid: Path) -> str:
+    """Whether git's own files show a repo's graph is behind, with no git call: no graph yet (and REPOS has not
+    found the repo to have no code), or HEAD or its branch moved (a commit, pull or checkout) after the graph was
+    built and after REPOS last checked it. '' when they do not, or cannot be read."""
+    out, where = kid / "graphify-out", repo_git_folder(kid)
+    if not where:
+        return ""
+    try:
+        seen = max([p.stat().st_mtime for p in (out / "graph.json", where / CHECKED) if p.is_file()] or [0.0])
+        if not (out / "graph.json").is_file():
+            return "" if (where / CHECKED).is_file() or (out / ".fresh.refused").is_file() else (
+                "The code graph is not built yet; it is being built in the background, so it may miss files until then.")
+        head = where / "HEAD"
+        text = head.read_text(encoding="utf-8", errors="replace").strip()
+        common = where
+        if (where / "commondir").is_file():
+            common = (where / (where / "commondir").read_text(encoding="utf-8", errors="replace").strip()).resolve()
+        marks = [head] + ([common / text[len("ref:"):].strip()] if text.startswith("ref:") else [])
+        if max(p.stat().st_mtime for p in marks if p.is_file()) > seen:
+            return "The code graph may be behind (git moved after it was built); it is checked and rebuilt in the background, so it may miss the newest files."
+    except (OSError, ValueError):
         pass
     return ""
 
@@ -552,8 +595,12 @@ def selftest() -> int:
         if held is not None:
             os.environ["GHM_GRAPH_WAIT"] = held
     if shutil.which("graphify"):
+        built = all((top / name / "graphify-out" / "graph.json").is_file() for name in ("one", "two"))
         bad += [f"a folder of repos at a start said something or did not hand its check on: {at_start!r} {handed}"] * (
-            at_start != "" or len(handed) != 1 or REPOS not in handed[0] or handed[0][-1] != str(top))
+            (at_start != "" if built else at_start.count("not built yet") != 2)
+            or len(handed) != 1 or REPOS not in handed[0] or handed[0][-1] != str(top))
+        # ...but a graph git's own files show is behind is said at once: a skipped rebuild is never silent
+        bad += start_behind_selftest(top, start_after) if built else []
         # ...but what a repo's last rebuild left is still said there: a refused graph is never silent
         (top / "one" / "graphify-out" / ".fresh.refused").write_text("graphify lost half the graph", encoding="utf-8")
         subprocess.Popen, held = (lambda cmd, **kw: handed.append(list(cmd)) if REPOS in cmd else popen(cmd, **kw)), os.environ.pop("GHM_GRAPH_WAIT", None)
@@ -586,6 +633,54 @@ def selftest() -> int:
         print("  " + item)
     print("GRAPH FRESH FAILED" if bad else "GRAPH FRESH OK (own graph; a folder of two repos keeps both, no fault)")
     return 1 if bad else 0
+
+def start_after(top: Path) -> str:
+    """What a session start in the folder of repos `top` says, with its REPOS process held back (not run)."""
+    popen, held = subprocess.Popen, os.environ.pop("GHM_GRAPH_WAIT", None)
+    subprocess.Popen = lambda cmd, **kw: None if REPOS in cmd else popen(cmd, **kw)
+    try:
+        turn(top)
+        return keep()
+    finally:
+        subprocess.Popen = popen
+        if held is not None:
+            os.environ["GHM_GRAPH_WAIT"] = held
+
+
+def start_behind_selftest(top: Path, start) -> list:
+    """A repo whose branch moved after its graph (a pull) is said at a start, with no git call; once REPOS has
+    checked it the start is silent again. A repo with no graph yet is said too, unless REPOS found it has no code."""
+    bad, one = [], top / "one"
+    ref = one / ".git" / "refs" / "heads" / "pulled"
+    ref.parent.mkdir(parents=True, exist_ok=True)
+    head, was = (one / ".git" / "HEAD").read_text(encoding="utf-8"), (one / ".git" / "HEAD").stat()
+    try:
+        (one / ".git" / "HEAD").write_text("ref: refs/heads/pulled\n", encoding="utf-8")
+        ref.write_text("0" * 40 + "\n", encoding="utf-8")
+        later = max(time.time(), (one / "graphify-out" / "graph.json").stat().st_mtime) + 5
+        os.utime(ref, (later, later))
+        said = start(top)
+        bad += [f"a repo whose branch moved after its graph was silent at a start: {said!r}"] * (
+            "  one: The code graph may be behind" not in said or "two:" in said)
+        (one / ".git" / CHECKED).write_text("1", encoding="utf-8")
+        os.utime(one / ".git" / CHECKED, (later + 1, later + 1))
+        bad += [f"a repo REPOS checked after its branch moved was still said: {start(top)!r}"] * (start(top) != "")
+        graph = one / "graphify-out" / "graph.json"
+        graph.rename(graph.with_suffix(".held"))
+        try:
+            bad += [f"a repo REPOS found without a graph (no code) was said: {start(top)!r}"] * (start(top) != "")
+            (one / ".git" / CHECKED).unlink()
+            said = start(top)
+            bad += [f"a repo with no graph yet was silent at a start: {said!r}"] * ("  one: The code graph is not built yet" not in said)
+        finally:
+            graph.with_suffix(".held").rename(graph)
+    finally:
+        (one / ".git" / "HEAD").write_text(head, encoding="utf-8")
+        os.utime(one / ".git" / "HEAD", (was.st_atime, was.st_mtime))
+        ref.unlink(missing_ok=True)
+        (one / ".git" / CHECKED).unlink(missing_ok=True)
+    return bad
+
 
 def wait_selftest(tempfile) -> list:
     """A start waits WAIT with no guarded post-commit hook, 0 with one, and GHM_GRAPH_WAIT wins over both."""
@@ -712,6 +807,10 @@ if __name__ == "__main__":
         try:
             turn(Path(sys.argv[-1]))
             keep(wait=0)
+            for kid in repos():        # checked now: the next start's moved() compares git's files with this time
+                where = repo_git_folder(kid)
+                if where:
+                    (where / CHECKED).write_text(str(round(time.time())), encoding="utf-8")
         except Exception:              # noqa: BLE001 nobody reads this process; the next start asks again
             pass
         sys.exit(0)
